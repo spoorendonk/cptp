@@ -149,10 +149,14 @@ public:
     /// Set upper bound for edge elimination preprocessing.
     void set_upper_bound(double ub) { upper_bound_ = ub; }
 
-    /// Warm-start solution injected through the user-solution callback (on the
-    /// after-setup query) instead of HiGHS setSolution(). Routing it through the
-    /// callback avoids a HiGHS 1.15 setSolution()+MipUserSolution interaction
-    /// that corrupts the search and produces wrong proven optima.
+    /// The warm start, a feasible tour as a full HiGHS solution
+    /// (complete_solution). With the heuristic callback on, it is injected
+    /// through the user-solution callback (on the after-setup query) instead
+    /// of HiGHS setSolution(): that avoids a HiGHS 1.15
+    /// setSolution()+MipUserSolution interaction that corrupts the search and
+    /// produces wrong proven optima. With it off, the caller gives HiGHS the
+    /// start through setSolution() itself. Either way, extract_result reports
+    /// it when HiGHS stops before it has an incumbent (#195).
     void set_warm_start_solution(std::vector<double> sol) { warm_start_solution_ = std::move(sol); }
 
     /// Configure Lagrangian reduced-cost fixing in the propagator.

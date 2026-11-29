@@ -1424,6 +1424,34 @@ SolveResult HiGHSBridge::extract_result() const {
 
     highs_.getInfoValue("objective_function_value", result.objective);
 
+    // Visited nodes and active edges come only from an incumbent: a stop at a
+    // limit (or kNotset) before any solution leaves value_valid false and
+    // col_value possibly empty. A setSolution() start HiGHS never checked can
+    // leave value_valid true without an incumbent (solveMip only asserts it
+    // false), so the objective must be finite too.
+    const auto& sol = highs_.getSolution();
+    const size_t xy_columns = static_cast<size_t>(num_edges_) + static_cast<size_t>(num_nodes_);
+    const bool have_incumbent =
+        sol.value_valid && std::isfinite(result.objective) && sol.col_value.size() >= xy_columns;
+    // Without one, the warm start is still a feasible tour, which HiGHS lost
+    // by stopping before it took it (#195): report it, at its objective in
+    // HiGHS's model. Without either, the tour stays empty, and has_solution()
+    // reads that as no incumbent (one always visits the source, whose y is
+    // fixed to 1).
+    const bool from_warm_start = !have_incumbent && warm_start_solution_.size() >= xy_columns;
+    if (from_warm_start) {
+        const HighsLp& lp = highs_.getLp();
+        double objective = lp.offset_;
+        for (size_t j = 0; j < lp.col_cost_.size() && j < warm_start_solution_.size(); ++j) {
+            objective += lp.col_cost_[j] * warm_start_solution_[j];
+        }
+        result.objective = objective;
+        logger_.log("HiGHS stopped without an incumbent: reporting the warm start ({:.6g})",
+                    objective);
+    }
+    const std::vector<double>* incumbent_values =
+        have_incumbent ? &sol.col_value : (from_warm_start ? &warm_start_solution_ : nullptr);
+
     int64_t mip_nodes = 0;
     if (highs_.getInfoValue("mip_node_count", mip_nodes) == HighsStatus::kOk) {
         result.nodes = mip_nodes;
@@ -1456,6 +1484,15 @@ SolveResult HiGHSBridge::extract_result() const {
     double mip_gap = 0.0;
     highs_.getInfoValue("mip_gap", mip_gap);
     result.gap = mip_gap;
+    if (from_warm_start) {
+        // HiGHS's gap had no primal bound; this is its formula
+        // (HighsMipSolver::cleanupSolve) with the warm start as one.
+        if (result.objective == 0.0) {
+            result.gap = result.bound == 0.0 ? 0.0 : std::numeric_limits<double>::infinity();
+        } else {
+            result.gap = std::abs(result.objective - result.bound) / std::abs(result.objective);
+        }
+    }
 
     if (result.status == SolveResult::Status::Feasible && std::isfinite(result.objective) &&
         std::isfinite(result.bound) && result.objective <= result.bound + 1e-6) {
@@ -1463,30 +1500,18 @@ SolveResult HiGHSBridge::extract_result() const {
         result.gap = 0.0;
     }
 
-    // Extract visited nodes and active edges, only from an incumbent: a stop
-    // at a limit (or kNotset) before any solution leaves value_valid false and
-    // col_value possibly empty. A setSolution() start HiGHS never checked can
-    // leave value_valid true without an incumbent (solveMip only asserts it
-    // false), so the objective must be finite too. The tour then stays empty,
-    // and has_solution() reads that as no incumbent (one always visits the
-    // source, whose y is fixed to 1).
-    const auto& sol = highs_.getSolution();
-    const auto& graph = prob_.graph();
-    const bool have_incumbent =
-        sol.value_valid && std::isfinite(result.objective) &&
-        sol.col_value.size() >= static_cast<size_t>(num_edges_) + static_cast<size_t>(num_nodes_);
-
-    if (have_incumbent) {
+    if (incumbent_values != nullptr) {
+        const auto& values = *incumbent_values;
         std::vector<int32_t> visited_nodes;
         for (int32_t i = 0; i < num_nodes_; ++i) {
-            if (sol.col_value[num_edges_ + i] > 0.5) {
+            if (values[num_edges_ + i] > 0.5) {
                 visited_nodes.push_back(i);
             }
         }
 
         std::vector<int32_t> active_edges;
-        for (auto e : graph.edges()) {
-            if (sol.col_value[e] > 0.5) {
+        for (auto e : prob_.graph().edges()) {
+            if (values[e] > 0.5) {
                 active_edges.push_back(e);
             }
         }

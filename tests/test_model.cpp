@@ -1106,6 +1106,19 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
         REQUIRE(r.tour_arcs.empty());
     }
 
+    // The objective of a result's tour: its edges' costs less its nodes'
+    // profits (the depot's is 0).
+    const auto tour_objective = [&](const cptp::SolveResult& r) {
+        double objective = 0.0;
+        for (int32_t e : r.tour_arcs) {
+            objective += costs[static_cast<size_t>(e)];
+        }
+        for (size_t i = 0; i + 1 < r.tour.size(); ++i) {
+            objective -= profits[static_cast<size_t>(r.tour[i])];
+        }
+        return objective;
+    };
+
     SECTION("a warm start through setSolution is the incumbent") {
         // With heu_lpg off the warm start goes to HiGHS's setSolution, which
         // HiGHS takes as its incumbent before the node limit stops it.
@@ -1115,6 +1128,26 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
         REQUIRE(r.tour.front() == 0);
         REQUIRE(r.tour.back() == 0);
         REQUIRE(std::isfinite(r.objective));
+        REQUIRE_THAT(r.objective, WithinAbs(tour_objective(r), 1e-6));
+    }
+
+    SECTION("a warm start HiGHS never took is still reported (#195)") {
+        // With heu_lpg on the warm start goes to HiGHS through the
+        // user-solution callback, which the node limit stops HiGHS before
+        // calling: HiGHS has no incumbent, and the warm start is reported.
+        auto r = model.solve(opts("true", "true"));
+        REQUIRE(r.nodes == 0);
+        REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
+        REQUIRE(r.has_solution());
+        REQUIRE(r.tour.front() == 0);
+        REQUIRE(r.tour.back() == 0);
+        REQUIRE(r.tour_arcs.size() + 1 == r.tour.size());
+        REQUIRE(std::isfinite(r.objective));
+        REQUIRE_THAT(r.objective, WithinAbs(tour_objective(r), 1e-6));
+        // The same warm start as setSolution's above, at the same objective.
+        auto through_set_solution = model.solve(opts("true", "false"));
+        REQUIRE_THAT(r.objective, WithinAbs(through_set_solution.objective, 1e-6));
+        REQUIRE(r.tour == through_set_solution.tour);
     }
 }
 
