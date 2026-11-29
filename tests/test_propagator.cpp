@@ -214,8 +214,6 @@ TEST_CASE("labeling_from with forbidden node gives higher bound", "[labeling]") 
 
 TEST_CASE("labeling_from with custom costs on path instance", "[labeling]") {
     auto prob = cptp::io::load("tests/data/tiny4_path.txt");
-    const int32_t m = prob.num_edges();
-    const int32_t n = prob.num_nodes();
 
     // Default overload matches custom overload on path instance too
     auto default_bounds = cptp::preprocess::labeling_from(prob, prob.source());

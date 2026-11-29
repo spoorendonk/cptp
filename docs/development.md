@@ -13,6 +13,19 @@ hooks until `wcp init` (or `git config core.hooksPath .githooks`) is run in it.
 CLAUDE.md also covers formatting, the lint tests (label `lint`), the Python
 venv (`uv sync`) and the review receipt.
 
+### macOS
+
+The gate runs on macOS (Apple clang, arm64) as it does on Linux. Beside the
+Xcode Command Line Tools, install `brew install cmake ninja coreutils uv`, and
+`doxygen` for `docs_build`. `coreutils` provides `nproc`, which the blocks'
+`-j$(nproc)` calls and macOS does not have. `uv sync` puts the pinned
+clang-format and clang-tidy in `.venv/bin`, and the lint tests hand clang-tidy
+the SDK that `xcrun` names. `hooks.localCiCpus` needs `taskset`, which macOS
+does not have either: `pre-push` says so and runs the local CI on every CPU.
+cptp uses neither CUDA nor OpenMP, and HiGHS's GPU PDLP is off unless asked for.
+The Python suite's one skip, `test_local_install.py`, is opt-in on every
+platform (`CPTP_RUN_LOCAL_INSTALL_TEST=1`).
+
 ## Tests
 
 The tests use several threads by default: separation runs in parallel at the

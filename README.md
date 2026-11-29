@@ -93,6 +93,10 @@ cmake --build build --parallel 4
 
 Set `--parallel` to the cores (and memory, about 2 GB a job) you can spare.
 
+On macOS, the Xcode Command Line Tools (`xcode-select --install`) provide the
+compiler, Apple clang, and `brew install cmake` provides CMake; nothing else is
+needed for the solver or the Python package.
+
 ### Command line
 
 ```bash

@@ -7,7 +7,6 @@
 #include <barrier>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
-#include <chrono>
 #include <thread>
 #include <vector>
 using Catch::Matchers::WithinAbs;
@@ -257,24 +256,6 @@ static const cptp::SolverOptions kQuiet = {
     {"time_limit", "30"},
     {"output_flag", "false"},
 };
-
-template <typename Predicate>
-static bool wait_for_condition(
-    Predicate&& predicate, std::chrono::milliseconds timeout = std::chrono::milliseconds(5000)) {
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
-    while (!predicate()) {
-        if (std::chrono::steady_clock::now() >= deadline) {
-            return false;
-        }
-        std::this_thread::yield();
-    }
-    return true;
-}
-
-static bool wait_for_flag(const std::atomic<bool>& flag,
-                          std::chrono::milliseconds timeout = std::chrono::milliseconds(5000)) {
-    return wait_for_condition([&] { return flag.load(std::memory_order_acquire); }, timeout);
-}
 
 TEST_CASE("Concurrent Model::solve on different threads", "[thread_local][integration][slow]") {
     // Two threads solve the same instance concurrently.
