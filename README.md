@@ -255,7 +255,7 @@ defaults and tuning knobs the help leaves out. The ones most often set:
 | `threads` | Threads for HiGHS and for cptp's own parallel work |
 | `random_seed` | Seed for HiGHS and the heuristics |
 | `output_flag` | Log to the console (`true` on `cptp-solve` and in `Model.solve`, `false` in `python -m cptp` and `cptp.solve`) |
-| `cutoff` | A known upper bound, to prove it optimal |
+| `cutoff` | Only tours at or below it are accepted (Infeasible if none); set it to a known optimum to prove it optimal |
 | `parallel` | HiGHS's parallel tree search; `off` for a reproducible solve with more than one thread |
 
 A key cptp does not know goes to HiGHS (`cptp-solve --highs_help` lists

@@ -1304,8 +1304,10 @@ void HiGHSBridge::install_heuristic_callback() {
                 lpg_lp_threshold, lpg_seed_threshold,
                 threads_beside_root_tasks(threads_, *pending_root_tasks_));
 
+            // HiGHS would take a tour above the cutoff as its incumbent (#196).
             if (!result.col_values.empty() &&
-                result.objective < data_out->mip_primal_bound - 1e-6) {
+                result.objective < data_out->mip_primal_bound - 1e-6 &&
+                within_cutoff(result.objective)) {
                 data_in->user_has_solution = true;
                 complete_solution(result.col_values);
                 data_in->user_solution = std::move(result.col_values);
@@ -1431,15 +1433,32 @@ SolveResult HiGHSBridge::extract_result() const {
     // false), so the objective must be finite too.
     const auto& sol = highs_.getSolution();
     const size_t xy_columns = static_cast<size_t>(num_edges_) + static_cast<size_t>(num_nodes_);
-    const bool have_incumbent =
+    bool have_incumbent =
         sol.value_valid && std::isfinite(result.objective) && sol.col_value.size() >= xy_columns;
+    bool dropped_above_cutoff = false;
+    // Only a tour at or below the cutoff is accepted (#196). HiGHS prunes
+    // against the cutoff but stores a tour above it all the same, from a
+    // setSolution() start or its own heuristics, so such an incumbent counts
+    // as none: run to the end, no tour is at or below the cutoff.
+    if (have_incumbent && !within_cutoff(result.objective)) {
+        logger_.log("HiGHS's incumbent ({:.6g}) is above the cutoff ({:.6g}): not reported",
+                    result.objective, cutoff_);
+        if (result.status == SolveResult::Status::Optimal) {
+            result.status = SolveResult::Status::Infeasible;
+            result.objective = 0.0;  // as the infeasible return above leaves it
+            return result;
+        }
+        have_incumbent = false;
+        dropped_above_cutoff = true;
+        result.objective = std::numeric_limits<double>::infinity();
+    }
     // Without one, the warm start is still a feasible tour, which HiGHS lost
     // by stopping before it took it (#195): report it, at its objective in
-    // HiGHS's model. Only one HiGHS would take, though: HiGHS checks a start
-    // against its column bounds (not the cutoff), and edge elimination against
-    // a cutoff below the warm start can fix one of its edges to 0. Without
-    // either, the tour stays empty, and has_solution() reads that as no
-    // incumbent (one always visits the source, whose y is fixed to 1).
+    // HiGHS's model. Only one HiGHS would take within its column bounds, though
+    // (edge elimination against a cutoff below the warm start can fix one of
+    // its edges to 0), and at or below the cutoff (#196). Without either, the
+    // tour stays empty, and has_solution() reads that as no incumbent (one
+    // always visits the source, whose y is fixed to 1).
     const std::vector<double>* incumbent_values = have_incumbent ? &sol.col_value : nullptr;
     bool from_warm_start = false;
     if (!have_incumbent && warm_start_solution_.size() >= xy_columns) {
@@ -1454,7 +1473,7 @@ SolveResult HiGHSBridge::extract_result() const {
             within_bounds = within_bounds && v >= lp.col_lower_[j] - feasibility_tol &&
                             v <= lp.col_upper_[j] + feasibility_tol;
         }
-        if (within_bounds) {
+        if (within_bounds && within_cutoff(objective)) {
             from_warm_start = true;
             incumbent_values = &warm_start_solution_;
             result.objective = objective;
@@ -1495,7 +1514,10 @@ SolveResult HiGHSBridge::extract_result() const {
     double mip_gap = 0.0;
     highs_.getInfoValue("mip_gap", mip_gap);
     result.gap = mip_gap;
-    if (from_warm_start) {
+    if (dropped_above_cutoff && !from_warm_start) {
+        // HiGHS's gap was the dropped incumbent's; without one there is none.
+        result.gap = std::numeric_limits<double>::infinity();
+    } else if (from_warm_start) {
         // HiGHS's gap had no primal bound; this is its formula
         // (HighsMipSolver::cleanupSolve) with the warm start as one.
         if (result.objective == 0.0) {

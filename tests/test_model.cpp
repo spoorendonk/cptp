@@ -1177,30 +1177,86 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
         REQUIRE(r.tour == through_set_solution.tour);
     }
 
-    SECTION("a warm start above the cutoff is reported as setSolution's is") {
+    SECTION("a warm start above the cutoff is reported by neither route (#196)") {
         // The optimum is -11 ("solves with different thread counts in one
-        // process" solves this instance), so a cutoff of -12 is below the
-        // warm start. HiGHS checks a start against its column bounds, not
-        // the cutoff, so setSolution's start is HiGHS's incumbent, and the
-        // callback's, which HiGHS never saw, is reported the same.
+        // process" solves this instance), so a cutoff of -12 is below every
+        // tour. Only a tour at or below the cutoff is accepted, so the warm
+        // start goes neither to setSolution (which HiGHS would take) nor to
+        // the callback, and neither route has a tour at the limit.
         // Elimination against -12 would empty the model, which HiGHS then
         // finds infeasible before the node limit.
-        const auto with_cutoff = [&](const char* heu_lpg) {
-            auto options = opts("true", heu_lpg);
-            options.emplace_back("cutoff", "-12");
-            options.emplace_back("edge_elimination", "false");
-            return solve_logged(options);
-        };
-        auto [through_set_solution, set_solution_reported] = with_cutoff("false");
-        REQUIRE_FALSE(set_solution_reported);
-        REQUIRE(through_set_solution.has_solution());
-        auto [r, reported_warm_start] = with_cutoff("true");
-        REQUIRE(reported_warm_start);
-        REQUIRE(r.status == through_set_solution.status);
-        REQUIRE(r.has_solution());
-        REQUIRE_THAT(r.objective, WithinAbs(through_set_solution.objective, 1e-6));
-        REQUIRE(r.tour == through_set_solution.tour);
+        const char* heu_lpg = GENERATE("false", "true");
+        INFO("heu_lpg " << heu_lpg);
+        auto options = opts("true", heu_lpg);
+        options.emplace_back("cutoff", "-12");
+        options.emplace_back("edge_elimination", "false");
+        auto [r, reported_warm_start] = solve_logged(options);
+        REQUIRE(r.nodes == 0);
+        REQUIRE_FALSE(reported_warm_start);
+        REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
+        REQUIRE_FALSE(r.has_solution());
+        REQUIRE(r.tour.empty());
+        REQUIRE(std::isinf(r.objective));
     }
+
+    SECTION("a warm start at the cutoff is reported by either route") {
+        // A cutoff at the optimum (prove-only) accepts the optimal warm start.
+        const char* heu_lpg = GENERATE("false", "true");
+        INFO("heu_lpg " << heu_lpg);
+        auto options = opts("true", heu_lpg);
+        options.emplace_back("cutoff", "-11");
+        options.emplace_back("edge_elimination", "false");
+        auto r = model.solve(options);
+        REQUIRE(r.nodes == 0);
+        REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
+        REQUIRE(r.has_solution());
+        REQUIRE_THAT(r.objective, WithinAbs(-11.0, 1e-6));
+        REQUIRE_THAT(r.objective, WithinAbs(tour_objective(r), 1e-6));
+    }
+}
+
+// Only a tour at or below the cutoff is accepted (#196). A cutoff below every
+// tour gave Infeasible through the callback route (heu_lpg on) but the warm
+// start as Optimal through setSolution (heu_lpg off); now every route says
+// Infeasible, and a cutoff at the optimum (prove-only) still proves it.
+TEST_CASE("Model: a cutoff below every tour is Infeasible on every route", "[model][options]") {
+    cptp::Model model;
+    const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+    const std::vector<double> costs = {10.0, 8.0, 12.0, 6.0, 7.0, 5.0};
+    const std::vector<double> profits = {0.0, 20.0, 15.0, 10.0};
+    const std::vector<double> demands = {0.0, 3.0, 4.0, 2.0};
+    model.set_graph(4, edges, costs);
+    model.set_depot(0);
+    model.set_profits(profits);
+    model.add_capacity_resource(demands, 7.0);
+
+    // The issue's rows, and one with no warm start, where only the heuristic
+    // callback could find a tour above the cutoff.
+    const auto [elimination, heu_lpg, heu_ws] =
+        GENERATE(table<const char*, const char*, const char*>({{"true", "true", "true"},
+                                                               {"false", "true", "true"},
+                                                               {"false", "false", "true"},
+                                                               {"false", "true", "false"}}));
+    INFO("edge_elimination " << elimination << ", heu_lpg " << heu_lpg << ", heu_ws " << heu_ws);
+    const auto solve = [&](const char* cutoff) {
+        return model.solve({{"time_limit", "30"},
+                            {"output_flag", "false"},
+                            {"threads", "1"},
+                            {"cutoff", cutoff},
+                            {"edge_elimination", elimination},
+                            {"heu_lpg", heu_lpg},
+                            {"heu_ws", heu_ws}});
+    };
+
+    const auto below = solve("-1000");
+    REQUIRE(below.status == cptp::SolveResult::Status::Infeasible);
+    REQUIRE_FALSE(below.has_solution());
+    REQUIRE(below.tour.empty());
+
+    const auto at = solve("-11");
+    REQUIRE(at.is_optimal());
+    REQUIRE_THAT(at.objective, WithinAbs(-11.0, 1e-6));
+    REQUIRE(at.tour == std::vector<int32_t>{0, 1, 2, 0});
 }
 
 // A warm start HiGHS would not take, one outside its column bounds, is not

@@ -22,7 +22,8 @@ General:
   --source <node>                          Source node (overrides file value)
   --target <node>                          Target node (overrides file value)
                                            If source != target, solves s-t path
-  --cutoff <value>                         Known UB for prove-only mode
+  --cutoff <value>                         Accept only tours at or below value
+                                           (Infeasible if none); a known optimum proves it
   --time_limit <sec>                       Wall-clock time limit (adjusted for preprocessing)
   --threads N                              HiGHS thread count
   --random_seed N                          Random seed for HiGHS and heuristics (default 0)

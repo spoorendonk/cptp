@@ -1075,6 +1075,7 @@ SolveResult Model::solve(const SolverOptions& options) {
     bridge.set_submip_separation(heu_highs_submip_sec);
     bridge.set_root_separation_limits(root_limits.rounds, root_limits.stall);
     bridge.set_upper_bound(warm_start_ub);
+    bridge.set_cutoff(cutoff);
     bridge.set_rc_fixing(rc_settings);
     bridge.set_labeling_max_queue_pops(labeling_max_queue_pops);
     bridge.set_label_rows(label_rows);
@@ -1165,7 +1166,17 @@ SolveResult Model::solve(const SolverOptions& options) {
     bridge.set_heu_lpg_seed_threshold(heu_lpg_seed_threshold);
     bridge.install_heuristic_callback();
 
-    if (heu_ws && has_feasible_heuristic(warm_start)) {
+    // Only a tour at or below the cutoff is accepted (#196), and HiGHS takes a
+    // setSolution() start above it as its incumbent, so such a warm start goes
+    // nowhere: the answer must not depend on heu_lpg's route for it.
+    const bool warm_start_known = heu_ws && has_feasible_heuristic(warm_start);
+    if (warm_start_known && !bridge.within_cutoff(warm_start.objective)) {
+        logger_.log(
+            "Warning: the best heuristic tour ({}) is above the cutoff ({}); only tours at or "
+            "below the cutoff are accepted",
+            warm_start.objective, cutoff);
+    }
+    if (warm_start_known && bridge.within_cutoff(warm_start.objective)) {
         std::vector<double> start_values = std::move(warm_start.col_values);
         bridge.complete_solution(start_values);  // z = a . y on the hyperplane columns
         // When the LP-guided heuristic is active it injects solutions through

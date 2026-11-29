@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <memory>
@@ -149,6 +150,20 @@ public:
     /// Set upper bound for edge elimination preprocessing.
     void set_upper_bound(double ub) { upper_bound_ = ub; }
 
+    /// The `cutoff` option: only a tour at or below it is accepted (#196).
+    /// HiGHS prunes against it (objective_bound) but takes a start or a
+    /// heuristic solution above it as its incumbent all the same, so the
+    /// heuristic callback injects none above it and extract_result reports
+    /// none. Infinite (the default) accepts every tour.
+    void set_cutoff(double cutoff) { cutoff_ = cutoff; }
+
+    /// Whether a tour of this objective is at or below the cutoff, with a
+    /// tolerance relative to the cutoff, so a cutoff at the optimum (the
+    /// prove-only mode) accepts the optimal tour.
+    [[nodiscard]] bool within_cutoff(double objective) const {
+        return objective <= cutoff_ + (1e-6 * std::max(1.0, std::abs(cutoff_)));
+    }
+
     /// The warm start, a feasible tour as a full HiGHS solution
     /// (complete_solution). With the heuristic callback on, it is injected
     /// through the user-solution callback (on the after-setup query) instead
@@ -259,6 +274,7 @@ private:
     int32_t root_sepa_rounds_ = -1;  // root cut-loop round cap (-1 = HiGHS's)
     int32_t root_sepa_stall_ = -1;   // root cut-loop stall limit (-1 = HiGHS's)
     double upper_bound_ = std::numeric_limits<double>::infinity();
+    double cutoff_ = std::numeric_limits<double>::infinity();
     std::vector<double> warm_start_solution_;
     bool edge_elimination_enabled_ = true;
     bool edge_elimination_nodes_ = true;
