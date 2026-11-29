@@ -22,7 +22,8 @@ Xcode Command Line Tools, install `brew install cmake ninja coreutils uv`, and
 clang-format and clang-tidy in `.venv/bin`, and the lint tests hand clang-tidy
 the SDK that `xcrun` names. `hooks.localCiCpus` needs `taskset`, which macOS
 does not have either: `pre-push` says so and runs the local CI on every CPU.
-cptp uses neither CUDA nor OpenMP, and HiGHS's GPU PDLP is off unless asked for.
+cptp uses neither CUDA nor OpenMP, and `cmake/FetchHiGHS.cmake` forces HiGHS's
+PDLP, its one GPU path, off.
 In the gate, the Python suite's one skip, `test_local_install.py`, is opt-in
 on every platform (`CPTP_RUN_LOCAL_INSTALL_TEST=1`).
 

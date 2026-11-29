@@ -94,8 +94,9 @@ cmake --build build --parallel 4
 Set `--parallel` to the cores (and memory, about 2 GB a job) you can spare.
 
 On macOS, the Xcode Command Line Tools (`xcode-select --install`) provide the
-compiler, Apple clang, and `brew install cmake` provides CMake; the solver
-needs nothing else. The Python package also needs Python 3.10 or later, which
+compiler, Apple clang (tested with Apple clang 21; an older one may lack C++23
+library parts such as `std::jthread`), and `brew install cmake` provides CMake;
+the solver needs nothing else. The Python package also needs Python 3.10 or later, which
 the Command Line Tools' `python3` (3.9) is not: `brew install python`, or let
 uv provide one.
 
