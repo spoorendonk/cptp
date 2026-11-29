@@ -1237,9 +1237,14 @@ void HiGHSBridge::install_heuristic_callback() {
                 }
 
                 // Only stop when HiGHS has already accepted an incumbent.
-                if (std::isfinite(data_out->mip_primal_bound) &&
-                    std::isfinite(data_out->mip_dual_bound) &&
-                    data_out->mip_primal_bound <= data_out->mip_dual_bound + 1e-6) {
+                // mip_primal_bound is capped at the cutoff (objective_bound)
+                // with or without one, so the incumbent's own objective is
+                // what tells (#196); with the heuristic callback on there is
+                // no setSolution() start to make it finite before HiGHS takes
+                // one.
+                const double incumbent = data_out->objective_function_value;
+                if (std::isfinite(incumbent) && std::isfinite(data_out->mip_dual_bound) &&
+                    incumbent <= data_out->mip_dual_bound + 1e-6) {
                     data_in->user_interrupt = true;
                 }
                 return;
@@ -1304,9 +1309,12 @@ void HiGHSBridge::install_heuristic_callback() {
                 lpg_lp_threshold, lpg_seed_threshold,
                 threads_beside_root_tasks(threads_, *pending_root_tasks_));
 
-            // HiGHS would take a tour above the cutoff as its incumbent (#196).
+            // Better than the incumbent itself, not than mip_primal_bound,
+            // which is capped at the cutoff and so would turn away a tour at
+            // it; and at or below the cutoff, which the feasibility check
+            // would reject anyway (#196).
             if (!result.col_values.empty() &&
-                result.objective < data_out->mip_primal_bound - 1e-6 &&
+                result.objective < data_out->objective_function_value - 1e-6 &&
                 within_cutoff(result.objective)) {
                 data_in->user_has_solution = true;
                 complete_solution(result.col_values);
@@ -1437,17 +1445,28 @@ SolveResult HiGHSBridge::extract_result() const {
         sol.value_valid && std::isfinite(result.objective) && sol.col_value.size() >= xy_columns;
     bool dropped_above_cutoff = false;
     // Only a tour at or below the cutoff is accepted (#196). HiGHS prunes
-    // against the cutoff but stores a tour above it all the same, from a
-    // setSolution() start or its own heuristics, so such an incumbent counts
-    // as none: run to the end, no tour is at or below the cutoff.
+    // against the cutoff, but its own heuristics can still store a tour above
+    // it, so such an incumbent counts as none. Its Optimal then means no tour
+    // is at or below the cutoff only if HiGHS's gap, which prunes relative to
+    // that incumbent, could not reach below the cutoff (with an integral
+    // objective HiGHS rounds that limit down by up to 1); else nothing is
+    // proved, and the run counts as stopped without a tour.
     if (have_incumbent && !within_cutoff(result.objective)) {
         logger_.log("HiGHS's incumbent ({:.6g}) is above the cutoff ({:.6g}): not reported",
                     result.objective, cutoff_);
-        if (result.status == SolveResult::Status::Optimal) {
+        double rel_gap = 0.0;
+        double abs_gap = 0.0;
+        highs_.getOptionValue("mip_rel_gap", rel_gap);
+        highs_.getOptionValue("mip_abs_gap", abs_gap);
+        const double allowance =
+            std::max(abs_gap, rel_gap * std::abs(result.objective)) + (obj_is_integer_ ? 1.0 : 0.0);
+        if (result.status == SolveResult::Status::Optimal &&
+            result.objective - allowance >= cutoff_) {
             result.status = SolveResult::Status::Infeasible;
             result.objective = 0.0;  // as the infeasible return above leaves it
             return result;
         }
+        result.status = SolveResult::Status::TimeLimit;
         have_incumbent = false;
         dropped_above_cutoff = true;
         result.objective = std::numeric_limits<double>::infinity();

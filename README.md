@@ -200,7 +200,8 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
   then statistics. A gap of at most 0.01% means optimal within HiGHS's default
   tolerance (`mip_rel_gap`). Exit status 0 means the solve ended with a
   solution: optimal, feasible or at a limit. Exit status 1 means it ended
-  without one (the instance is infeasible, the solve failed, or a limit or an
+  without one (the instance is infeasible or no tour is at or below the cutoff,
+  the solve failed, or a limit or an
   interrupt came before any solution, when the `Tour:` line lists no nodes), or
   the arguments or the instance file are bad (with a message on stderr).
   `cptp --help` says how the Python command's output and exit status differ.

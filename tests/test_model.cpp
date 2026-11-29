@@ -1253,10 +1253,18 @@ TEST_CASE("Model: a cutoff below every tour is Infeasible on every route", "[mod
     REQUIRE_FALSE(below.has_solution());
     REQUIRE(below.tour.empty());
 
+    // With heu_ws off and heu_lpg on, the heuristic callback must be able to
+    // inject a tour at the cutoff, and its interrupt must wait for a real
+    // incumbent: HiGHS caps mip_primal_bound at the cutoff without one. On
+    // tiny4 HiGHS finds the tour at the root, so this row does not force a
+    // fractional root closing at the cutoff; it guards the route.
     const auto at = solve("-11");
     REQUIRE(at.is_optimal());
     REQUIRE_THAT(at.objective, WithinAbs(-11.0, 1e-6));
     REQUIRE(at.tour == std::vector<int32_t>{0, 1, 2, 0});
+
+    // NaN would accept no tour at all.
+    REQUIRE_THROWS_AS(solve("nan"), std::invalid_argument);
 }
 
 // A warm start HiGHS would not take, one outside its column bounds, is not

@@ -466,6 +466,10 @@ SolveResult Model::solve(const SolverOptions& options) {
         // --- Other ---
         if (key == "cutoff") {
             cutoff = std::stod(value);
+            // NaN would accept no tour at all (#196).
+            if (std::isnan(cutoff)) {
+                throw std::invalid_argument("cutoff must be a number, not " + value);
+            }
             continue;
         }
         if (key == "branch_hyper") {

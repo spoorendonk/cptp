@@ -140,7 +140,8 @@ Output (stdout; the solver's log comes after the first line, and with
 
 Exit status:
   0 when the solve ended with a solution: optimal, feasible or at a limit.
-  1 when it ended without one: the instance is infeasible, the solve failed,
+  1 when it ended without one: the instance is infeasible (or no tour is at or
+  below the cutoff), the solve failed,
   or a limit or an interrupt came before any solution (the Tour line lists
   no nodes, Gap inf); and on bad arguments or a bad instance file, whose
   message goes to stderr.
