@@ -1,5 +1,6 @@
 # cptp#192 multi-capacity smoke, PathWyse (2026-11-29, simon-workstation): 10 bases x m in {1,2,5,10},
-# 600 s limit (+10 s kill). Each run alone on the machine (one exclusive xk lock job at a time),
+# PathWyse's timer is off (shipped pathwyse.set); compare_pathwyse.py stops it at 610 s, and a run
+# not Optimal by then is TIMEOUT. Each run alone on the machine (one exclusive xk lock job at a time),
 # pinned to two physical cores (CPUs 0,1; SMT siblings idle). PathWyse runs two threads, its forward
 # and backward labeling (algo/default/parallel = 1, algo_parallel = 0). Smoke timings, not a benchmark:
 # note gives the 1-min load average at each run's start.
