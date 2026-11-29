@@ -1218,7 +1218,8 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
 // Only a tour at or below the cutoff is accepted (#196). A cutoff below every
 // tour gave Infeasible through the callback route (heu_lpg on) but the warm
 // start as Optimal through setSolution (heu_lpg off); now every route says
-// Infeasible, and a cutoff at the optimum (prove-only) still proves it.
+// Infeasible, also just below the optimum, and a cutoff at the optimum
+// (prove-only) still proves it.
 TEST_CASE("Model: a cutoff below every tour is Infeasible on every route", "[model][options]") {
     cptp::Model model;
     const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
@@ -1252,6 +1253,15 @@ TEST_CASE("Model: a cutoff below every tour is Infeasible on every route", "[mod
     REQUIRE(below.status == cptp::SolveResult::Status::Infeasible);
     REQUIRE_FALSE(below.has_solution());
     REQUIRE(below.tour.empty());
+
+    // Just below the optimum. With elimination off, HiGHS stores the optimal
+    // tour (-11) as its incumbent and ends Optimal; that tour is dropped, and
+    // since the gap it prunes with (an integral objective, so at most 1 below
+    // -11) loses no tour at or below -12, its Optimal proves Infeasible.
+    const auto just_below = solve("-12");
+    REQUIRE(just_below.status == cptp::SolveResult::Status::Infeasible);
+    REQUIRE_FALSE(just_below.has_solution());
+    REQUIRE(just_below.tour.empty());
 
     // With heu_ws off and heu_lpg on, the heuristic callback must be able to
     // inject a tour at the cutoff, and its interrupt must wait for a real

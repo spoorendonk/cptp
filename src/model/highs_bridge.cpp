@@ -1241,9 +1241,11 @@ void HiGHSBridge::install_heuristic_callback() {
                 // with or without one, so the incumbent's own objective is
                 // what tells (#196); with the heuristic callback on there is
                 // no setSolution() start to make it finite before HiGHS takes
-                // one.
+                // one. One above the cutoff is no answer (extract_result drops
+                // it), so it never stops the search.
                 const double incumbent = data_out->objective_function_value;
-                if (std::isfinite(incumbent) && std::isfinite(data_out->mip_dual_bound) &&
+                if (std::isfinite(incumbent) && within_cutoff(incumbent) &&
+                    std::isfinite(data_out->mip_dual_bound) &&
                     incumbent <= data_out->mip_dual_bound + 1e-6) {
                     data_in->user_interrupt = true;
                 }
@@ -1311,8 +1313,9 @@ void HiGHSBridge::install_heuristic_callback() {
 
             // Better than the incumbent itself, not than mip_primal_bound,
             // which is capped at the cutoff and so would turn away a tour at
-            // it; and at or below the cutoff, which the feasibility check
-            // would reject anyway (#196).
+            // it; and at or below the cutoff, since HiGHS takes a tour above
+            // it all the same (addIncumbent compares with its upper_bound,
+            // which starts at infinity, not with the cutoff) (#196).
             if (!result.col_values.empty() &&
                 result.objective < data_out->objective_function_value - 1e-6 &&
                 within_cutoff(result.objective)) {
@@ -1446,27 +1449,37 @@ SolveResult HiGHSBridge::extract_result() const {
     bool dropped_above_cutoff = false;
     // Only a tour at or below the cutoff is accepted (#196). HiGHS prunes
     // against the cutoff, but its own heuristics can still store a tour above
-    // it, so such an incumbent counts as none. Its Optimal then means no tour
-    // is at or below the cutoff only if HiGHS's gap, which prunes relative to
-    // that incumbent, could not reach below the cutoff (with an integral
-    // objective HiGHS rounds that limit down by up to 1); else nothing is
-    // proved, and the run counts as stopped without a tour.
+    // it, so such an incumbent X counts as none. Its Optimal then means no
+    // tour is at or below the cutoff only if the pruning X brought (its gap
+    // allowance A, HighsMipSolverData::computeNewUpperLimit) left every such
+    // tour's node open. With an integral objective HiGHS prunes nodes above
+    // a limit no lower than X - max(1, ceil(A)), and a tour is integral, so
+    // none at or below the cutoff is lost while floor(cutoff) <= that bound;
+    // otherwise it prunes above X - max(A, feastol). Else nothing is proved:
+    // an Optimal counts as stopped without a tour, and any other status
+    // stays, without its tour.
     if (have_incumbent && !within_cutoff(result.objective)) {
         logger_.log("HiGHS's incumbent ({:.6g}) is above the cutoff ({:.6g}): not reported",
                     result.objective, cutoff_);
         double rel_gap = 0.0;
         double abs_gap = 0.0;
+        double feastol = 1e-6;
         highs_.getOptionValue("mip_rel_gap", rel_gap);
         highs_.getOptionValue("mip_abs_gap", abs_gap);
-        const double allowance =
-            std::max(abs_gap, rel_gap * std::abs(result.objective)) + (obj_is_integer_ ? 1.0 : 0.0);
-        if (result.status == SolveResult::Status::Optimal &&
-            result.objective - allowance >= cutoff_) {
-            result.status = SolveResult::Status::Infeasible;
-            result.objective = 0.0;  // as the infeasible return above leaves it
-            return result;
+        highs_.getOptionValue("mip_feasibility_tolerance", feastol);
+        const double x = result.objective;
+        const double allowance = std::max(abs_gap, rel_gap * std::abs(x));
+        const bool proved = obj_is_integer_ ? std::floor(cutoff_ + feastol) <=
+                                                  x - std::max(1.0, std::ceil(allowance))
+                                            : x - std::max(allowance, feastol) >= cutoff_;
+        if (result.status == SolveResult::Status::Optimal) {
+            if (proved) {
+                result.status = SolveResult::Status::Infeasible;
+                result.objective = 0.0;  // as the infeasible return above leaves it
+                return result;
+            }
+            result.status = SolveResult::Status::TimeLimit;
         }
-        result.status = SolveResult::Status::TimeLimit;
         have_incumbent = false;
         dropped_above_cutoff = true;
         result.objective = std::numeric_limits<double>::infinity();
