@@ -1,8 +1,11 @@
 #include "core/io.h"
 #include "core/problem.h"
 #include "heuristic/primal_heuristic.h"
+#include "Highs.h"
+#include "model/highs_bridge.h"
 #include "model/model.h"
 #include "model/options.h"
+#include "util/logger.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -1174,20 +1177,82 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
         REQUIRE(r.tour == through_set_solution.tour);
     }
 
-    SECTION("a warm start above the cutoff is not reported") {
+    SECTION("a warm start above the cutoff is reported as setSolution's is") {
         // The optimum is -11 ("solves with different thread counts in one
-        // process" solves this instance), so a cutoff of -12 leaves no
-        // tour HiGHS would take, and the warm start is not reported either:
-        // a run to the end would find the model infeasible.
-        auto options = opts("true", "true");
-        options.emplace_back("cutoff", "-12");
+        // process" solves this instance), so a cutoff of -12 is below the
+        // warm start. HiGHS checks a start against its column bounds, not
+        // the cutoff, so setSolution's start is HiGHS's incumbent, and the
+        // callback's, which HiGHS never saw, is reported the same.
         // Elimination against -12 would empty the model, which HiGHS then
-        // finds infeasible before the node limit, so it never needs a tour.
-        options.emplace_back("edge_elimination", "false");
-        auto [r, reported_warm_start] = solve_logged(options);
-        REQUIRE_FALSE(reported_warm_start);
+        // finds infeasible before the node limit.
+        const auto with_cutoff = [&](const char* heu_lpg) {
+            auto options = opts("true", heu_lpg);
+            options.emplace_back("cutoff", "-12");
+            options.emplace_back("edge_elimination", "false");
+            return solve_logged(options);
+        };
+        auto [through_set_solution, set_solution_reported] = with_cutoff("false");
+        REQUIRE_FALSE(set_solution_reported);
+        REQUIRE(through_set_solution.has_solution());
+        auto [r, reported_warm_start] = with_cutoff("true");
+        REQUIRE(reported_warm_start);
+        REQUIRE(r.status == through_set_solution.status);
+        REQUIRE(r.has_solution());
+        REQUIRE_THAT(r.objective, WithinAbs(through_set_solution.objective, 1e-6));
+        REQUIRE(r.tour == through_set_solution.tour);
+    }
+}
+
+// A warm start HiGHS would not take, one outside its column bounds, is not
+// reported when HiGHS stops without an incumbent (#195): edge elimination
+// against a cutoff below it can fix one of its edges to 0. Here the bound is
+// changed by hand, and with no callbacks HiGHS never sees the warm start.
+TEST_CASE("HiGHSBridge: a warm start outside HiGHS's column bounds is not reported",
+          "[model][options]") {
+    const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+    cptp::Problem prob;
+    prob.build(4, edges, {10.0, 8.0, 12.0, 6.0, 7.0, 5.0}, {0.0, 20.0, 15.0, 10.0},
+               std::vector<double>{0.0, 3.0, 4.0, 2.0}, 7.0, 0, 0);
+    const bool fix_an_edge = GENERATE(false, true);
+    INFO("edge (1,2) fixed to 0: " << fix_an_edge);
+
+    Highs highs;
+    highs.setOptionValue("output_flag", false);
+    highs.setOptionValue("presolve", "off");
+    highs.setOptionValue("threads", 1);
+    highs.setOptionValue("mip_max_nodes", 0);
+    cptp::Logger logger;
+    logger.set_enabled(false);
+    cptp::HiGHSBridge bridge(prob, highs, logger);
+    bridge.build_formulation();
+
+    // Tour 0-1-2-0 over edges 0 (0,1), 1 (0,2) and 3 (1,2), at 10 + 8 + 6
+    // less profits 20 + 15.
+    const auto m = static_cast<int32_t>(edges.size());
+    std::vector<double> start(static_cast<size_t>(m + 4), 0.0);
+    for (const int32_t e : {0, 1, 3}) {
+        start[static_cast<size_t>(e)] = 1.0;
+    }
+    for (const int32_t i : {0, 1, 2}) {
+        start[static_cast<size_t>(m) + static_cast<size_t>(i)] = 1.0;
+    }
+    bridge.complete_solution(start);
+    bridge.set_warm_start_solution(start);
+    if (fix_an_edge) {
+        highs.changeColBounds(3, 0.0, 0.0);
+    }
+
+    REQUIRE(highs.run() == HighsStatus::kWarning);  // the node limit
+    const auto r = bridge.extract_result();
+    REQUIRE(r.nodes == 0);
+    REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
+    if (fix_an_edge) {
         REQUIRE_FALSE(r.has_solution());
         REQUIRE(r.tour.empty());
+    } else {
+        REQUIRE(r.has_solution());
+        REQUIRE_THAT(r.objective, WithinAbs(-11.0, 1e-6));
+        REQUIRE(r.tour.size() == 4);
     }
 }
 

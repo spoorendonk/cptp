@@ -1435,20 +1435,26 @@ SolveResult HiGHSBridge::extract_result() const {
         sol.value_valid && std::isfinite(result.objective) && sol.col_value.size() >= xy_columns;
     // Without one, the warm start is still a feasible tour, which HiGHS lost
     // by stopping before it took it (#195): report it, at its objective in
-    // HiGHS's model. Not one above the upper bound, though: that is a cutoff
-    // below it, which HiGHS rejects the warm start for, and which a run to the
-    // end would report as infeasible. Without either, the tour stays empty,
-    // and has_solution() reads that as no incumbent (one always visits the
-    // source, whose y is fixed to 1).
+    // HiGHS's model. Only one HiGHS would take, though: HiGHS checks a start
+    // against its column bounds (not the cutoff), and edge elimination against
+    // a cutoff below the warm start can fix one of its edges to 0. Without
+    // either, the tour stays empty, and has_solution() reads that as no
+    // incumbent (one always visits the source, whose y is fixed to 1).
     const std::vector<double>* incumbent_values = have_incumbent ? &sol.col_value : nullptr;
     bool from_warm_start = false;
     if (!have_incumbent && warm_start_solution_.size() >= xy_columns) {
         const HighsLp& lp = highs_.getLp();
+        double feasibility_tol = 1e-6;
+        highs_.getOptionValue("primal_feasibility_tolerance", feasibility_tol);
         double objective = lp.offset_;
+        bool within_bounds = true;
         for (size_t j = 0; j < lp.col_cost_.size() && j < warm_start_solution_.size(); ++j) {
-            objective += lp.col_cost_[j] * warm_start_solution_[j];
+            const double v = warm_start_solution_[j];
+            objective += lp.col_cost_[j] * v;
+            within_bounds = within_bounds && v >= lp.col_lower_[j] - feasibility_tol &&
+                            v <= lp.col_upper_[j] + feasibility_tol;
         }
-        if (objective <= upper_bound_ + 1e-6) {
+        if (within_bounds) {
             from_warm_start = true;
             incumbent_values = &warm_start_solution_;
             result.objective = objective;
