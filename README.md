@@ -13,7 +13,8 @@ vehicle's capacity. It also solves the open variant, a path from a source to a
 target, and instances with several capacity rows, every one of which a solution
 must satisfy. It is a C++ library with a command-line solver and Python
 bindings, on [HiGHS](https://highs.dev) as the MIP solver. The documentation,
-with the C++ and Python API reference, is at <https://spoorendonk.dk/cptp/>.
+with the C++ and Python API reference, is at <https://spoorendonk.dk/cptp/>;
+an agent calling cptp finds its entry points under [For agents](#for-agents).
 
 The accompanying preprint is
 [arXiv:2607.04497](https://arxiv.org/abs/2607.04497).
@@ -164,6 +165,47 @@ print(result.objective, result.tour.tolist())  # -1.0 [0, 1, 3, 0]
 `cptp <instance> [--<option> <value> ...]` (or `python -m cptp ...`) is the
 Python counterpart of `cptp-solve`.
 
+## For agents
+
+What a coding agent needs to call cptp, as a command or a library. The
+repository's `AGENTS.md` is for working on cptp itself, not for using it.
+
+| Need | Entry point |
+|---|---|
+| Build the CLI | `cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel 4`, then `./build/cptp-solve` |
+| Install for Python | `pip install git+https://github.com/spoorendonk/cptp` (compiles the C++ core: C++23 compiler, CMake 3.25+), then `import cptp` and the `cptp` command |
+| Solve a file | `cptp-solve <instance> --time_limit 60 --output_flag false` |
+| Options, output lines, exit status | `cptp-solve --help` (on stdout), [docs/options.md](docs/options.md) |
+| Solve from arrays | `cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity, ...)` |
+| Solve a file in Python, any option | `model = cptp.Model(); model.set_problem(cptp.load(path)); model.solve([("time_limit", "60")])` |
+| API reference | [C++](https://spoorendonk.dk/cptp/cpp.html), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/index.html) |
+| All the docs as text | <https://spoorendonk.dk/cptp/llms.txt>, <https://spoorendonk.dk/cptp/llms-full.txt> |
+
+- **Data.** Nodes are `0..n-1`; a tour starts and ends at the depot, node 0
+  unless set. Edges are undirected `(i, j)` pairs. Demands are one row of `n`
+  values or `m` rows, with one capacity per row.
+- **Result.** The objective is travel cost minus collected profit, so lower is
+  better and a negative one is a gain. In Python, `SolveResult` has `status`
+  (`cptp.Status.Optimal`, `Feasible`, `TimeLimit`, `Infeasible`, ...),
+  `objective`, `bound`, `gap` (a fraction), `tour` (the node sequence, as a
+  NumPy array; a tour repeats the depot at its end), `time_seconds` and
+  `nodes`, and the methods `has_solution()` and `is_optimal()`.
+- **CLI output.** With `--output_flag false`, stdout is the `Instance:` line,
+  then `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path) and
+  `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`,
+  then statistics. Exit status 0 means a solution was found, optimal or not; a
+  gap of at most 0.01% (HiGHS's default `mip_rel_gap`) means it was proven
+  optimal. Exit status 1 means no solution or an error, with the message on
+  stderr.
+- **Limits and reproducibility.** Set `time_limit`: `cptp-solve` and
+  `Model.solve` have none by default, `cptp.solve` and `python -m cptp` stop at
+  600 s. `threads 1` (or `parallel off`) gives the same run every time.
+- **Mistakes that pass silently.** An unknown option goes to HiGHS, which
+  ignores one it rejects with only a log line, so check the spelling against
+  `--help`. A numeric file lists each edge once with tail < head (or both
+  ways); a line with tail > head alone is dropped ([Instance
+  formats](#instance-formats)).
+
 ## Instance formats
 
 `cptp.load` and `cptp-solve` read `.vrp`, `.tsp` and `.sppcc` files as TSPLIB,
@@ -271,7 +313,9 @@ each row adds a resource. At m = 1 and 2 labeling is the faster method. At
 m = 5, `PWDefault` is a little faster than the eight-thread branch-and-cut
 (18.0 s against 21.4 s), which solves one more. At m = 10, the branch-and-cut
 is faster on either thread count and solves the most. Eight threads make it
-1.4 to 1.6 times faster than one. Every instance that two or more of them solve
+1.4 to 1.6 times faster than one; 16 threads, and 32 with SMT, were no faster
+than eight in the same runs
+([#190](https://github.com/spoorendonk/cptp/issues/190)). Every instance that two or more of them solve
 gets the same objective from each. The solvers
 fail mostly on different instances. The branch-and-cut fails only on
 M-n151-k12_a: on one thread at every m, and on eight at m = 1 and 10.
@@ -289,7 +333,9 @@ shipped settings, is stopped at 610 s (every run it solved finished within
 run had one AMD Ryzen 9 3950X to itself: the one-thread branch-and-cut on one
 physical core, the eight-thread one on eight, and PathWyse on two. HiGHS's
 parallel tree search is not deterministic, so each eight-thread time is one
-sample. The branch-and-cut rows
+sample. The branch-and-cut ran at 1e596e6, before the near-zero cut
+coefficient fix of [#191](https://github.com/spoorendonk/cptp/issues/191),
+with HiGHS 1.16.0. Its rows
 ([#190](https://github.com/spoorendonk/cptp/issues/190)) are in
 [`benchmarks/multicap-smoke-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-bc.csv),
 and the PathWyse rows

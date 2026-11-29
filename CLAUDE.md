@@ -16,6 +16,8 @@
 
 Capacitated Profitable Tour Problem solver. Branch-and-cut solver for the CPTP following Jepsen et al. (2014). Also solves open s–t path variants. MIP backend is HiGHS with custom callbacks for user cut separation and domain propagation; hyperplane branching goes through auxiliary integer columns.
 
+This file (and `AGENTS.md`, a link to it) is for working on cptp. To use cptp as a command or a library, read the README's "For agents" section instead.
+
 ## Build & Test
 
 ```clean
