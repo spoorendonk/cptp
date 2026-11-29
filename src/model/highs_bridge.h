@@ -57,6 +57,7 @@ struct CallbackStats {
 
     // Heuristic
     int64_t heuristic_calls = 0;
+    int64_t heuristic_incumbent_calls = 0;  // calls given HiGHS's incumbent
     int64_t heuristic_solutions = 0;
     double heuristic_time_seconds = 0.0;
 };

@@ -1451,3 +1451,41 @@ TEST_CASE("Model: gap is the relative gap as a fraction (#187)", "[model][limits
     CHECK(expected > 0.01);
     CHECK_THAT(r.gap, WithinAbs(expected, 1e-6 * expected));
 }
+
+// The LP-guided heuristic gets HiGHS's incumbent whenever HiGHS has one
+// (#197): HiGHS filled mip_solution only for the solution callbacks cptp does
+// not start, so every call had none. A weak root makes the search branch, and
+// the heuristic runs before every dive. With heu_ws the warm start is the
+// incumbent from the start; without it HiGHS's own heuristics find one at the
+// root (simon-mac-mini: 4 and 2 calls, every one with the incumbent).
+TEST_CASE("Model: the LP-guided heuristic receives HiGHS's incumbent (#197)",
+          "[model][heuristic]") {
+    cptp::Model model;
+    model.set_problem(cptp::io::load("benchmarks/instances/spprclib/B-n52-k7-15.sppcc"));
+    const char* heu_ws = GENERATE("true", "false");
+    INFO("heu_ws " << heu_ws);
+    const cptp::SolverOptions opts = {
+        {"output_flag", "true"},        {"time_limit", "60"},     {"threads", "1"},
+        {"random_seed", "0"},           {"mip_max_nodes", "300"}, {"root_sepa_rounds", "1"},
+        {"heu_lpg_node_interval", "1"}, {"heu_ws", heu_ws},
+    };
+    // The Model's logger writes to std::cout.
+    std::ostringstream log;
+    {
+        struct CoutRedirect {
+            std::streambuf* old;
+            ~CoutRedirect() { std::cout.rdbuf(old); }
+        } redirect{std::cout.rdbuf(log.rdbuf())};
+        const auto r = model.solve(opts);
+        REQUIRE(r.has_solution());
+    }
+    const std::string text = log.str();
+    INFO(text);
+    const std::regex line(R"(Heuristic:  calls=(\d+)  with_incumbent=(\d+))");
+    std::smatch m;
+    REQUIRE(std::regex_search(text, m, line));
+    const int64_t calls = std::stoll(m[1].str());
+    const int64_t with_incumbent = std::stoll(m[2].str());
+    REQUIRE(calls > 0);
+    REQUIRE(with_incumbent == calls);
+}

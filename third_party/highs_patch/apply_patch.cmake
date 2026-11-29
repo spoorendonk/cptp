@@ -127,7 +127,7 @@ cptp_replace(CONTENT 1
 file(WRITE "${MIP_DIR}/HighsSeparation.cpp" "${CONTENT}")
 message(STATUS "Applied HighsUserSeparator patch to HighsSeparation.cpp")
 
-# ── 3. Patch HighsMipSolverData.cpp: root separation + incumbent feasibility + root tasks ──
+# ── 3. Patch HighsMipSolverData.cpp: root separation + incumbent feasibility + root tasks + user-solution incumbent ──
 file(READ "${MIP_DIR}/HighsMipSolverData.cpp" CONTENT2)
 
 # Add include for HighsUserSeparator.h
@@ -209,6 +209,16 @@ cptp_replace(CONTENT2 1
 cptp_replace(CONTENT2 2
   "tg.taskWait();"
   "tg.taskWait();\n      HighsUserSeparator::rootTasksJoined(mipsolver);")
+
+# The incumbent for the user-solution callback (#197): HiGHS fills
+# data_out.mip_solution only for kCallbackMipSolution and
+# kCallbackMipImprovingSolution, and the improving one skips user solutions,
+# so cptp's LP-guided heuristic never saw HiGHS's incumbent. queryExternalSolution
+# passes the incumbent's objective (solution_objective_, kHighsInf without one)
+# and does not clear data_out, so the field is set, or cleared, every query.
+cptp_replace(CONTENT2 1
+  "    setCallbackDataOut(mipsolver_objective_value);\n    callback->data_out.external_solution_query_origin =\n        external_solution_query_origin;\n"
+  "    setCallbackDataOut(mipsolver_objective_value);\n    callback->data_out.external_solution_query_origin =\n        external_solution_query_origin;\n    // cptp patch: the incumbent, in the original space, as kCallbackMipSolution has it\n    if (mipsolver_objective_value < kHighsInf)\n      callback->data_out.mip_solution = mipsolver.solution_;\n    else\n      callback->data_out.mip_solution.clear();\n")
 
 file(WRITE "${MIP_DIR}/HighsMipSolverData.cpp" "${CONTENT2}")
 message(STATUS "Applied lazy constraint + incumbent feasibility patch to HighsMipSolverData.cpp")

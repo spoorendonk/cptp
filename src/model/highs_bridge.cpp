@@ -1293,10 +1293,16 @@ void HiGHSBridge::install_heuristic_callback() {
                 y_lp = *cached_y;
             }
 
-            // Build incumbent vector from current best solution (if available)
+            // HiGHS's incumbent, in the original space, when it has one: the
+            // HiGHS patch fills mip_solution for this callback (#197), and
+            // objective_function_value is that incumbent's objective.
+            // mip_primal_bound cannot tell, being capped at the cutoff with
+            // or without one (#196).
             std::vector<double> incumbent;
-            if (!data_out->mip_solution.empty() && data_out->mip_primal_bound < 1e20) {
+            if (!data_out->mip_solution.empty() &&
+                std::isfinite(data_out->objective_function_value)) {
                 incumbent = data_out->mip_solution;
+                stats->heuristic_incumbent_calls++;
             }
 
             stats->heuristic_calls++;
@@ -1637,8 +1643,9 @@ SolveResult HiGHSBridge::extract_result() const {
     // Print heuristic callback statistics for evaluation.
     if (heuristic_callback_ || stats_->heuristic_calls > 0) {
         const auto& s = *stats_;
-        logger_.log("Heuristic:  calls={}  solutions={}  time={:.3f}s", s.heuristic_calls,
-                    s.heuristic_solutions, s.heuristic_time_seconds);
+        logger_.log("Heuristic:  calls={}  with_incumbent={}  solutions={}  time={:.3f}s",
+                    s.heuristic_calls, s.heuristic_incumbent_calls, s.heuristic_solutions,
+                    s.heuristic_time_seconds);
     }
 
     // Attach separator statistics
