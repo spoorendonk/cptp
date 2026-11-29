@@ -122,7 +122,8 @@ Objective: -13  Bound: -13  Gap: 0%  Time: <seconds>s  Nodes: 1
 
 The objective is travel cost minus collected profit, so a negative one is a
 gain. `--source` and `--target` turn a tour into an s–t path. The exit code is 0
-when the solve ended optimal, feasible or at a limit ([For agents](#for-agents)).
+when the solve ended with a solution, and 1 without one, a limit before any
+solution included ([For agents](#for-agents)).
 
 ### Python
 
@@ -199,9 +200,9 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
   then statistics. A gap of at most 0.01% means optimal within HiGHS's default
   tolerance (`mip_rel_gap`). Exit status 0 means the solve ended with a
   solution: optimal, feasible or at a limit. Exit status 1 means it ended
-  without one (the instance is infeasible, the solve failed, or a limit came
-  before any solution, when the `Tour:` line lists no nodes), or the arguments
-  or the instance file are bad (with a message on stderr).
+  without one (the instance is infeasible, the solve failed, or a limit or an
+  interrupt came before any solution, when the `Tour:` line lists no nodes), or
+  the arguments or the instance file are bad (with a message on stderr).
   `cptp --help` says how the Python command's output and exit status differ.
 - **Limits and reproducibility.** Set `time_limit`: `cptp-solve` and
   `Model.solve` have none by default, `cptp.solve` and `python -m cptp` stop at

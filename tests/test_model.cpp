@@ -1096,6 +1096,10 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
 
     SECTION("no warm start: no incumbent") {
         auto r = model.solve(opts("false", "true"));
+        // The setup: HiGHS stopped at the node limit before any node or
+        // incumbent (a HiGHS bump that changes this fails here, not below).
+        REQUIRE(r.nodes == 0);
+        REQUIRE(std::isinf(r.objective));
         REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
         REQUIRE_FALSE(r.has_solution());
         REQUIRE(r.tour.empty());

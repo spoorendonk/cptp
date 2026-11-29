@@ -225,10 +225,11 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
            "limit.\n"
         << "  1 when it ended without one: the instance is infeasible, the solve "
            "failed,\n"
-        << "  or a limit came before any solution (the Tour line lists no nodes, "
-           "Gap inf);\n"
-        << "  and on bad arguments or a bad instance file, whose message goes to "
-           "stderr.\n";
+        << "  or a limit or an interrupt came before any solution (the Tour line "
+           "lists\n"
+        << "  no nodes, Gap inf); and on bad arguments or a bad instance file, "
+           "whose\n"
+        << "  message goes to stderr.\n";
 }
 
 // Prints the cptp-solve version (with git describe) and the bundled HiGHS

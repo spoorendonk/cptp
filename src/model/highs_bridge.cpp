@@ -1465,13 +1465,15 @@ SolveResult HiGHSBridge::extract_result() const {
 
     // Extract visited nodes and active edges, only from an incumbent: a stop
     // at a limit (or kNotset) before any solution leaves value_valid false and
-    // col_value possibly empty. The tour then stays empty, and has_solution()
-    // reads that as no incumbent (one always visits the source, whose y is
-    // fixed to 1).
+    // col_value possibly empty. A setSolution() start HiGHS never checked can
+    // leave value_valid true without an incumbent (solveMip only asserts it
+    // false), so the objective must be finite too. The tour then stays empty,
+    // and has_solution() reads that as no incumbent (one always visits the
+    // source, whose y is fixed to 1).
     const auto& sol = highs_.getSolution();
     const auto& graph = prob_.graph();
     const bool have_incumbent =
-        sol.value_valid &&
+        sol.value_valid && std::isfinite(result.objective) &&
         sol.col_value.size() >= static_cast<size_t>(num_edges_) + static_cast<size_t>(num_nodes_);
 
     if (have_incumbent) {
