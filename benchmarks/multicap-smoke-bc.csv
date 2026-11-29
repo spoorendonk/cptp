@@ -1,5 +1,5 @@
 # cptp#190 multi-capacity smoke, branch-and-cut (2026-11-28, simon-workstation): 10 bases x m in {1,2,5,10},
-# 600 s limit (+10 s kill). Each run alone on the machine (one exclusive xk lock job at a time):
+# 600 s limit (watchdog: SIGTERM at 610 s, SIGKILL at 615 s). Each run alone on the machine (one exclusive xk lock job at a time):
 # t1 pinned to CPU 0, p8 to CPUs 0-7 (one thread per physical core). options says which; p8 is one
 # sample, as HiGHS's parallel tree search is not deterministic. Smoke timings, not a benchmark:
 # note gives the pinning and the 1-min load average at each run's start.

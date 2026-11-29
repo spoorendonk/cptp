@@ -243,8 +243,8 @@ links the measurements behind each default.
 ### Multi-capacity smoke test
 
 The branch-and-cut (`capacity_cut_rows=all`) on one thread (`parallel off`,
-`threads 1`) and on eight (`parallel on`, `threads 8`), against PathWyse
-1.1.0's two algorithms: `PWDefault` with its shipped settings, and `PWBucket`
+`threads 1`) and on eight (`parallel on`, `threads 8`), against two of PathWyse
+1.1.0's algorithms: `PWDefault` with its shipped settings, and `PWBucket`
 with the release's suggested settings for cyclic networks. PathWyse has no
 thread count: it can use at most two threads per algorithm, by running its
 forward and backward labeling in parallel, and both algorithms ran that way.
@@ -277,8 +277,8 @@ SPPRCLIB (B-n45-k6-54, A-n54-k7-149, B-n57-k7-20, P-n76-k4-41, E-n101-k8-291,
 M-n151-k12-15) and four from Roberti (E-n76-k10_a, P-n101-k4_a, E-n101-k14_b,
 M-n151-k12_a), each with its `multicap/` versions. The limit is 600 s: the
 branch-and-cut's own time limit, while PathWyse, whose timer is off in its
-shipped settings, is stopped at 610 s (none of its runs finished after 600 s,
-the slowest solved one taking 363 s). Every
+shipped settings, is stopped at 610 s (every run it solved finished within
+600 s, the slowest in 363 s). Every
 run had one AMD Ryzen 9 3950X to itself: the one-thread branch-and-cut on one
 physical core, the eight-thread one on eight, and PathWyse on two. HiGHS's
 parallel tree search is not deterministic, so each eight-thread time is one
