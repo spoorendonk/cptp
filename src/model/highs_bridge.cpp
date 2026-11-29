@@ -1435,22 +1435,27 @@ SolveResult HiGHSBridge::extract_result() const {
         sol.value_valid && std::isfinite(result.objective) && sol.col_value.size() >= xy_columns;
     // Without one, the warm start is still a feasible tour, which HiGHS lost
     // by stopping before it took it (#195): report it, at its objective in
-    // HiGHS's model. Without either, the tour stays empty, and has_solution()
-    // reads that as no incumbent (one always visits the source, whose y is
-    // fixed to 1).
-    const bool from_warm_start = !have_incumbent && warm_start_solution_.size() >= xy_columns;
-    if (from_warm_start) {
+    // HiGHS's model. Not one above the upper bound, though: that is a cutoff
+    // below it, which HiGHS rejects the warm start for, and which a run to the
+    // end would report as infeasible. Without either, the tour stays empty,
+    // and has_solution() reads that as no incumbent (one always visits the
+    // source, whose y is fixed to 1).
+    const std::vector<double>* incumbent_values = have_incumbent ? &sol.col_value : nullptr;
+    bool from_warm_start = false;
+    if (!have_incumbent && warm_start_solution_.size() >= xy_columns) {
         const HighsLp& lp = highs_.getLp();
         double objective = lp.offset_;
         for (size_t j = 0; j < lp.col_cost_.size() && j < warm_start_solution_.size(); ++j) {
             objective += lp.col_cost_[j] * warm_start_solution_[j];
         }
-        result.objective = objective;
-        logger_.log("HiGHS stopped without an incumbent: reporting the warm start ({:.6g})",
-                    objective);
+        if (objective <= upper_bound_ + 1e-6) {
+            from_warm_start = true;
+            incumbent_values = &warm_start_solution_;
+            result.objective = objective;
+            logger_.log("HiGHS stopped without an incumbent: reporting the warm start ({:.6g})",
+                        objective);
+        }
     }
-    const std::vector<double>* incumbent_values =
-        have_incumbent ? &sol.col_value : (from_warm_start ? &warm_start_solution_ : nullptr);
 
     int64_t mip_nodes = 0;
     if (highs_.getInfoValue("mip_node_count", mip_nodes) == HighsStatus::kOk) {

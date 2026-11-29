@@ -1093,6 +1093,28 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
                                    {"threads", "1"},     {"mip_max_nodes", "0"},
                                    {"heu_ws", heu_ws},   {"heu_lpg", heu_lpg}};
     };
+    // A solve with the log on, and whether extract_result said it reported
+    // the warm start for want of a HiGHS incumbent. The Model's logger
+    // writes to std::cout.
+    struct LoggedSolve {
+        cptp::SolveResult result;
+        bool reported_warm_start;
+    };
+    const auto solve_logged = [&](cptp::SolverOptions options) {
+        for (auto& [key, value] : options) {
+            if (key == "output_flag") {
+                value = "true";
+            }
+        }
+        std::ostringstream log;
+        struct CoutRedirect {
+            std::streambuf* old;
+            ~CoutRedirect() { std::cout.rdbuf(old); }
+        } redirect{std::cout.rdbuf(log.rdbuf())};
+        auto result = model.solve(options);
+        return LoggedSolve{std::move(result),
+                           log.str().contains("without an incumbent: reporting the warm start")};
+    };
 
     SECTION("no warm start: no incumbent") {
         auto r = model.solve(opts("false", "true"));
@@ -1122,7 +1144,8 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
     SECTION("a warm start through setSolution is the incumbent") {
         // With heu_lpg off the warm start goes to HiGHS's setSolution, which
         // HiGHS takes as its incumbent before the node limit stops it.
-        auto r = model.solve(opts("true", "false"));
+        auto [r, reported_warm_start] = solve_logged(opts("true", "false"));
+        REQUIRE_FALSE(reported_warm_start);  // HiGHS's own incumbent
         REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
         REQUIRE(r.has_solution());
         REQUIRE(r.tour.front() == 0);
@@ -1135,8 +1158,9 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
         // With heu_lpg on the warm start goes to HiGHS through the
         // user-solution callback, which the node limit stops HiGHS before
         // calling: HiGHS has no incumbent, and the warm start is reported.
-        auto r = model.solve(opts("true", "true"));
+        auto [r, reported_warm_start] = solve_logged(opts("true", "true"));
         REQUIRE(r.nodes == 0);
+        REQUIRE(reported_warm_start);
         REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
         REQUIRE(r.has_solution());
         REQUIRE(r.tour.front() == 0);
@@ -1148,6 +1172,22 @@ TEST_CASE("Model: a limit before any incumbent has no solution", "[model][option
         auto through_set_solution = model.solve(opts("true", "false"));
         REQUIRE_THAT(r.objective, WithinAbs(through_set_solution.objective, 1e-6));
         REQUIRE(r.tour == through_set_solution.tour);
+    }
+
+    SECTION("a warm start above the cutoff is not reported") {
+        // The optimum is -11 ("solves with different thread counts in one
+        // process" solves this instance), so a cutoff of -12 leaves no
+        // tour HiGHS would take, and the warm start is not reported either:
+        // a run to the end would find the model infeasible.
+        auto options = opts("true", "true");
+        options.emplace_back("cutoff", "-12");
+        // Elimination against -12 would empty the model, which HiGHS then
+        // finds infeasible before the node limit, so it never needs a tour.
+        options.emplace_back("edge_elimination", "false");
+        auto [r, reported_warm_start] = solve_logged(options);
+        REQUIRE_FALSE(reported_warm_start);
+        REQUIRE_FALSE(r.has_solution());
+        REQUIRE(r.tour.empty());
     }
 }
 

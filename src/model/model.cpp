@@ -1168,11 +1168,12 @@ SolveResult Model::solve(const SolverOptions& options) {
     if (heu_ws && has_feasible_heuristic(warm_start)) {
         std::vector<double> start_values = std::move(warm_start.col_values);
         bridge.complete_solution(start_values);  // z = a . y on the hyperplane columns
+        // When the LP-guided heuristic is active it injects solutions through
+        // kCallbackMipUserSolution. Combining that with HiGHS setSolution()
+        // corrupts the 1.15 search (wrong proven optima), so then the bridge
+        // routes the warm-start through the same callback instead, and only
+        // without it does the warm start go to setSolution().
         if (!heu_lpg) {
-            // When the LP-guided heuristic is active it injects solutions through
-            // kCallbackMipUserSolution. Combining that with HiGHS setSolution()
-            // corrupts the 1.15 search (wrong proven optima), so the bridge
-            // routes the warm-start through the same callback instead.
             HighsSolution start;
             start.value_valid = true;
             start.col_value = start_values;
