@@ -242,39 +242,47 @@ links the measurements behind each default.
 
 ### Multi-capacity smoke test
 
-The branch-and-cut (`capacity_cut_rows=all`, one thread, `parallel off`)
-against PathWyse 1.1.0's two algorithms, two threads each: `PWDefault` with
-its shipped settings, and `PWBucket` with the release's suggested settings for
-cyclic networks ([#147](https://github.com/spoorendonk/cptp/issues/147)). Each
-cell gives the instances solved within 600 s, out of 10 (the branch-and-cut
-stops at HiGHS's default relative gap of 0.01%), and the shifted geometric
-mean time (shift 1 s; an unsolved run counts as 600 s):
+The branch-and-cut (`capacity_cut_rows=all`) on one thread (`parallel off`)
+and on eight (`parallel on`, `threads 8`), against PathWyse 1.1.0's two
+algorithms: `PWDefault` with its shipped settings, and `PWBucket` with the
+release's suggested settings for cyclic networks. PathWyse has no thread
+count: it can use at most two threads per algorithm, by running its forward
+and backward labeling in parallel, and both algorithms ran that way. Each cell
+gives the instances solved within 600 s, out of 10 (the branch-and-cut stops
+at HiGHS's default relative gap of 0.01%), and the shifted geometric mean time
+(shift 1 s; an unsolved run counts as 600 s):
 
-| m | Branch-and-cut | PathWyse `PWDefault` | PathWyse `PWBucket` |
-|---|---|---|---|
-| 1 | 9, 29.1 s | 9, 4.8 s | 9, 3.3 s |
-| 2 | 9, 29.1 s | 9, 9.9 s | 10, 7.6 s |
-| 5 | 9, 31.6 s | 9, 20.7 s | 7, 35.8 s |
-| 10 | 9, 33.0 s | 7, 42.4 s | 5, 63.3 s |
+| m | Branch-and-cut, 1 thread | Branch-and-cut, 8 threads | PathWyse `PWDefault` | PathWyse `PWBucket` |
+|---|---|---|---|---|
+| 1 | 9, 28.4 s | 9, 17.4 s | 9, 4.4 s | 9, 3.0 s |
+| 2 | 9, 26.7 s | 10, 18.5 s | 9, 8.6 s | 10, 6.4 s |
+| 5 | 9, 29.5 s | 10, 21.4 s | 9, 18.0 s | 8, 29.1 s |
+| 10 | 9, 29.4 s | 9, 20.5 s | 7, 38.6 s | 5, 56.5 s |
 
 The branch-and-cut's time hardly moves with m, while labeling slows down as
-each row adds a resource: at m = 10 the branch-and-cut solves the most. It is
-the fastest there only by counting B-n57-k7-20, which it closed to a 0.005%
-gap that no other solver confirmed; counted as unsolved, it gives 8 and
-47.8 s against `PWDefault`'s 42.4 s. Every objective that two or more solvers proved optimal
-agrees. The solvers fail mostly on different instances: the branch-and-cut
-fails only on M-n151-k12_a, at every m (labeling solves it in about 1 s at
-m = 1), and both PathWyse algorithms fail on B-n57-k7-20 at every m except
-`PWBucket` at m = 2, which the branch-and-cut solves in 1 to 27 s at every m.
+each row adds a resource. At m = 1 and 2 labeling is the faster method. At
+m = 5, `PWDefault` is a little faster than the eight-thread branch-and-cut
+(18.0 s against 21.4 s), which solves one more. At m = 10, the branch-and-cut is faster on either thread count
+and solves the most. Eight threads make it 1.4 to 1.6 times faster than one.
+Every objective that two or more solvers proved optimal agrees. The solvers
+fail mostly on different instances. The branch-and-cut fails only on
+M-n151-k12_a: on one thread at every m, and on eight at m = 1 and 10.
+`PWDefault` solves that instance at every m, in about 1 s at m = 1. Both
+PathWyse algorithms fail on B-n57-k7-20 at every m except `PWBucket` at m = 2,
+and the branch-and-cut solves it in 1 to 26 s at every m.
 
 Read it as a smoke test, not a benchmark. It covers 10 base instances: six from
 SPPRCLIB (B-n45-k6-54, A-n54-k7-149, B-n57-k7-20, P-n76-k4-41, E-n101-k8-291,
 M-n151-k12-15) and four from Roberti (E-n76-k10_a, P-n101-k4_a, E-n101-k14_b,
-M-n151-k12_a), each with its `multicap/` versions. The limit is 600 s, and up
-to eight runs were made at once on one AMD Ryzen 9 3950X, each with two
-physical cores of its own, of which the single-threaded branch-and-cut used
-one. The rows are in
+M-n151-k12_a), each with its `multicap/` versions. The limit is 600 s. Every
+run had one AMD Ryzen 9 3950X to itself: the one-thread branch-and-cut on one
+physical core, the eight-thread one on eight, and PathWyse on two. HiGHS's
+parallel tree search is not deterministic, so each eight-thread time is one
+sample. The branch-and-cut rows
+([#190](https://github.com/spoorendonk/cptp/issues/190)) are in
 [`benchmarks/multicap-smoke-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-bc.csv),
+and the PathWyse rows
+([#192](https://github.com/spoorendonk/cptp/issues/192)) in
 [`multicap-smoke-PWDefault.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-PWDefault.csv)
 and
 [`multicap-smoke-PWBucket.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-PWBucket.csv).
@@ -289,8 +297,10 @@ instances PathWyse did not. That comparison used a PathWyse of about version 0.2
 branch-and-cut before the fixes below. PathWyse 1.1.0 reports itself 26.7x
 faster on SPPRCLIB (`PWBucket` 1.1.0 against `PWDefault` 1.0.0), so on one
 capacity row, labeling is the faster method.
-[#147](https://github.com/spoorendonk/cptp/issues/147) pins PathWyse 1.1.0 and
-holds the smoke test above.
+[#147](https://github.com/spoorendonk/cptp/issues/147) pins PathWyse 1.1.0;
+[#190](https://github.com/spoorendonk/cptp/issues/190) and
+[#192](https://github.com/spoorendonk/cptp/issues/192) hold the smoke test
+above.
 
 ### Known issues in earlier results
 
