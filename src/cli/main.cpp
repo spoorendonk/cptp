@@ -205,8 +205,8 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
         << "  --version                                Print cptp-solve and "
            "HiGHS versions, then exit\n"
         //
-        << "\nOutput (stdout; the solver's log comes after the first line unless\n"
-           "--output_flag false):\n"
+        << "\nOutput (stdout; the solver's log comes after the first line, and with\n"
+           "--output_flag false only HiGHS's option errors do):\n"
         << "  Instance: <name> (<n> nodes, <e> edges, tour from depot <d>)\n"
         << "                                           or `path <s> -> <t>`, and "
            "`, <m> capacity rows` when m > 1\n"
@@ -221,9 +221,13 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
         << "  mip_rel_gap) means solved to optimality.\n"
         //
         << "\nExit status:\n"
-        << "  0 when a solution was found, optimal or not (read Gap); 1 when none "
-           "was,\n"
-        << "  or on an error, whose message goes to stderr.\n";
+        << "  0 when the solve ended optimal, feasible or at a limit: the Tour line "
+           "lists\n"
+        << "  the solution's nodes, or none when a limit came before any solution "
+           "(Gap inf).\n"
+        << "  1 when the instance is infeasible or the solve failed, and on bad "
+           "arguments\n"
+        << "  or a bad instance file, whose message goes to stderr.\n";
 }
 
 // Prints the cptp-solve version (with git describe) and the bundled HiGHS

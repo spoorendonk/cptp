@@ -127,8 +127,8 @@ HiGHS:
   --highs_help                             Print all HiGHS options and exit
   --version                                Print cptp-solve and HiGHS versions, then exit
 
-Output (stdout; the solver's log comes after the first line unless
---output_flag false):
+Output (stdout; the solver's log comes after the first line, and with
+--output_flag false only HiGHS's option errors do):
   Instance: <name> (<n> nodes, <e> edges, tour from depot <d>)
                                            or `path <s> -> <t>`, and `, <m> capacity rows` when m > 1
   Tour: <node> -> <node> -> ... -> <node>  `Path:` for an s-t path; no nodes without a solution
@@ -138,8 +138,10 @@ Output (stdout; the solver's log comes after the first line unless
   mip_rel_gap) means solved to optimality.
 
 Exit status:
-  0 when a solution was found, optimal or not (read Gap); 1 when none was,
-  or on an error, whose message goes to stderr.
+  0 when the solve ended optimal, feasible or at a limit: the Tour line lists
+  the solution's nodes, or none when a limit came before any solution (Gap inf).
+  1 when the instance is infeasible or the solve failed, and on bad arguments
+  or a bad instance file, whose message goes to stderr.
 ```
 <!-- cptp-solve --help: end -->
 
@@ -169,8 +171,9 @@ Tuning knobs, accepted like the others:
 ## Options that go to HiGHS
 
 A key cptp does not know goes to HiGHS, and one HiGHS rejects is ignored, with
-a warning in the log. With `output_flag false` there is no log, so a misspelt
-option is ignored without a word: check the settings line of a logged run.
+a warning in the log. With `output_flag false` there is no log, and a misspelt
+option leaves only HiGHS's own `ERROR: ... Option "<key>" is unknown` line on
+stdout: check for it, or the settings line of a logged run.
 Two HiGHS options that matter here:
 
 - `parallel`: HiGHS's parallel tree search, on (HiGHS's `choose`) whenever a

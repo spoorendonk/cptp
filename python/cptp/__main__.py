@@ -36,11 +36,14 @@ def main(argv: list[str] | None = None) -> int:
             "first|all|surrogate|vector, --labeling_join load|min, "
             "--labeling_2cycle true|false; "
             "an unrecognized one goes to HiGHS. "
-            "Output: the Instance line, then 'Tour: 0 -> ... -> 0' ('Path:' for an s-t "
+            "Output: an Instance line, then 'Tour: 0 -> ... -> 0' ('Path:' for an s-t "
             "path) and 'Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  "
-            "Nodes: <count>', as cptp-solve prints them. "
-            "Exit status: 0 when a solution was found, optimal or not (read Gap); 1 when "
-            "none was, or on an error, whose message goes to stderr."
+            "Nodes: <count>', or 'No feasible solution found (status: ...)'. "
+            "Exit status: 0 when the solve ended optimal, feasible or at a limit (the "
+            "Tour line has no nodes when the limit came before any solution); 1 when "
+            "the instance is infeasible, the solve failed, or the instance or an extra "
+            "argument is bad (message on stderr); 2 on a usage error of the options "
+            "above."
         ),
     )
     parser.add_argument("instance", help="Path to instance file (.txt, .sppcc, or .vrp)")

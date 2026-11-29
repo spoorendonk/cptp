@@ -174,8 +174,8 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
 |---|---|
 | Build the CLI | `cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel 4`, then `./build/cptp-solve` |
 | Install for Python | `pip install git+https://github.com/spoorendonk/cptp` (compiles the C++ core: C++23 compiler, CMake 3.25+), then `import cptp` and the `cptp` command |
-| Solve a file | `cptp-solve <instance> --time_limit 60 --output_flag false` |
-| Options, output lines, exit status | `cptp-solve --help` (on stdout), [docs/options.md](docs/options.md) |
+| Solve a file | `./build/cptp-solve <instance> --time_limit 60 --output_flag false`, or `cptp <instance> --time_limit 60` after `pip install` |
+| Options, output lines, exit status | `./build/cptp-solve --help` (on stdout), `cptp --help`, [docs/options.md](docs/options.md) |
 | Solve from arrays | `cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity, ...)` |
 | Solve a file in Python, any option | `model = cptp.Model(); model.set_problem(cptp.load(path)); model.solve([("time_limit", "60")])` |
 | API reference | [C++](https://spoorendonk.dk/cptp/cpp.html), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/index.html) |
@@ -190,19 +190,24 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
   `objective`, `bound`, `gap` (a fraction), `tour` (the node sequence, as a
   NumPy array; a tour repeats the depot at its end), `time_seconds` and
   `nodes`, and the methods `has_solution()` and `is_optimal()`.
-- **CLI output.** With `--output_flag false`, stdout is the `Instance:` line,
-  then `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path) and
-  `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`,
-  then statistics. Exit status 0 means a solution was found, optimal or not; a
-  gap of at most 0.01% (HiGHS's default `mip_rel_gap`) means it was proven
-  optimal. Exit status 1 means no solution or an error, with the message on
-  stderr.
+  `has_solution()` is also true when a time limit came before any solution,
+  so check that `tour` is not empty.
+- **CLI output.** `cptp-solve` with `--output_flag false` prints the
+  `Instance:` line, then `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path)
+  and `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`,
+  then statistics. A gap of at most 0.01% (HiGHS's default `mip_rel_gap`)
+  means proven optimal. Exit status 0 means the solve ended optimal, feasible
+  or at a limit; the `Tour:` line lists no nodes when the limit came before any
+  solution. Exit status 1 means the instance is infeasible, the solve failed,
+  or the arguments or the instance file are bad (with a message on stderr).
+  `cptp --help` says how the Python command's output and exit status differ.
 - **Limits and reproducibility.** Set `time_limit`: `cptp-solve` and
   `Model.solve` have none by default, `cptp.solve` and `python -m cptp` stop at
-  600 s. `threads 1` (or `parallel off`) gives the same run every time.
+  600 s. `threads 1` (or `parallel off`) gives the same run every time, for a
+  run that ends before its time limit.
 - **Mistakes that pass silently.** An unknown option goes to HiGHS, which
-  ignores one it rejects with only a log line, so check the spelling against
-  `--help`. A numeric file lists each edge once with tail < head (or both
+  ignores one it rejects with only an error line in the output, so check the
+  spelling against `--help`. A numeric file lists each edge once with tail < head (or both
   ways); a line with tail > head alone is dropped ([Instance
   formats](#instance-formats)).
 

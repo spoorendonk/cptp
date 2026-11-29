@@ -28,7 +28,7 @@ def test_python_quickstart_prints_its_comments() -> None:
     """Each print in the Python quickstart prints the value its comment names."""
     (code,) = _blocks("python", "### Python")
     prints = [line for line in code.splitlines() if line.startswith("print(")]
-    assert prints, "the Python quickstart has no print"
+    assert any("  # " in line for line in prints), "no print in the quickstart names its output"
 
     result = subprocess.run(
         [*PYTHON, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True, timeout=120

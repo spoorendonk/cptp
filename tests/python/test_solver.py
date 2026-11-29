@@ -345,6 +345,17 @@ def test_cli_errors_exit_1(args: list[str], message: str) -> None:
     assert "Tour:" not in result.stdout
 
 
+@pytest.mark.parametrize("args", [[], [str(DATA_DIR / "tiny4.txt"), "--threads", "two"]])
+def test_cli_usage_errors_exit_2(args: list[str]) -> None:
+    """python -m cptp exits 2 with argparse's usage on stderr."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", *args], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 2
+    assert "usage: cptp" in result.stderr
+    assert "Tour:" not in result.stdout
+
+
 def test_cli_passes_options_to_the_solver() -> None:
     """python -m cptp hands an option it does not know to the solver."""
     result = subprocess.run(
