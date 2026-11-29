@@ -221,13 +221,14 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
         << "  within HiGHS's default tolerance (mip_rel_gap).\n"
         //
         << "\nExit status:\n"
-        << "  0 when the solve ended optimal, feasible or at a limit: the Tour line "
-           "lists\n"
-        << "  the solution's nodes, or none when a limit came before any solution "
-           "(Gap inf).\n"
-        << "  1 when the instance is infeasible or the solve failed, and on bad "
-           "arguments\n"
-        << "  or a bad instance file, whose message goes to stderr.\n";
+        << "  0 when the solve ended with a solution: optimal, feasible or at a "
+           "limit.\n"
+        << "  1 when it ended without one: the instance is infeasible, the solve "
+           "failed,\n"
+        << "  or a limit came before any solution (the Tour line lists no nodes, "
+           "Gap inf);\n"
+        << "  and on bad arguments or a bad instance file, whose message goes to "
+           "stderr.\n";
 }
 
 // Prints the cptp-solve version (with git describe) and the bundled HiGHS

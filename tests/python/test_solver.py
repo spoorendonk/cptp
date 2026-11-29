@@ -350,6 +350,57 @@ def test_cli_errors_exit_1(args: list[str], message: str) -> None:
     assert "Tour:" not in result.stdout
 
 
+# mip_max_nodes 0 stops HiGHS before its root LP, and with the warm start off
+# nothing has found a tour by then: a limit before any solution (#194).
+NO_INCUMBENT_OPTS = [("heu_ws", "false"), ("mip_max_nodes", "0"), ("threads", "1")]
+NO_INCUMBENT_ARGS = [arg for key, value in NO_INCUMBENT_OPTS for arg in (f"--{key}", value)]
+
+
+def test_limit_before_any_solution_has_none() -> None:
+    """A limit before any incumbent keeps TimeLimit but has_solution() is False."""
+    model = Model()
+    model.set_problem(load(str(DATA_DIR / "tiny4.txt")))
+    result = model.solve([*OPTS, *NO_INCUMBENT_OPTS])
+    assert result.status == Status.TimeLimit
+    assert not result.has_solution()
+    assert len(result.tour) == 0
+
+
+def test_cli_limit_before_any_solution_exits_1() -> None:
+    """python -m cptp exits 1 and says no solution was found."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(DATA_DIR / "tiny4.txt"), *NO_INCUMBENT_ARGS],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 1, result.stdout
+    assert "No feasible solution found (status: TimeLimit" in result.stdout
+    assert "Tour:" not in result.stdout
+
+
+def test_binary_limit_before_any_solution_exits_1() -> None:
+    """cptp-solve prints a Tour line with no nodes and exits 1."""
+    if not BIN_PATH.exists():
+        pytest.skip("cptp-solve binary not built")
+
+    result = subprocess.run(
+        [
+            str(BIN_PATH),
+            str(DATA_DIR / "tiny4.txt"),
+            *NO_INCUMBENT_ARGS,
+            "--output_flag",
+            "false",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 1, result.stdout
+    assert "\nTour: \n" in result.stdout
+    assert "Gap: inf%" in result.stdout
+
+
 @pytest.mark.parametrize("args", [[], [str(DATA_DIR / "tiny4.txt"), "--threads", "two"]])
 def test_cli_usage_errors_exit_2(args: list[str]) -> None:
     """python -m cptp exits 2 with argparse's usage on stderr."""

@@ -58,9 +58,14 @@ struct SolveResult {
     int32_t hyperplane_columns = 0;
 
     [[nodiscard]] bool is_optimal() const { return status == Status::Optimal; }
+    /// True when the solve ended with an incumbent. A stop at a limit or an
+    /// interrupt before any solution keeps its status (TimeLimit, Feasible)
+    /// but has an empty tour, and this is false; an incumbent's tour always
+    /// holds at least the source.
     [[nodiscard]] bool has_solution() const {
-        return status == Status::Optimal || status == Status::Feasible ||
-               status == Status::TimeLimit;
+        return (status == Status::Optimal || status == Status::Feasible ||
+                status == Status::TimeLimit) &&
+               !tour.empty();
     }
 };
 

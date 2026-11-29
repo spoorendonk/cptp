@@ -1463,27 +1463,36 @@ SolveResult HiGHSBridge::extract_result() const {
         result.gap = 0.0;
     }
 
-    // Extract visited nodes and active edges
+    // Extract visited nodes and active edges, only from an incumbent: a stop
+    // at a limit (or kNotset) before any solution leaves value_valid false and
+    // col_value possibly empty. The tour then stays empty, and has_solution()
+    // reads that as no incumbent (one always visits the source, whose y is
+    // fixed to 1).
     const auto& sol = highs_.getSolution();
     const auto& graph = prob_.graph();
+    const bool have_incumbent =
+        sol.value_valid &&
+        sol.col_value.size() >= static_cast<size_t>(num_edges_) + static_cast<size_t>(num_nodes_);
 
-    std::vector<int32_t> visited_nodes;
-    for (int32_t i = 0; i < num_nodes_; ++i) {
-        if (sol.col_value[num_edges_ + i] > 0.5) {
-            visited_nodes.push_back(i);
+    if (have_incumbent) {
+        std::vector<int32_t> visited_nodes;
+        for (int32_t i = 0; i < num_nodes_; ++i) {
+            if (sol.col_value[num_edges_ + i] > 0.5) {
+                visited_nodes.push_back(i);
+            }
         }
-    }
 
-    std::vector<int32_t> active_edges;
-    for (auto e : graph.edges()) {
-        if (sol.col_value[e] > 0.5) {
-            active_edges.push_back(e);
+        std::vector<int32_t> active_edges;
+        for (auto e : graph.edges()) {
+            if (sol.col_value[e] > 0.5) {
+                active_edges.push_back(e);
+            }
         }
-    }
 
-    // Order the tour by following edges from depot
-    result.tour = order_path(visited_nodes, active_edges);
-    result.tour_arcs = std::move(active_edges);
+        // Order the tour by following edges from depot
+        result.tour = order_path(visited_nodes, active_edges);
+        result.tour_arcs = std::move(active_edges);
+    }
 
     // Merge the workers' propagator and RC stats; the heuristic fields are the
     // heuristic callback's own.

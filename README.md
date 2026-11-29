@@ -190,16 +190,18 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
   `objective`, `bound`, `gap` (a fraction), `tour` (the node sequence, as a
   NumPy array; a tour repeats the depot at its end), `time_seconds` and
   `nodes`, and the methods `has_solution()` and `is_optimal()`.
-  `has_solution()` is also true when a limit or an interrupt came before any
-  solution, so check that `tour` is not empty.
+  `has_solution()` is false when a limit or an interrupt came before any
+  solution: `status` is then still `TimeLimit` (or `Feasible`) and `tour` is
+  empty.
 - **CLI output.** `cptp-solve` with `--output_flag false` prints the
   `Instance:` line, then `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path)
   and `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`,
   then statistics. A gap of at most 0.01% means optimal within HiGHS's default
-  tolerance (`mip_rel_gap`). Exit status 0 means the solve ended optimal, feasible
-  or at a limit; the `Tour:` line lists no nodes when the limit came before any
-  solution. Exit status 1 means the instance is infeasible, the solve failed,
-  or the arguments or the instance file are bad (with a message on stderr).
+  tolerance (`mip_rel_gap`). Exit status 0 means the solve ended with a
+  solution: optimal, feasible or at a limit. Exit status 1 means it ended
+  without one (the instance is infeasible, the solve failed, or a limit came
+  before any solution, when the `Tour:` line lists no nodes), or the arguments
+  or the instance file are bad (with a message on stderr).
   `cptp --help` says how the Python command's output and exit status differ.
 - **Limits and reproducibility.** Set `time_limit`: `cptp-solve` and
   `Model.solve` have none by default, `cptp.solve` and `python -m cptp` stop at

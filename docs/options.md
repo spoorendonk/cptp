@@ -138,10 +138,10 @@ Output (stdout; the solver's log comes after the first line, and with
   within HiGHS's default tolerance (mip_rel_gap).
 
 Exit status:
-  0 when the solve ended optimal, feasible or at a limit: the Tour line lists
-  the solution's nodes, or none when a limit came before any solution (Gap inf).
-  1 when the instance is infeasible or the solve failed, and on bad arguments
-  or a bad instance file, whose message goes to stderr.
+  0 when the solve ended with a solution: optimal, feasible or at a limit.
+  1 when it ended without one: the instance is infeasible, the solve failed,
+  or a limit came before any solution (the Tour line lists no nodes, Gap inf);
+  and on bad arguments or a bad instance file, whose message goes to stderr.
 ```
 <!-- cptp-solve --help: end -->
 

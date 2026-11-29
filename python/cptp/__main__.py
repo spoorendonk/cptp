@@ -39,11 +39,11 @@ def main(argv: list[str] | None = None) -> int:
             "Output: an Instance line, then 'Tour: 0 -> ... -> 0' ('Path:' for an s-t "
             "path) and the Objective line (its fields as in cptp-solve --help, two "
             "spaces apart), or 'No feasible solution found (status: ...)'. "
-            "Exit status: 0 when the solve ended optimal, feasible or at a limit (the "
-            "Tour line has no nodes when the limit came before any solution); 1 when "
-            "the instance is infeasible, the solve failed, or the instance or an extra "
-            "argument is bad (message on stderr); 2 on a usage error of the options "
-            "above."
+            "Exit status: 0 when the solve ended with a solution (optimal, feasible or "
+            "at a limit); 1 when it ended without one (the instance is infeasible, the "
+            "solve failed, or a limit came before any solution: the 'No feasible "
+            "solution found' line), or the instance or an extra argument is bad "
+            "(message on stderr); 2 on a usage error of the options above."
         ),
     )
     parser.add_argument("instance", help="Path to instance file (.txt, .sppcc, or .vrp)")

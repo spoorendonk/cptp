@@ -1073,6 +1073,47 @@ TEST_CASE("Model: a failed HiGHS run reports Error", "[model][options]") {
     REQUIRE(r.tour.empty());
 }
 
+// A limit before any incumbent keeps the limit status but has no solution
+// (#194). mip_max_nodes 0 stops HiGHS before its root LP, deterministically,
+// with kSolutionLimit; without the warm start nothing has found a tour yet,
+// and HiGHS leaves its solution invalid, which extract_result must not read.
+TEST_CASE("Model: a limit before any incumbent has no solution", "[model][options]") {
+    cptp::Model model;
+    std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+    std::vector<double> costs = {10.0, 8.0, 12.0, 6.0, 7.0, 5.0};
+    std::vector<double> profits = {0.0, 20.0, 15.0, 10.0};
+    std::vector<double> demands = {0.0, 3.0, 4.0, 2.0};
+    model.set_graph(4, edges, costs);
+    model.set_depot(0);
+    model.set_profits(profits);
+    model.add_capacity_resource(demands, 7.0);
+
+    const auto opts = [](const char* heu_ws, const char* heu_lpg) {
+        return cptp::SolverOptions{{"time_limit", "30"}, {"output_flag", "false"},
+                                   {"threads", "1"},     {"mip_max_nodes", "0"},
+                                   {"heu_ws", heu_ws},   {"heu_lpg", heu_lpg}};
+    };
+
+    SECTION("no warm start: no incumbent") {
+        auto r = model.solve(opts("false", "true"));
+        REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
+        REQUIRE_FALSE(r.has_solution());
+        REQUIRE(r.tour.empty());
+        REQUIRE(r.tour_arcs.empty());
+    }
+
+    SECTION("a warm start through setSolution is the incumbent") {
+        // With heu_lpg off the warm start goes to HiGHS's setSolution, which
+        // HiGHS takes as its incumbent before the node limit stops it.
+        auto r = model.solve(opts("true", "false"));
+        REQUIRE(r.status == cptp::SolveResult::Status::TimeLimit);
+        REQUIRE(r.has_solution());
+        REQUIRE(r.tour.front() == 0);
+        REQUIRE(r.tour.back() == 0);
+        REQUIRE(std::isfinite(r.objective));
+    }
+}
+
 TEST_CASE("Model: hyperplane branching modes produce valid results", "[model][branching]") {
     std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
     std::vector<double> costs = {10.0, 8.0, 12.0, 6.0, 7.0, 5.0};
