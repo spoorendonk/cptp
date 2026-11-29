@@ -122,7 +122,7 @@ Objective: -13  Bound: -13  Gap: 0%  Time: <seconds>s  Nodes: 1
 
 The objective is travel cost minus collected profit, so a negative one is a
 gain. `--source` and `--target` turn a tour into an s–t path. The exit code is 0
-when a solution was found.
+when the solve ended optimal, feasible or at a limit ([For agents](#for-agents)).
 
 ### Python
 
@@ -190,13 +190,13 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
   `objective`, `bound`, `gap` (a fraction), `tour` (the node sequence, as a
   NumPy array; a tour repeats the depot at its end), `time_seconds` and
   `nodes`, and the methods `has_solution()` and `is_optimal()`.
-  `has_solution()` is also true when a time limit came before any solution,
-  so check that `tour` is not empty.
+  `has_solution()` is also true when a limit or an interrupt came before any
+  solution, so check that `tour` is not empty.
 - **CLI output.** `cptp-solve` with `--output_flag false` prints the
   `Instance:` line, then `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path)
   and `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`,
-  then statistics. A gap of at most 0.01% (HiGHS's default `mip_rel_gap`)
-  means proven optimal. Exit status 0 means the solve ended optimal, feasible
+  then statistics. A gap of at most 0.01% means optimal within HiGHS's default
+  tolerance (`mip_rel_gap`). Exit status 0 means the solve ended optimal, feasible
   or at a limit; the `Tour:` line lists no nodes when the limit came before any
   solution. Exit status 1 means the instance is infeasible, the solve failed,
   or the arguments or the instance file are bad (with a message on stderr).
@@ -205,9 +205,11 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
   `Model.solve` have none by default, `cptp.solve` and `python -m cptp` stop at
   600 s. `threads 1` (or `parallel off`) gives the same run every time, for a
   run that ends before its time limit.
-- **Mistakes that pass silently.** An unknown option goes to HiGHS, which
-  ignores one it rejects with only an error line in the output, so check the
-  spelling against `--help`. A numeric file lists each edge once with tail < head (or both
+- **Mistakes that pass silently.** An unknown option goes to HiGHS. A key
+  HiGHS does not know is ignored with only HiGHS's `ERROR: ... is unknown`
+  line in the output, and with `--output_flag false` a value HiGHS rejects
+  for a key it knows (`--mip_rel_gap abc`) is ignored without a word. Check
+  keys against `--help`, and values in the settings line of a logged run. A numeric file lists each edge once with tail < head (or both
   ways); a line with tail > head alone is dropped ([Instance
   formats](#instance-formats)).
 

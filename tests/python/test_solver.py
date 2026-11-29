@@ -319,8 +319,13 @@ def test_cli_path_override() -> None:
 
 def test_cli_help() -> None:
     """python -m cptp --help prints its usage, defaults and exit status, exit 0."""
+    # A wide COLUMNS, so that argparse's wrapping splits no phrase checked below.
     result = subprocess.run(
-        [*PYTHON, "-m", "cptp", "--help"], capture_output=True, text=True, timeout=60
+        [*PYTHON, "-m", "cptp", "--help"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={**os.environ, "COLUMNS": "1000"},
     )
     assert result.returncode == 0
     assert "usage: cptp" in result.stdout

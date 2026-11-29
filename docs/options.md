@@ -134,8 +134,8 @@ Output (stdout; the solver's log comes after the first line, and with
   Tour: <node> -> <node> -> ... -> <node>  `Path:` for an s-t path; no nodes without a solution
   Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>
   then the cut, phase and fixing statistics. The objective is travel cost minus
-  collected profit. Gap is HiGHS's relative gap; at most 0.01% (its default
-  mip_rel_gap) means solved to optimality.
+  collected profit. Gap is HiGHS's relative gap; at most 0.01% means optimal
+  within HiGHS's default tolerance (mip_rel_gap).
 
 Exit status:
   0 when the solve ended optimal, feasible or at a limit: the Tour line lists

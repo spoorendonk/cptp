@@ -216,9 +216,9 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
            "<count>\n"
         << "  then the cut, phase and fixing statistics. The objective is travel "
            "cost minus\n"
-        << "  collected profit. Gap is HiGHS's relative gap; at most 0.01% (its "
-           "default\n"
-        << "  mip_rel_gap) means solved to optimality.\n"
+        << "  collected profit. Gap is HiGHS's relative gap; at most 0.01% means "
+           "optimal\n"
+        << "  within HiGHS's default tolerance (mip_rel_gap).\n"
         //
         << "\nExit status:\n"
         << "  0 when the solve ended optimal, feasible or at a limit: the Tour line "
