@@ -317,6 +317,81 @@ def test_cli_path_override() -> None:
     assert "Path:" in result.stdout
 
 
+def test_cli_help() -> None:
+    """python -m cptp --help prints its usage, defaults and exit status, exit 0."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", "--help"], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0
+    assert "usage: cptp" in result.stdout
+    assert "(default: 600)" in result.stdout
+    assert "Exit status" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        ([str(DATA_DIR / "missing.txt")], "Error loading instance"),
+        ([str(DATA_DIR / "tiny4.txt"), "stray"], "Unknown argument: stray"),
+    ],
+)
+def test_cli_errors_exit_1(args: list[str], message: str) -> None:
+    """python -m cptp exits 1 with the message on stderr."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", *args], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 1
+    assert message in result.stderr
+    assert "Tour:" not in result.stdout
+
+
+def test_cli_passes_options_to_the_solver() -> None:
+    """python -m cptp hands an option it does not know to the solver."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(DATA_DIR / "tiny4.txt"), "--verbose", "--rc_fixing", "off"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    settings = [line for line in result.stdout.splitlines() if "Settings" in line]
+    assert settings, result.stdout
+    assert "rc_fixing=off" in settings[0]
+
+
+def test_binary_help_on_stdout() -> None:
+    """cptp-solve --help prints its usage, output and exit status to stdout, exit 0."""
+    if not BIN_PATH.exists():
+        pytest.skip("cptp-solve binary not built")
+
+    result = subprocess.run([str(BIN_PATH), "--help"], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0
+    assert result.stdout.startswith("cptp-solve")
+    assert "Usage: " in result.stdout
+    assert "\nOutput " in result.stdout
+    assert "\nExit status:" in result.stdout
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        ([], "Usage: "),
+        ([str(DATA_DIR / "missing.txt")], "Error: "),
+        ([str(DATA_DIR / "tiny4.txt"), "stray"], "Unknown argument: stray"),
+    ],
+)
+def test_binary_errors_exit_1(args: list[str], message: str) -> None:
+    """cptp-solve exits 1 with the message on stderr and nothing solved."""
+    if not BIN_PATH.exists():
+        pytest.skip("cptp-solve binary not built")
+
+    result = subprocess.run([str(BIN_PATH), *args], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 1
+    assert message in result.stderr
+    assert "Tour:" not in result.stdout
+
+
 def test_binary_output_has_stage_headers() -> None:
     """cptp-solve prints the expected stage headers."""
     if not BIN_PATH.exists():

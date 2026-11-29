@@ -17,8 +17,7 @@ set(begin_marker "<!-- cptp-solve --help: begin -->\n")
 set(end_marker "<!-- cptp-solve --help: end -->")
 
 execute_process(COMMAND "${SOLVE}" --help
-    OUTPUT_VARIABLE help_stdout
-    ERROR_VARIABLE help
+    OUTPUT_VARIABLE help
     RESULT_VARIABLE help_result)
 if(NOT help_result EQUAL 0)
     message(FATAL_ERROR "${SOLVE} --help exited with ${help_result}")

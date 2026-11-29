@@ -126,6 +126,20 @@ HiGHS:
   Presolve is always disabled (cptp requires stable column mapping).
   --highs_help                             Print all HiGHS options and exit
   --version                                Print cptp-solve and HiGHS versions, then exit
+
+Output (stdout; the solver's log comes after the first line unless
+--output_flag false):
+  Instance: <name> (<n> nodes, <e> edges, tour from depot <d>)
+                                           or `path <s> -> <t>`, and `, <m> capacity rows` when m > 1
+  Tour: <node> -> <node> -> ... -> <node>  `Path:` for an s-t path; no nodes without a solution
+  Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>
+  then the cut, phase and fixing statistics. The objective is travel cost minus
+  collected profit. Gap is HiGHS's relative gap; at most 0.01% (its default
+  mip_rel_gap) means solved to optimality.
+
+Exit status:
+  0 when a solution was found, optimal or not (read Gap); 1 when none was,
+  or on an error, whose message goes to stderr.
 ```
 <!-- cptp-solve --help: end -->
 
