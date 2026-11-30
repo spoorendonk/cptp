@@ -98,9 +98,10 @@ Set `--parallel` to the cores (and memory, about 2 GB a job) you can spare.
 Without `-DCPTP_BUILD_TESTS=OFF` the build also fetches Catch2 and compiles
 the tests, and configure warns about the development tools it does not find.
 
-A Release build compiles cptp with `-march=native`, so its binaries are tied
-to the CPU they were built on: copied to another machine, they may crash with
-an illegal instruction. Build on the machine that runs them, or with
+A Release build, which is also what you get when you name no build type,
+compiles cptp with `-march=native`, so its binaries are tied to the CPU they
+were built on: copied to another machine, they may crash with an illegal
+instruction. Build on the machine that runs them, or with
 `-DCMAKE_BUILD_TYPE=RelWithDebInfo`, which leaves the flag out (and compiles
 with `-O2` instead of `-O3`).
 
@@ -233,9 +234,12 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
   interrupt came before any solution, when the `Tour:` line lists no nodes), or
   the arguments or the instance file are bad (with a message on stderr).
 - **The Python command** (`cptp`, `python -m cptp`) prints the same `Tour:` (or
-  `Path:`) and `Objective:` lines, but its `Instance:` line says `tour` rather
-  than `tour from depot <d>` and names no capacity rows, and without a solution
-  it prints a `No feasible solution found (status: ...)` line instead of an
+  `Path:`) line, and an `Objective:` line with the gap and the time rounded to
+  two decimals: a `0.01%` there can be a gap above 0.01%, so it does not show
+  that the solution is optimal. It prints cut statistics only when there are
+  cuts, and no `Phases:`, `Propagation:` or `RC-fixing:` line. Its `Instance:`
+  line says `tour` rather than `tour from depot <d>` and names no capacity
+  rows, and without a solution it prints a `No feasible solution found (status: ...)` line instead of an
   empty `Tour:`. It exits 2 on a usage error of its own options, 1 on an unknown extra
   argument or a bad instance, and it defaults to 1 thread, 600 s and no log
   (`--verbose` shows it).
@@ -254,8 +258,9 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
 - **Input that loads but is not what you meant.** A numeric file lists each
   edge once with tail < head (or both ways); a line with tail > head alone is
   dropped. A TSPLIB file without profits, such as a plain CVRP one, loads with
-  every profit 0, and one without `CAPACITY` has no capacity limit
-  ([Instance formats](#instance-formats)).
+  every profit 0, and one without `CAPACITY` has no capacity limit. A TSPLIB
+  `CAPACITY` that is not an integer is cut short without a warning: `100.5`
+  is read as 100, and `1e5` as 1 ([Instance formats](#instance-formats)).
 
 ## Instance formats
 
@@ -286,7 +291,8 @@ and any other file as TSPLIB when its content is, else as numeric:
     `LOWER_ROW`; any other format is an error. Without that section, the
     `NODE_COORD_SECTION`, always with the Euclidean distance rounded to the
     nearest integer, whatever `EDGE_WEIGHT_TYPE` says.
-  - *Demands and capacity*: `CAPACITY : Q` (an integer) and a
+  - *Demands and capacity*: `CAPACITY : Q` (an integer; reading
+    stops at the first character that is not part of one) and a
     `DEMAND_SECTION` of `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
     `id d_1 .. d_m`. Without `CAPACITY` the capacity is unlimited, and without
     `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.

@@ -11,21 +11,32 @@ A fresh clone has no git hooks until you turn them on in it:
 git config core.hooksPath .githooks
 ```
 
-They are plain shell scripts. `pre-commit` checks the formatting, `commit-msg`
-wants Conventional Commits, and `pre-push` runs the local gate: the three
-blocks under `## Build & Test` in
+They are plain shell scripts. `commit-msg` wants Conventional Commits.
+`pre-commit` checks the C++ format (clang-format) and the Python format, lint
+and types (ruff and mypy, over the whole tree), and refuses the commit on a
+failure. It skips clang-format when it is not installed, and the Python checks
+when `uv` is not; with `uv` but no `.venv`, `uv run` first makes one, compiling
+the extension (HiGHS included) inside the hook, so run `uv sync` beforehand.
+`pre-push` runs the local gate: the three blocks under `## Build & Test` in
 [CLAUDE.md](https://github.com/spoorendonk/cptp/blob/main/CLAUDE.md) (clean, build, with Ninja when installed, and the
-full ctest suite), in a fresh worktree of the pushed commit. The hooks skip
-what a machine does not have (clang-format, the Python venv, doxygen), saying
-so. CLAUDE.md also covers formatting, the lint tests (label `lint`) and the
-Python venv (`uv sync`).
+full ctest suite), in a fresh worktree of the pushed commit; the Python tests
+and the docs build are skipped when configure does not find what they need,
+saying so. CLAUDE.md also covers formatting, the lint tests (label `lint`) and
+the Python venv (`uv sync`).
 
 `pre-push` refuses a push without a *review receipt* for its commit: a git ref
 that records that somebody reviewed it, which the maintainer's workflow puts
-there. An outside contributor can write one after reviewing their own commit
-(`git update-ref "refs/reviews/$(git rev-parse HEAD)" HEAD`), or leave the
-hooks off and open a pull request: the maintainer reviews it and runs the
-gate. Nothing else here is needed to contribute; the `wcp` commands CLAUDE.md
+there. An outside contributor leaves the hooks off and opens a pull request:
+the maintainer reviews it and runs the gate. With the hooks on, write a
+receipt after reviewing your own commit, and push it with the commit, which
+`pre-push` insists on for a branch named `main` or `master`:
+
+```bash
+git update-ref "refs/reviews/$(git rev-parse HEAD)" HEAD
+git push --atomic origin HEAD "refs/reviews/$(git rev-parse HEAD)"
+```
+
+Nothing else here is needed to contribute; the `wcp` commands CLAUDE.md
 mentions are the maintainer's own tooling. Report bugs on the
 [issue tracker](https://github.com/spoorendonk/cptp/issues).
 
@@ -170,7 +181,7 @@ HiGHS-internal suppressions are needed (2026-11-18, HiGHS v1.16).
 
 ## Where the defaults come from
 
-The README's [Several capacity rows](index.md#several-capacity-rows) table
+The README's [Several capacity rows](https://spoorendonk.dk/cptp/#several-capacity-rows) table
 gives each component's default; these issues hold the work and the
 measurements behind them:
 

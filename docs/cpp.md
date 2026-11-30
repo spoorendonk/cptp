@@ -34,7 +34,13 @@ target_link_libraries(app PRIVATE cptp)
 With a clone (or a git submodule) in your source tree, `add_subdirectory(cptp)`
 replaces the `FetchContent` lines. The first configure clones HiGHS and patches it; the
 compilers, network access and `-march=native` of the README's [Build
-section](index.md#build) apply.
+section](https://spoorendonk.dk/cptp/#build) apply. With no build type set,
+the build becomes a Release one, with that flag.
+
+It also sets cache variables for the whole build, some of them yours:
+`BUILD_TESTING`, `BUILD_SHARED_LIBS`, `BUILD_EXAMPLES` and `PDLP` are forced
+`OFF`. A project that tests `BUILD_TESTING` after `FetchContent_MakeAvailable(cptp)`
+should set it again first, as cptp's own build does.
 
 A complete `main.cpp`:
 
