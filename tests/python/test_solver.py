@@ -359,6 +359,37 @@ def test_section_line_with_text_is_locale_independent(tmp_path: Path, name: str,
         locale.setlocale(locale.LC_CTYPE, previous)
 
 
+@pytest.mark.parametrize(
+    "section",
+    [
+        " DEMAND_SECTION\n1 0\n2 2\n3 1\n",
+        "DEMAND SECTION\n1 0\n2 2\n3 1\n",
+        "DEMANDé_SECTION\n1 0\n2 2\n3 1\n",
+        "NODE_WEIGHT_SECTION\n1： 0\n2： -5\n3： -4\n",
+        "NODE_WEIGHT_SECTION\n0 -5 -4\n",
+    ],
+)
+@pytest.mark.parametrize("name", ["C", "en_US.UTF-8"])
+def test_unread_lines_are_locale_independent(tmp_path: Path, name: str, section: str) -> None:
+    """A line that is not read is an error whatever the host's locale (#207)."""
+    path = tmp_path / "unread.vrp"
+    path.write_text(
+        "NAME : t\nDIMENSION : 3\nCAPACITY : 7\nNODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n"
+        f"DISPLAY_DATA_SECTION\n{section}EOF\n",
+        encoding="utf-8",
+    )
+    previous = locale.setlocale(locale.LC_CTYPE)
+    try:
+        locale.setlocale(locale.LC_CTYPE, name)
+    except locale.Error:
+        pytest.skip(f"locale {name} is not installed")
+    try:
+        with pytest.raises(RuntimeError, match="^TSPLIB: line "):
+            load(str(path))
+    finally:
+        locale.setlocale(locale.LC_CTYPE, previous)
+
+
 @pytest.mark.parametrize("name", ["C", "en_US.UTF-8"])
 def test_capacity_is_locale_independent(tmp_path: Path, name: str) -> None:
     """A Latin-1 no-break space ends the CAPACITY values in every locale (#206)."""

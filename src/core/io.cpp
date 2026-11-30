@@ -99,13 +99,44 @@ void require_colon(const std::string& line) {
     }
 }
 
-/// A data section's line its read took nothing from, or any line of a section
-/// without ids: with a ':' it is an error ("1 : 5" in DEMAND_SECTION would
-/// leave every demand 0, #200). Other lines stay ignored.
-void reject_colon_data(const std::string& line) {
-    if (line.contains(':')) {
-        throw std::runtime_error("TSPLIB: line \"" + line + "\" is not a keyword or data");
+/// The sections of TSPLIB 95 that load_tsplib does not use: they are skipped
+/// with their data. Any other unknown section is an error, as a misspelt
+/// "DEMAMD_SECTION" cannot be told from a real name (#207).
+constexpr std::array<std::string_view, 4> kSkippedSections = {
+    "DISPLAY_DATA_SECTION", "EDGE_DATA_SECTION", "FIXED_EDGES_SECTION", "TOUR_SECTION"};
+
+// Character classes as byte sets, ASCII only: isalpha, isspace and toupper
+// follow the host's locale (see leading_word).
+constexpr std::string_view kDigitChars = "0123456789";
+constexpr std::string_view kLetterChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+constexpr std::string_view kAlnumChars =
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+constexpr std::string_view kSpaceChars = " \t\n\v\f\r";
+
+/// Whether the line's key (the whole line without a ':') names a data section
+/// in any spelling or place: "# DEMAND_SECTION", "demand section 1 0",
+/// "DEMAND_SECTIONS". Outside a data section such a line is an error: it would
+/// not start its section, and the data would be dropped (#207).
+bool names_data_section(std::string_view line) {
+    std::string key;
+    for (const char c : line.substr(0, line.find(':'))) {
+        if (c >= 'a' && c <= 'z') {
+            key += static_cast<char>(c - 'a' + 'A');
+        } else if (kAlnumChars.contains(c)) {
+            key += c;
+        }
     }
+    constexpr std::array<std::string_view, 6> kNames = {"NODECOORDSECTION",  "DEMANDSECTION",
+                                                        "DEPOTSECTION",      "EDGEWEIGHTSECTION",
+                                                        "NODEWEIGHTSECTION", "PROFITSECTION"};
+    return std::ranges::any_of(kNames, [&](std::string_view name) { return key.contains(name); });
+}
+
+/// Whether the line's first letter or digit is a letter. Any such line ends a
+/// skipped section, so that nothing that follows it can hide there.
+bool starts_with_letter(std::string_view line) {
+    const auto first = line.find_first_of(kAlnumChars);
+    return first != std::string_view::npos && kLetterChars.contains(line[first]);
 }
 
 /// The whole token as an int32, or nothing (not an int, or out of range).
@@ -161,6 +192,78 @@ std::string_view leading_number(std::string_view s) {
     return s.substr(0, i);
 }
 
+/// Whether the line looks like data: it starts with a number, after signs and
+/// punctuation, that no word follows ("1 0", "1, 0", "-1 : 5", but not
+/// "3 vehicles"). In the header it belongs to no section that is open.
+bool looks_like_data(std::string_view line) {
+    const auto first = line.find_first_of(kAlnumChars);
+    if (first == std::string_view::npos || !kDigitChars.contains(line[first])) {
+        return false;
+    }
+    const auto rest = line.substr(first + leading_number(line.substr(first)).size());
+    const auto next = rest.find_first_of(kAlnumChars);
+    return next == std::string_view::npos || kDigitChars.contains(rest[next]);
+}
+
+/// The line's fields, split at ASCII white space.
+std::vector<std::string> fields(std::string_view line) {
+    std::vector<std::string> out;
+    size_t begin = line.find_first_not_of(kSpaceChars);
+    while (begin != std::string_view::npos) {
+        const size_t end = std::min(line.find_first_of(kSpaceChars, begin), line.size());
+        out.emplace_back(line.substr(begin, end - begin));
+        begin = line.find_first_not_of(kSpaceChars, end);
+    }
+    return out;
+}
+
+/// The whole token as a number of a data section, or nothing. A decimal number
+/// only, so that hexadecimal is refused whatever the standard library.
+std::optional<double> parse_number(const std::string& token) {
+    if (leading_number(token) != token) {
+        return std::nullopt;
+    }
+    // Most are integers, and a stream per token is slow; "-0" keeps its sign.
+    if (const auto i = parse_int(token); i && *i != 0) {
+        return *i;
+    }
+    return parse_double(token);
+}
+
+/// The numbers of a data section's line, read to its end: a field that is not a
+/// number is an error ("1, 0" loaded its id as the weight, #207), and so is a
+/// line with none. With an id the first field is an int, which is not returned;
+/// `count` numbers must follow, or at least one when it is 0.
+std::vector<double> data_numbers(const std::string& line, bool has_id, size_t count = 0) {
+    const auto reject = [&] {
+        return std::runtime_error("TSPLIB: line \"" + line + "\" is not a keyword or data");
+    };
+    const auto tokens = fields(line);
+    const size_t first = has_id ? 1 : 0;
+    if (tokens.size() <= first || (has_id && !parse_int(tokens[0])) ||
+        (count != 0 && tokens.size() != first + count)) {
+        throw reject();
+    }
+    std::vector<double> numbers;
+    numbers.reserve(tokens.size() - first);
+    for (size_t i = first; i < tokens.size(); ++i) {
+        const auto v = parse_number(tokens[i]);
+        if (!v) {
+            throw reject();
+        }
+        numbers.push_back(*v);
+    }
+    return numbers;
+}
+
+/// Drops a UTF-8 byte order mark, which Windows editors write before the first
+/// line.
+void strip_bom(std::string& line) {
+    if (line.starts_with("\xEF\xBB\xBF")) {
+        line.erase(0, 3);
+    }
+}
+
 /// The CAPACITY line's leading integers, one per capacity row. Reading stops at
 /// the first character that is not part of one, so trailing text such as
 /// "100 (vehicles)" is ignored and "100.5" is 100; but a number outside 0 to
@@ -168,11 +271,9 @@ std::string_view leading_number(std::string_view s) {
 /// error: it would drop its row and those after it, or be cut to 1 (#206).
 std::vector<double> parse_capacities(std::string_view val) {
     constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
-    // ASCII only: isspace follows the host's locale, as in leading_word.
-    constexpr std::string_view kSpace = " \t\n\v\f\r";
     std::vector<double> capacities;
     while (true) {
-        val.remove_prefix(std::min(val.find_first_not_of(kSpace), val.size()));
+        val.remove_prefix(std::min(val.find_first_not_of(kSpaceChars), val.size()));
         // from_chars takes no '+'; operator>> did. "+-1" is no number.
         const std::string_view digits = val.substr(val.starts_with('+') ? 1 : 0);
         int32_t q = 0;
@@ -211,7 +312,12 @@ std::vector<double> parse_capacities(std::string_view val) {
 bool is_tsplib_format(const std::filesystem::path& path) {
     std::ifstream f(path);
     std::string line;
+    bool first_line = true;
     while (std::getline(f, line)) {
+        if (first_line) {
+            strip_bom(line);
+            first_line = false;
+        }
         line = trim(line);
         if (line.empty()) {
             continue;
@@ -267,14 +373,22 @@ Problem load_tsplib(const std::filesystem::path& path) {
     std::vector<std::vector<double>> demand_rows;
     std::vector<double> profits;
     int32_t depot = 0;
+    bool demand_section_used = false;
     bool profit_section_used = false;
+    bool node_weight_section_used = false;
 
     std::string line;
-    enum class Section { Header, NodeCoord, Demand, Depot, EdgeWeight, NodeWeight, Profit, None };
+    // Skip: in one of kSkippedSections.
+    enum class Section { Header, NodeCoord, Demand, Depot, EdgeWeight, NodeWeight, Profit, Skip };
     auto section = Section::Header;
     std::vector<std::vector<double>> edge_weight_matrix;
 
+    bool first_line = true;
     while (std::getline(f, line)) {
+        if (first_line) {
+            strip_bom(line);
+            first_line = false;
+        }
         line = trim(line);
         if (line.empty()) {
             continue;
@@ -288,6 +402,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
         if (line == "DEMAND_SECTION") {
             section = Section::Demand;
+            demand_section_used = true;
             continue;
         }
         if (line == "DEPOT_SECTION") {
@@ -300,6 +415,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
         if (line == "NODE_WEIGHT_SECTION") {
             section = Section::NodeWeight;
+            node_weight_section_used = true;
             continue;
         }
         if (line == "PROFIT_SECTION") {
@@ -310,17 +426,37 @@ Problem load_tsplib(const std::filesystem::path& path) {
         if (line == "EOF") {
             break;
         }
-        if (line.ends_with("_SECTION") && !line.contains(':')) {
-            // An unknown section (DISPLAY_DATA_SECTION, for one) ends the
-            // current one, so its data is not read as weights or coordinates
-            // (#134); only "key : value" lines are read until the next one.
-            section = Section::Header;
+        if (line.ends_with("_SECTION") && leading_word(line) == line) {
+            // A skipped section ends the current one, so its data is not read as
+            // weights or coordinates (#134).
+            if (!std::ranges::contains(kSkippedSections, line)) {
+                throw std::runtime_error("TSPLIB: unknown section \"" + line + "\"");
+            }
+            section = Section::Skip;
             continue;
+        }
+
+        const bool keyword = std::ranges::contains(kKeywords, line_key(line));
+        if (!keyword && (section == Section::Header || section == Section::Skip)) {
+            if (names_data_section(line)) {
+                throw std::runtime_error("TSPLIB: line \"" + line +
+                                         "\" names a section, but is not its section line");
+            }
+            if (section == Section::Skip) {
+                if (!starts_with_letter(line)) {
+                    continue;  // its data
+                }
+                section = Section::Header;
+            }
+            // The data of a section whose name was not recognised (#207).
+            if (looks_like_data(line)) {
+                throw std::runtime_error("TSPLIB: line \"" + line + "\" is data outside a section");
+            }
         }
 
         // A keyword line is read in every section, which goes on after it: a
         // CAPACITY behind the profits was dropped by their numeric read (#200).
-        if (section == Section::Header || std::ranges::contains(kKeywords, line_key(line))) {
+        if (keyword || section == Section::Header) {
             auto pos = line.find(':');
             if (pos != std::string::npos) {
                 auto key = trim(line.substr(0, pos));
@@ -345,35 +481,14 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
 
         if (section == Section::NodeCoord) {
-            std::istringstream iss(line);
-            int id;
-            double x;
-            double y;
-            if (iss >> id >> x >> y) {
-                x_coords.push_back(x);
-                y_coords.push_back(y);
-            } else {
-                reject_colon_data(line);
-            }
+            const auto xy = data_numbers(line, /*has_id=*/true, 2);
+            x_coords.push_back(xy[0]);
+            y_coords.push_back(xy[1]);
             continue;
         }
 
         if (section == Section::Demand) {
-            std::istringstream iss(line);
-            int id;
-            if (!(iss >> id)) {
-                reject_colon_data(line);
-                continue;
-            }
-            std::vector<double> row;
-            double d;
-            while (iss >> d) {
-                row.push_back(d);
-            }
-            if (row.empty()) {
-                reject_colon_data(line);
-                continue;
-            }
+            const auto row = data_numbers(line, /*has_id=*/true);
             if (demand_rows.empty()) {
                 demand_rows.resize(row.size());
             } else if (row.size() != demand_rows.size()) {
@@ -409,14 +524,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
         if (section == Section::NodeWeight) {
             // NODE_WEIGHT_SECTION: all N values on one (or more) lines.
             // Depot has large positive value; customers have negative values
-            // (representing negative of profit). No id is read, so "1 : 0" would
-            // give its id as the weight (#204).
-            reject_colon_data(line);
-            std::istringstream iss(line);
-            double v;
-            while (iss >> v) {
-                profits.push_back(v);
-            }
+            // (representing negative of profit). No id is read (#204).
+            const auto weights = data_numbers(line, /*has_id=*/false);
+            profits.insert(profits.end(), weights.begin(), weights.end());
             // If we've read all weights, switch back to header
             if (dimension > 0 && static_cast<int>(profits.size()) >= dimension) {
                 section = Section::Header;
@@ -426,28 +536,12 @@ Problem load_tsplib(const std::filesystem::path& path) {
 
         if (section == Section::Profit) {
             // PROFIT_SECTION: id profit (1-indexed, like DEMAND_SECTION)
-            std::istringstream iss(line);
-            int id;
-            double p;
-            if (iss >> id >> p) {
-                profits.push_back(p);
-            } else {
-                reject_colon_data(line);
-            }
+            profits.push_back(data_numbers(line, /*has_id=*/true, 1)[0]);
             continue;
         }
 
-        if (section == Section::EdgeWeight) {
-            reject_colon_data(line);  // no id here either (#204)
-            std::istringstream iss(line);
-            std::vector<double> row;
-            double v;
-            while (iss >> v) {
-                row.push_back(v);
-            }
-            if (!row.empty()) {
-                edge_weight_matrix.push_back(std::move(row));
-            }
+        if (section == Section::EdgeWeight) {  // no id here either (#204)
+            edge_weight_matrix.push_back(data_numbers(line, /*has_id=*/false));
             continue;
         }
     }
@@ -492,7 +586,10 @@ Problem load_tsplib(const std::filesystem::path& path) {
     } else {
         throw std::runtime_error("TSPLIB: no EDGE_WEIGHT_SECTION or NODE_COORD_SECTION");
     }
-    if (!profits.empty() && profits.size() < n) {
+    if (profit_section_used && node_weight_section_used) {
+        throw std::runtime_error("TSPLIB: both PROFIT_SECTION and NODE_WEIGHT_SECTION");
+    }
+    if ((profit_section_used || node_weight_section_used) && profits.size() != n) {
         throw std::runtime_error(
             "TSPLIB: " +
             std::string(profit_section_used ? "PROFIT_SECTION" : "NODE_WEIGHT_SECTION") + " has " +
@@ -546,6 +643,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
 
     // Default demands if not provided.
     if (demand_rows.empty()) {
+        if (demand_section_used) {
+            throw std::runtime_error("TSPLIB: DEMAND_SECTION must have DIMENSION lines");
+        }
         demand_rows.assign(capacities.size(), std::vector<double>(dimension, 0.0));
     }
     if (demand_rows.size() != capacities.size()) {

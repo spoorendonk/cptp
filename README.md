@@ -283,7 +283,7 @@ and any other file as TSPLIB when its content is, else as numeric:
   each section's lines are taken in file order, whatever their ids.
   - *Profits*: a `PROFIT_SECTION` of `id profit` lines, or a
     `NODE_WEIGHT_SECTION` of n values, negated (a negative weight is a
-    profit). **With neither, every profit is 0**, so a plain CVRP file loads,
+    profit); both in one file are an error. **With neither, every profit is 0**, so a plain CVRP file loads,
     but with nothing to collect its optimum is just the cheapest tour through
     the depot and at least one customer.
   - *Costs*: an `EDGE_WEIGHT_SECTION` in `EDGE_WEIGHT_FORMAT` `FULL_MATRIX`
@@ -297,17 +297,22 @@ and any other file as TSPLIB when its content is, else as numeric:
     `1e18`, is below 0 or above 2147483647) and a `DEMAND_SECTION` of
     `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
     `id d_1 .. d_m`. A file without `CAPACITY` is an error, also a `.tsp` one.
-    Without `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.
+    Without `DEMAND_SECTION` every demand is 0, but with an empty one the file
+    is an error. The depot's demand is set to 0.
   - *Keyword lines* (`CAPACITY : 100`, and the other TSPLIB keywords) are read
     before, between or inside the data sections (a section goes on after one),
     up to `EOF`. `DIMENSION` and `CAPACITY` are required. When a keyword comes
     twice, the last one counts. `NAME`, `DIMENSION`, `CAPACITY` and
-    `EDGE_WEIGHT_FORMAT` without their colon are an error. Any other line with
-    a colon is ignored outside a data section, and inside one is an error
-    unless it starts with data; in `EDGE_WEIGHT_SECTION`, and in
-    `NODE_WEIGHT_SECTION` up to its n values, it is one even then, as their
-    lines have no id. A section name may end in a colon (`DEMAND_SECTION :`),
-    and with any other text after it is an error.
+    `EDGE_WEIGHT_FORMAT` without their colon are an error. A section name
+    stands alone on its line, in capitals and with at most a colon after it
+    (`DEMAND_SECTION :`); any other line that names a section before its first
+    colon is an error, and so is an unknown section. `DISPLAY_DATA_SECTION`,
+    `EDGE_DATA_SECTION`, `FIXED_EDGES_SECTION` and `TOUR_SECTION` are skipped
+    with their data.
+  - *Data lines* are read to their end: `id x y`, `id profit`, `id d_1 .. d_m`,
+    or weights only, as decimal numbers with white space between them. Anything
+    else on one, a comment or a comma included, is an error, and so is a line
+    of numbers outside the sections. Other text is ignored there.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id
     before it is the depot, and without the section the first node is.
     For an s–t path, set `source` and `target` on the command line.
