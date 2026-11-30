@@ -462,6 +462,27 @@ def test_cli_name_on_ascii_stdout(named: Callable[[bytes], Path]) -> None:
     assert r"Solving caf\xe9 tour problem with:" in stdout
 
 
+@pytest.mark.parametrize(
+    ("encoding", "name", "printed"),
+    [
+        ("euc_kr", "\u3164", "\u3164".encode("euc_kr")),
+        ("ascii:replace", "café", b"caf?"),
+    ],
+)
+def test_cli_prints_name_stdout_encodes(
+    named: Callable[[bytes], Path], encoding: str, name: str, printed: bytes
+) -> None:
+    """python -m cptp leaves a name alone that stdout can write (#211)."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(named(name.encode()))],
+        capture_output=True,
+        timeout=60,
+        env={**os.environ, "PYTHONIOENCODING": encoding},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(b"Instance: " + printed + b" (3 nodes, ")
+
+
 def test_cli_log_escapes_name_that_is_not_utf8(named: Callable[[bytes], Path]) -> None:
     """python -m cptp --verbose logs a NAME that is not UTF-8 escaped (#211)."""
     result = subprocess.run(

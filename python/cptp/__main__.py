@@ -72,10 +72,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error loading instance: {e}", file=sys.stderr)
         return 1
 
-    # Reading the name escapes its bytes that are not UTF-8; escape the characters
-    # stdout's encoding lacks too. Stored, as the solver's log prints it as well.
-    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
-    problem.name = problem.name.encode(encoding, "backslashreplace").decode(encoding)
+    # Reading the name escapes its bytes that are not UTF-8. Store it so: the
+    # solver's log prints the name as stored.
+    problem.name = problem.name
 
     # Apply source/target overrides
     if args.source is not None or args.target is not None:
@@ -84,9 +83,12 @@ def main(argv: list[str] | None = None) -> int:
         problem = _rebuild_with_endpoints(problem, src, tgt)
 
     mode = "tour" if problem.is_tour else f"path {problem.source} -> {problem.target}"
-    print(
-        f"Instance: {problem.name} ({problem.num_nodes} nodes, {problem.num_edges} edges, {mode})"
-    )
+    size = f"({problem.num_nodes} nodes, {problem.num_edges} edges, {mode})"
+    try:
+        print(f"Instance: {problem.name} {size}")
+    except UnicodeEncodeError:  # stdout cannot encode the name
+        problem.name = problem.name.encode("ascii", "backslashreplace").decode("ascii")
+        print(f"Instance: {problem.name} {size}")
 
     model = Model()
     model.set_problem(problem)

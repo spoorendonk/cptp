@@ -1,7 +1,7 @@
 # cptp#198 multi-capacity runs, branch-and-cut (2026-11-30, simon-workstation), rerunning #190's after #197: 10 bases x m in {1,2,5,10},
 # 600 s limit (watchdog: SIGTERM at 610 s, SIGKILL at 615 s). Each run alone on the machine (one exclusive xk lock job at a time):
 # t1 pinned to CPU 0, p8 to CPUs 0-7 (one thread per physical core). options says which; p8 is one
-# sample, as HiGHS's parallel tree search is not deterministic. Not a benchmark:
+# sample, as HiGHS's parallel tree search is not deterministic. Not a benchmark.
 # note gives the pinning and the 1-min load average at each run's start.
 # Bases: #147's ten, with M-n151-k12_a in place of M-n151-k12_b, whose row 1 is slack.
 # B&C: cptp-solve --time_limit 600 plus options. timestamp is each run's start. status "Interrupted by user"
