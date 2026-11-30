@@ -128,13 +128,32 @@ GITHUB_ICON = (
     ".29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38"
     'A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>'
 )
+GITHUB_URL = "https://github.com/spoorendonk/cptp"
+# The link back to the repository, at the top of the sidebar on every page.
+# The list is Furo's own (`sidebars` in its theme.conf), with sidebar/github.html
+# added under the logo.
+templates_path = ["_templates"]
+html_context = {"github_url": GITHUB_URL, "github_icon": GITHUB_ICON}
+html_sidebars = {
+    "**": [
+        "sidebar/brand.html",
+        "sidebar/github.html",
+        "sidebar/search.html",
+        "sidebar/scroll-start.html",
+        "sidebar/navigation.html",
+        "sidebar/ethical-ads.html",
+        "sidebar/scroll-end.html",
+        "sidebar/variant-selector.html",
+    ]
+}
 html_theme_options = {
-    # The link back to the repository. Not Furo's source_repository: that adds
-    # edit links, which the generated API pages have no source file for.
+    # The same link in the footer: a phone shows the sidebar only once it is
+    # opened. Not Furo's source_repository: that adds edit links, which the
+    # generated API pages have no source file for.
     "footer_icons": [
         {
             "name": "GitHub",
-            "url": "https://github.com/spoorendonk/cptp",
+            "url": GITHUB_URL,
             "html": GITHUB_ICON,
             "class": "",
         },
