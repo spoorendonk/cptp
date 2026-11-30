@@ -294,10 +294,8 @@ and any other file as TSPLIB when its content is, else as numeric:
   - *Demands and capacity*: `CAPACITY : Q` (an integer; reading
     stops at the first character that is not part of one) and a
     `DEMAND_SECTION` of `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
-    `id d_1 .. d_m`. A file without `CAPACITY` is an error, also a `.tsp` one;
-    for no limit, give each row at least its total demand (2147483647 is the
-    largest value read). Without `DEMAND_SECTION` every demand is 0. The
-    depot's demand is set to 0.
+    `id d_1 .. d_m`. A file without `CAPACITY` is an error, also a `.tsp` one.
+    Without `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.
   - *Keyword lines* (`CAPACITY : 100`, and the other TSPLIB keywords) are read
     before, between or inside the data sections (a section goes on after one),
     up to `EOF`. `DIMENSION` and `CAPACITY` are required. When a keyword comes
