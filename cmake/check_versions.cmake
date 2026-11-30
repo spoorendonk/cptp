@@ -1,8 +1,8 @@
 # The version_sync ctest test (CMakeLists.txt): CMake's project(VERSION) is
 # the one source of cptp's version, and pyproject.toml, CITATION.cff and the
-# README's software citation and version-DOI sentence each say the same. Bump
-# them together at a release, with the version DOIs beside them, which no test
-# can know before Zenodo issues them.
+# README's software citation each say the same. Bump them together at a
+# release. They name Zenodo's concept DOI, not the version's, which Zenodo
+# issues only after the tag.
 #
 # Usage: cmake -DVERSION=<PROJECT_VERSION> -DSOURCE_DIR=<repository root>
 #              -P check_versions.cmake
@@ -28,9 +28,6 @@ endfunction()
 check_version(pyproject.toml "version" "^version = \"([^\"]*)\"$")
 check_version(CITATION.cff "version" "^version: \"([^\"]*)\"$")
 check_version(README.md "BibTeX version" "^ +version += {([^}]*)},?$")
-# "**v0.2.0 is [10.5281/...", on one line: rewrapped between "is" and "[", it
-# no longer matches.
-check_version(README.md "version-DOI sentence" "\\*\\*v([0-9.]+) is \\[")
 
 if(mismatches)
     message(FATAL_ERROR "CMakeLists.txt's project(VERSION) is ${VERSION}, "

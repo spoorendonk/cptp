@@ -38,6 +38,7 @@ within the vehicle's capacity.
 :hidden:
 
 options
+results
 development
 cpp
 autoapi/cptp/index

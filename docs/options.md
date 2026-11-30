@@ -25,7 +25,8 @@ General:
   --cutoff <value>                         Accept only tours at or below value
                                            (Infeasible if none); a known optimum proves it
   --time_limit <sec>                       Wall-clock time limit (adjusted for preprocessing)
-  --threads N                              HiGHS thread count
+  --threads N                              Threads for HiGHS and cptp's own parallel work
+                                           (default: half the hardware threads, rounded up)
   --random_seed N                          Random seed for HiGHS and heuristics (default 0)
   --output_flag true/false                 HiGHS console output (default true)
 
@@ -156,8 +157,6 @@ Exit status:
 - `branch_hyper`: `off`.
 - `cutoff`: none.
 - `time_limit`: no limit.
-- `threads`: half the machine's hardware threads, rounded up, for HiGHS and
-  for cptp's own parallel work alike.
 
 ## Options the help does not list
 
@@ -193,7 +192,9 @@ them.
 ## Python
 
 `python -m cptp` sets its own defaults: `time_limit` 600 s, `threads` 1, and
-`output_flag` false (`--verbose` turns it on). `cptp.solve(...)` takes
+`output_flag` false (`--verbose` turns it on). It exits 2 on a usage error of
+its own options, and prints a `No feasible solution found (status: ...)` line
+where `cptp-solve` prints an empty `Tour:`. `cptp.solve(...)` takes
 `time_limit` (default 600 s), `num_threads` (default the solver's own, above,
 not 1) and `verbose` (default false) as arguments; any other option goes
 through `Model.solve`.

@@ -5,13 +5,29 @@ page is for working on it.
 
 ## Build and gate
 
-The local gate is the three blocks under `## Build & Test` in
-[CLAUDE.md](https://github.com/spoorendonk/cptp/blob/main/CLAUDE.md): clean, build (Ninja when installed), and the full
-ctest suite. The `pre-push` hook in `.githooks/` runs them in a fresh worktree
-of the pushed commit, after checking for a review receipt; a fresh clone has no
-hooks until `wcp init` (or `git config core.hooksPath .githooks`) is run in it.
-CLAUDE.md also covers formatting, the lint tests (label `lint`), the Python
-venv (`uv sync`) and the review receipt.
+A fresh clone has no git hooks until you turn them on in it:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+They are plain shell scripts. `pre-commit` checks the formatting, `commit-msg`
+wants Conventional Commits, and `pre-push` runs the local gate: the three
+blocks under `## Build & Test` in
+[CLAUDE.md](https://github.com/spoorendonk/cptp/blob/main/CLAUDE.md) (clean, build, with Ninja when installed, and the
+full ctest suite), in a fresh worktree of the pushed commit. The hooks skip
+what a machine does not have (clang-format, the Python venv, doxygen), saying
+so. CLAUDE.md also covers formatting, the lint tests (label `lint`) and the
+Python venv (`uv sync`).
+
+`pre-push` refuses a push without a *review receipt* for its commit: a git ref
+that records that somebody reviewed it, which the maintainer's workflow puts
+there. An outside contributor can write one after reviewing their own commit
+(`git update-ref "refs/reviews/$(git rev-parse HEAD)" HEAD`), or leave the
+hooks off and open a pull request: the maintainer reviews it and runs the
+gate. Nothing else here is needed to contribute; the `wcp` commands CLAUDE.md
+mentions are the maintainer's own tooling. Report bugs on the
+[issue tracker](https://github.com/spoorendonk/cptp/issues).
 
 ### macOS
 
@@ -61,7 +77,7 @@ The options target rewrites only the block between the two marker comments in
 
 The site at <https://spoorendonk.dk/cptp/> is built with Sphinx from `docs/`:
 `docs/index.md` pulls in the README, and next to it are this page, the
-options, a C++ reference (Doxygen XML of the user-facing headers, rendered by
+results, the options, a C++ reference (Doxygen XML of the user-facing headers, rendered by
 Breathe) and a Python reference (sphinx-autoapi, read statically from
 `python/cptp/` and the committed `_cptp.pyi`, so the extension is not
 compiled). It also writes `llms.txt` and `llms-full.txt`. Build it with
@@ -95,10 +111,12 @@ The sidebar and `llms.txt` name the version the site was built from, read from
 `main (after v0.2.0, abc1234)` for a build from main.
 
 The version itself has one source, `project(VERSION)` in `CMakeLists.txt`.
-`pyproject.toml`, `CITATION.cff` and the README's software citation and
-version-DOI sentence repeat it, and the ctest test `version_sync` fails when
-one of them differs: bump them together at a release, with the version DOIs
-beside them, which no test can check.
+`pyproject.toml`, `CITATION.cff` and the README's software citation repeat it,
+and the ctest test `version_sync` fails when one of them differs: bump them
+together at a release. Zenodo mints a version's DOI only after its tag, so
+the README's citation and `CITATION.cff` carry the concept DOI, which is right
+before and after. Once Zenodo has minted the version's own DOI, add it to
+their lists of earlier versions; no test can check it.
 
 The landing page's figure, the sidebar logo and the favicon are committed SVGs
 in `docs/figures/`, beside `tour-card.png`, the 1200×627 image of the Open
@@ -152,7 +170,7 @@ HiGHS-internal suppressions are needed (2026-11-18, HiGHS v1.16).
 
 ## Where the defaults come from
 
-The README's [Several capacity rows](https://github.com/spoorendonk/cptp#several-capacity-rows) table
+The README's [Several capacity rows](index.md#several-capacity-rows) table
 gives each component's default; these issues hold the work and the
 measurements behind them:
 

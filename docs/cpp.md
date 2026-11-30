@@ -6,6 +6,61 @@ The user-facing part of the C++ library, in namespace `cptp`. Build a
 `std::vector<std::pair<std::string, std::string>>` of the `(key, value)` pairs
 listed in [Options](options.md).
 
+## Using it from CMake
+
+The library is source-only: there are no install rules and no
+`find_package` support. Build it inside your project, with `FetchContent` or
+`add_subdirectory`, and link the target `cptp`, which brings the include root
+(`src/`) and the patched HiGHS along:
+
+```cmake
+cmake_minimum_required(VERSION 3.25)
+project(app LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)  # cptp's headers need it
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CPTP_BUILD_TESTS OFF CACHE BOOL "" FORCE)  # else it fetches Catch2
+
+include(FetchContent)
+FetchContent_Declare(cptp
+    GIT_REPOSITORY https://github.com/spoorendonk/cptp.git
+    GIT_TAG        main)  # a tag or a commit pins it
+FetchContent_MakeAvailable(cptp)
+
+add_executable(app main.cpp)
+target_link_libraries(app PRIVATE cptp)
+```
+
+With a clone (or a git submodule) in your source tree, `add_subdirectory(cptp)`
+replaces the `FetchContent` lines. The first configure clones HiGHS and patches it; the
+compilers, network access and `-march=native` of the README's [Build
+section](index.md#build) apply.
+
+A complete `main.cpp`:
+
+```cpp
+#include <iostream>
+
+#include "core/io.h"
+#include "model/model.h"
+
+int main() {
+    cptp::Model model;
+    model.set_problem(cptp::io::load("tests/data/tiny4.txt"));
+    auto result = model.solve({{"time_limit", "60"}, {"output_flag", "false"}});
+    if (!result.has_solution()) {
+        return 1;
+    }
+    std::cout << "objective " << result.objective << ", tour";
+    for (auto node : result.tour) {
+        std::cout << ' ' << node;
+    }
+    std::cout << '\n';  // objective -11, tour 0 1 2 0
+}
+```
+
+Run it from the clone, whose `tests/data/tiny4.txt` it reads.
+
 ## Model
 
 ```{doxygenclass} cptp::Model
