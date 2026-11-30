@@ -187,7 +187,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
 
     std::unordered_map<std::string, std::string> header;
     int32_t dimension = 0;
-    // One value per capacity row: "CAPACITY : Q_1 .. Q_m" (m = 1 when absent).
+    // One value per capacity row: "CAPACITY : Q_1 .. Q_m".
     std::vector<double> capacities;
     std::string edge_weight_type;
 
@@ -486,12 +486,12 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
     }
 
-    // Default demands and capacities if not provided; one capacity per row.
+    // One capacity per row. Without CAPACITY there is nothing to assume: no
+    // limit and 0 are both real limits that the file does not state (#203).
     if (capacities.empty()) {
-        // No CAPACITY: no limit (1e18, the numeric format's default), rather
-        // than 0, which every part of the solver now enforces as a limit.
-        capacities.assign(demand_rows.empty() ? 1 : demand_rows.size(), 1e18);
+        throw std::runtime_error("TSPLIB: missing CAPACITY");
     }
+    // Default demands if not provided.
     if (demand_rows.empty()) {
         demand_rows.assign(capacities.size(), std::vector<double>(dimension, 0.0));
     }

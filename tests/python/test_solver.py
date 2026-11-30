@@ -296,6 +296,46 @@ def test_cli_tour() -> None:
     assert "Tour:" in result.stdout
 
 
+@pytest.fixture
+def no_capacity(tmp_path: Path) -> Path:
+    """A .tsp file that is complete but for its CAPACITY (#203)."""
+    path = tmp_path / "open.tsp"
+    path.write_text(
+        "NAME : open\nTYPE : TSP\nDIMENSION : 3\nEDGE_WEIGHT_TYPE : EUC_2D\n"
+        "NODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\nEOF\n"
+    )
+    return path
+
+
+def test_no_capacity_load_raises(no_capacity: Path) -> None:
+    """cptp.load names the missing keyword."""
+    with pytest.raises(RuntimeError, match="^TSPLIB: missing CAPACITY$"):
+        load(str(no_capacity))
+
+
+def test_no_capacity_cli_exits_1(no_capacity: Path) -> None:
+    """python -m cptp names the missing keyword."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(no_capacity)], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 1
+    assert result.stderr == "Error loading instance: TSPLIB: missing CAPACITY\n"
+    assert result.stdout == ""
+
+
+def test_no_capacity_binary_exits_1(no_capacity: Path) -> None:
+    """cptp-solve names the missing keyword."""
+    if not BIN_PATH.exists():
+        pytest.skip("cptp-solve binary not built")
+
+    result = subprocess.run(
+        [str(BIN_PATH), str(no_capacity)], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 1
+    assert "Error: TSPLIB: missing CAPACITY" in result.stderr
+    assert "Tour:" not in result.stdout
+
+
 def test_cli_path_override() -> None:
     """python -m cptp with --source/--target override."""
     result = subprocess.run(

@@ -258,9 +258,9 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
 - **Input that loads but is not what you meant.** A numeric file lists each
   edge once with tail < head (or both ways); a line with tail > head alone is
   dropped. A TSPLIB file without profits, such as a plain CVRP one, loads with
-  every profit 0, and one without `CAPACITY` has no capacity limit. A TSPLIB
-  `CAPACITY` that is not an integer is cut short without a warning: `100.5` is
-  read as 100, and `1e5` as 1 ([Instance formats](#instance-formats)).
+  every profit 0. A TSPLIB `CAPACITY` that is not an integer is cut short
+  without a warning: `100.5` is read as 100, and `1e5` as 1 ([Instance
+  formats](#instance-formats)).
 
 ## Instance formats
 
@@ -294,13 +294,14 @@ and any other file as TSPLIB when its content is, else as numeric:
   - *Demands and capacity*: `CAPACITY : Q` (an integer; reading
     stops at the first character that is not part of one) and a
     `DEMAND_SECTION` of `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
-    `id d_1 .. d_m`. Without `CAPACITY` the capacity is unlimited, and without
-    `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.
+    `id d_1 .. d_m`. A file without `CAPACITY` is an error, also a `.tsp` one,
+    and without `DEMAND_SECTION` every demand is 0. The depot's demand is set
+    to 0.
   - *Keyword lines* (`CAPACITY : 100`, and the other TSPLIB keywords) are read
     before, between or inside the data sections (a section goes on after one),
-    up to `EOF`. When a keyword comes twice, the last one counts. `NAME`,
-    `DIMENSION`, `CAPACITY` and `EDGE_WEIGHT_FORMAT` without their colon are
-    an error. Any other line with a colon is ignored outside a data section,
+    up to `EOF`. `DIMENSION` and `CAPACITY` are required. When a keyword comes
+    twice, the last one counts. `NAME`, `DIMENSION`, `CAPACITY` and
+    `EDGE_WEIGHT_FORMAT` without their colon are an error. Any other line with a colon is ignored outside a data section,
     and inside one is an error unless it starts with data. A section name may
     end in a colon (`DEMAND_SECTION :`), and with text after it is an error.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id

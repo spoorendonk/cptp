@@ -235,16 +235,22 @@ TEST_CASE("Multicap: TSPLIB loader reads m capacities and m demand columns", "[m
     REQUIRE_THROWS_AS(cptp::io::load_tsplib(bad), std::runtime_error);
     std::filesystem::remove(bad);
 
-    // No CAPACITY: one row with no limit, not a limit of 0.
-    const auto open = write_temp("cptp_multicap_open.vrp",
-                                 "NAME : open\nTYPE : CVRP\nDIMENSION : 3\n"
-                                 "EDGE_WEIGHT_TYPE : EUC_2D\n"
-                                 "NODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n"
-                                 "DEPOT_SECTION\n1\n-1\nEOF\n");
-    const auto unlimited = cptp::io::load_tsplib(open);
-    std::filesystem::remove(open);
-    REQUIRE(unlimited.num_capacities() == 1);
-    REQUIRE(unlimited.capacity() >= 1e17);
+    // #203: no CAPACITY is an error whatever the extension, with m demand
+    // columns or none.
+    const std::string open =
+        "NAME : open\nTYPE : CVRP\nDIMENSION : 3\nEDGE_WEIGHT_TYPE : EUC_2D\n"
+        "NODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n";
+    const auto missing = Catch::Matchers::Message("TSPLIB: missing CAPACITY");
+    for (const std::string name : {"cptp_multicap_open.vrp", "cptp_multicap_open.tsp",
+                                   "cptp_multicap_open.sppcc", "cptp_multicap_open.txt"}) {
+        for (const std::string tail : {"", "EOF\n", "DEMAND_SECTION\n1 0\n2 2\n3 1\nEOF\n",
+                                       "DEMAND_SECTION\n1 0 0\n2 2 3\n3 1 4\nEOF\n"}) {
+            INFO(name << ": " << tail);
+            const auto file = write_temp(name, open + tail);
+            REQUIRE_THROWS_MATCHES(cptp::io::load(file), std::runtime_error, missing);
+            std::filesystem::remove(file);
+        }
+    }
 
     // Trailing text after the capacity is ignored, as it was for m = 1.
     const auto trailing = write_temp("cptp_multicap_trailing.vrp",
@@ -1221,7 +1227,7 @@ TEST_CASE("The TSPLIB loader sizes nothing by DIMENSION before its data", "[io]"
     rejects("cptp_tsplib_short_coords.vrp", head + "DIMENSION : 4\n" + coords + "EOF\n",
             "TSPLIB: NODE_COORD_SECTION has 3 nodes, DIMENSION is 4");
 
-    const std::string full = head + "DIMENSION : 3\nEDGE_WEIGHT_TYPE : EXPLICIT\n";
+    const std::string full = head + "DIMENSION : 3\nCAPACITY : 1\nEDGE_WEIGHT_TYPE : EXPLICIT\n";
     rejects("cptp_tsplib_short_full.vrp",
             full + "EDGE_WEIGHT_FORMAT : FULL_MATRIX\nEDGE_WEIGHT_SECTION\n0 1 2\n1 0 3\nEOF\n",
             "TSPLIB: EDGE_WEIGHT_SECTION has 6 weights, FULL_MATRIX with DIMENSION 3 needs 9");
@@ -1350,7 +1356,7 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
 
     // EDGE_WEIGHT_FORMAT after the weights it formats, and DIMENSION last.
     const auto lower = load(head + "EDGE_WEIGHT_SECTION\n1\n2 3\n" +
-                            "EDGE_WEIGHT_FORMAT : LOWER_ROW\nDIMENSION : 3\nEOF\n");
+                            "EDGE_WEIGHT_FORMAT : LOWER_ROW\nCAPACITY : 7\nDIMENSION : 3\nEOF\n");
     REQUIRE(lower.edge_costs() == std::vector<double>{1.0, 2.0, 3.0});
 
     // A line whose key is not a TSPLIB keyword is still its section's.
