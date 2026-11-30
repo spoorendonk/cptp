@@ -1367,6 +1367,21 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
     rejects(depot_head + "DEPOT : 2\n-1\nEOF\n",
             R"(TSPLIB: DEPOT_SECTION line "DEPOT : 2" is not an int id)");
 
+    // So is any line with a colon from which its section reads nothing: each
+    // "id : value" of a whole section was dropped, leaving every value 0.
+    for (const std::string section : {"DEMAND", "PROFIT", "NODE_COORD"}) {
+        std::string text = head;
+        text.append(dim).append(cap).append(coords);
+        text.append(section).append("_SECTION\n1 : 0\n2 : 2\n3 : 1\nEOF\n");
+        rejects(text, R"(TSPLIB: line "1 : 0" is not a keyword or data)");
+    }
+    for (const std::string section : {"DEMAND", "NODE_WEIGHT", "EDGE_WEIGHT"}) {
+        std::string text = head;
+        text.append(dim).append(coords);
+        text.append(section).append("_SECTION\ncapacity : 7\nEOF\n");
+        rejects(text, R"(TSPLIB: line "capacity : 7" is not a keyword or data)");
+    }
+
     // #202: a keyword the loader uses without its colon is an error anywhere.
     for (const std::string line : {"CAPACITY 7", "CAPACITY=7", "CAPACITY 7 (x: y)"}) {
         const std::string message = R"(TSPLIB: line ")" + line + R"(" is not "CAPACITY : value")";
@@ -1379,6 +1394,9 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
     }
     rejects(head + "DIMENSION 3\n" + coords + "EOF\n",
             R"(TSPLIB: line "DIMENSION 3" is not "DIMENSION : value")");
+    rejects("NAME t\n" + dim + coords + "EOF\n", R"(TSPLIB: line "NAME t" is not "NAME : value")");
+    rejects(head + dim + "EDGE_WEIGHT_FORMAT LOWER_ROW\n" + coords + "EOF\n",
+            R"(TSPLIB: line "EDGE_WEIGHT_FORMAT LOWER_ROW" is not "EDGE_WEIGHT_FORMAT : value")");
     REQUIRE(load(head + "COMMENT : CAPACITY 7\n" + dim + cap + coords + "EOF\n").capacity() == 7.0);
 
     // #202: a section name may carry a colon, but nothing after it.

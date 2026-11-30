@@ -296,13 +296,13 @@ and any other file as TSPLIB when its content is, else as numeric:
     `DEMAND_SECTION` of `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
     `id d_1 .. d_m`. Without `CAPACITY` the capacity is unlimited, and without
     `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.
-  - *Keyword lines* (`CAPACITY`, `EDGE_WEIGHT_FORMAT`, every `key : value`)
-    are read before, between or inside the data sections (a section goes on
-    after one), up to `EOF`. When a keyword comes twice, the last one counts.
-    The colon is required: `CAPACITY 100` is an error, and so are `DIMENSION`
-    and `EDGE_WEIGHT_FORMAT` without theirs. A key that is not TSPLIB's is
-    ignored, or in a data section read as a line of its data. A section name
-    may end in a colon (`DEMAND_SECTION :`), with nothing after it.
+  - *Keyword lines* (`CAPACITY : 100`, and the other TSPLIB keywords) are read
+    before, between or inside the data sections (a section goes on after one),
+    up to `EOF`. When a keyword comes twice, the last one counts. `NAME`,
+    `DIMENSION`, `CAPACITY` and `EDGE_WEIGHT_FORMAT` without their colon are
+    an error. Any other line with a colon is ignored outside a data section,
+    and inside one is an error unless it starts with data. A section name may
+    end in a colon (`DEMAND_SECTION :`), and with text after it is an error.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id
     before it is the depot, and without the section the first node is.
     For an s–t path, set `source` and `target` on the command line.

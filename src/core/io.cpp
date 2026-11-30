@@ -56,7 +56,7 @@ constexpr std::array<std::string_view, 10> kKeywords = {
 };
 
 /// The keywords load_tsplib uses: without its colon, such a line is an error.
-constexpr std::array<std::string_view, 3> kUsedKeywords = {"DIMENSION", "CAPACITY",
+constexpr std::array<std::string_view, 4> kUsedKeywords = {"NAME", "DIMENSION", "CAPACITY",
                                                            "EDGE_WEIGHT_FORMAT"};
 
 /// The line's leading identifier ("CAPACITY" of "CAPACITY=100").
@@ -94,6 +94,15 @@ void require_colon(const std::string& line) {
     if (std::ranges::contains(kUsedKeywords, word) && line_key(line) != word) {
         throw std::runtime_error("TSPLIB: line \"" + line + "\" is not \"" + std::string(word) +
                                  " : value\"");
+    }
+}
+
+/// A data section's line its read took nothing from: with a ':' it is an
+/// error ("1 : 5" in DEMAND_SECTION would leave every demand 0, #200). Other
+/// lines stay ignored.
+void reject_colon_data(const std::string& line) {
+    if (line.contains(':')) {
+        throw std::runtime_error("TSPLIB: line \"" + line + "\" is not a keyword or data");
     }
 }
 
@@ -288,6 +297,8 @@ Problem load_tsplib(const std::filesystem::path& path) {
             if (iss >> id >> x >> y) {
                 x_coords.push_back(x);
                 y_coords.push_back(y);
+            } else {
+                reject_colon_data(line);
             }
             continue;
         }
@@ -296,6 +307,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
             std::istringstream iss(line);
             int id;
             if (!(iss >> id)) {
+                reject_colon_data(line);
                 continue;
             }
             std::vector<double> row;
@@ -304,6 +316,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
                 row.push_back(d);
             }
             if (row.empty()) {
+                reject_colon_data(line);
                 continue;
             }
             if (demand_rows.empty()) {
@@ -344,8 +357,12 @@ Problem load_tsplib(const std::filesystem::path& path) {
             // (representing negative of profit).
             std::istringstream iss(line);
             double v;
+            const size_t before = profits.size();
             while (iss >> v) {
                 profits.push_back(v);
+            }
+            if (profits.size() == before) {
+                reject_colon_data(line);
             }
             // If we've read all weights, switch back to header
             if (dimension > 0 && static_cast<int>(profits.size()) >= dimension) {
@@ -361,6 +378,8 @@ Problem load_tsplib(const std::filesystem::path& path) {
             double p;
             if (iss >> id >> p) {
                 profits.push_back(p);
+            } else {
+                reject_colon_data(line);
             }
             continue;
         }
@@ -372,7 +391,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
             while (iss >> v) {
                 row.push_back(v);
             }
-            if (!row.empty()) {
+            if (row.empty()) {
+                reject_colon_data(line);
+            } else {
                 edge_weight_matrix.push_back(std::move(row));
             }
             continue;
