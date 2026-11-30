@@ -283,9 +283,9 @@ and any other file as TSPLIB when its content is, else as numeric:
   each section's lines are taken in file order, whatever their ids.
   - *Profits*: a `PROFIT_SECTION` of `id profit` lines, or a
     `NODE_WEIGHT_SECTION` of n values, negated (a negative weight is a
-    profit); both in one file are an error. **With neither, every profit is 0**, so a plain CVRP file loads,
-    but with nothing to collect its optimum is just the cheapest tour through
-    the depot and at least one customer.
+    profit); both in one file are an error. **With neither, every profit is
+    0**, so a plain CVRP file loads, but with nothing to collect its optimum is
+    just the cheapest tour through the depot and at least one customer.
   - *Costs*: an `EDGE_WEIGHT_SECTION` in `EDGE_WEIGHT_FORMAT` `FULL_MATRIX`
     (the default; the part above the diagonal is used), `LOWER_DIAG_ROW` or
     `LOWER_ROW`; any other format is an error. Without that section, the
@@ -305,14 +305,18 @@ and any other file as TSPLIB when its content is, else as numeric:
     twice, the last one counts. `NAME`, `DIMENSION`, `CAPACITY` and
     `EDGE_WEIGHT_FORMAT` without their colon are an error. A section name
     stands alone on its line, in capitals and with at most a colon after it
-    (`DEMAND_SECTION :`); any other line that names a section before its first
-    colon is an error, and so is an unknown section. `DISPLAY_DATA_SECTION`,
-    `EDGE_DATA_SECTION`, `FIXED_EDGES_SECTION` and `TOUR_SECTION` are skipped
-    with their data.
+    (`DEMAND_SECTION :`); any other line that names one of the sections above
+    before its first colon is an error, and so is an unknown section.
+    `DISPLAY_DATA_SECTION`, `EDGE_DATA_SECTION`, `FIXED_EDGES_SECTION` and
+    `TOUR_SECTION` are skipped with the lines of numbers after them.
   - *Data lines* are read to their end: `id x y`, `id profit`, `id d_1 .. d_m`,
-    or weights only, as decimal numbers with white space between them. Anything
-    else on one, a comment or a comma included, is an error, and so is a line
-    of numbers outside the sections. Other text is ignored there.
+    or weights only, as decimal numbers with white space between them (`id x y
+    z` only with explicit weights). Anything else on one, a comment or a comma
+    included, is an error. Elsewhere, a line whose first letter or digit (in
+    ASCII) starts a number is an error when no word follows it; other text,
+    such as `3 vehicles`, is ignored. A named section without data is an error
+    (but for a `NODE_COORD_SECTION` beside explicit weights), and a byte order
+    mark at the start of the file is ignored.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id
     before it is the depot, and without the section the first node is.
     For an s–t path, set `source` and `target` on the command line.

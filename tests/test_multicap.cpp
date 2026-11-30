@@ -1526,8 +1526,12 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
 
 namespace {
 
-cptp::Problem load_text(const std::string& text, const std::string& name = "cptp_tsplib_text.vrp") {
-    const auto path = write_temp(name, text);
+// The file's name is this process's own: ctest runs the cases that share this
+// helper in parallel processes, also from two worktrees.
+cptp::Problem load_text(const std::string& text, const std::string& extension = ".vrp") {
+    static const std::string kStem = "cptp_tsplib_text_" + std::to_string(std::random_device{}()) +
+                                     "_" + std::to_string(std::random_device{}());
+    const auto path = write_temp(kStem + extension, text);
     try {
         auto prob = cptp::io::load(path);
         std::filesystem::remove(path);
@@ -1579,7 +1583,7 @@ TEST_CASE("The TSPLIB loader rejects a data line it does not read to its end", "
         rejects_line("DEMAND", line);
         rejects_line("PROFIT", line);
     }
-    for (const std::string line : {"1", "1 0", "1.5 0 0", "1 0 0 0", "1 0 0 x"}) {
+    for (const std::string line : {"1", "1 0", "1.5 0 0", "1 0 0 0 0", "1 0 0 x"}) {
         rejects_line("NODE_COORD", line);
     }
     rejects_line("PROFIT", "1 5 6");
@@ -1635,8 +1639,14 @@ TEST_CASE("The TSPLIB loader rejects a section line it does not recognise", "[io
         }
     }
     const std::string open = kTsplibHead + kTsplibCoords + node_weight;
-    rejects_text(open + "DEMAND SECTION\n" + data,
-                 R"(line "DEMAND SECTION" names a section, but is not its section line)");
+    for (const std::string name :
+         {"NODE_COORD", "DEMAND", "DEPOT", "EDGE_WEIGHT", "NODE_WEIGHT", "PROFIT"}) {
+        std::string line = name;
+        line.append(" section");
+        std::string text = open;
+        text.append(line).append("\n").append(data);
+        rejects_text(text, "line \"" + line + "\" names a section, but is not its section line");
+    }
     rejects_text(open + "PRIZE_SECTION\n" + data, R"(unknown section "PRIZE_SECTION")");
     for (const std::string line :
          {"1 0", "1, 0", "1 : 0", "1\xEF\xBC\x9A 0", "-1 0", "(1) 0", "5", "1e5", ".5 1"}) {
@@ -1650,9 +1660,23 @@ TEST_CASE("The TSPLIB loader rejects a section line it does not recognise", "[io
         INFO(text);
         REQUIRE(load_text(text).demand(0, 1) == 2.0);
     }
-    // A line of text ends a section that is skipped.
-    rejects_text(kTsplibHead + kTsplibCoords + "DISPLAY_DATA_SECTION\n1 0 0\nNOTE : x\n1 0\n",
-                 R"(line "1 0" is data outside a section)");
+    // A line that is not all numbers ends a section that is skipped, whatever
+    // its script, so the data after it is not skipped with it.
+    for (const std::string line :
+         {"NOTE : x", "\xE9\x9C\x80\xE6\xB1\x82", "2. DEMANDS", "-", "*****"}) {
+        std::string text = kTsplibHead;
+        text.append(kTsplibCoords).append("DISPLAY_DATA_SECTION\n1 0 0\n").append(line);
+        text.append("\n1 0\n2 2\n3 1\n");
+        rejects_text(text, R"(line "1 0" is data outside a section)");
+    }
+    rejects_text(kTsplibHead + kTsplibCoords + "DISPLAY_DATA_SECTION\n1, 0 0\n",
+                 R"(line "1, 0 0" is data outside a section)");
+
+    // Refused although they are prose: telling them from data lines would let
+    // data in another spelling through.
+    for (const std::string line : {"5-10 vehicles", "1,000 customers"}) {
+        rejects_text(open + line + "\n", "line \"" + line + "\" is data outside a section");
+    }
 
     // Prose, and a name after a colon, are still accepted.
     for (const std::string line :
@@ -1693,6 +1717,42 @@ TEST_CASE("The TSPLIB loader rejects empty sections and surplus profits", "[io]"
     rejects_text("NAME : t\nCAPACITY : 7\n" + kTsplibCoords +
                      "NODE_WEIGHT_SECTION\n0 -5 -4 -3\nDIMENSION : 3\nEOF\n",
                  "NODE_WEIGHT_SECTION has 4 values, DIMENSION is 3");
+    // An empty EDGE_WEIGHT_SECTION loaded the Euclidean costs, and a
+    // DEPOT_SECTION without an id the first node.
+    const std::string weights = "EDGE_WEIGHT_SECTION\n0 1 2\n1 0 3\n2 3 0\n";
+    const std::string no_weights =
+        "EDGE_WEIGHT_SECTION has 0 weights, FULL_MATRIX with DIMENSION 3 needs 9";
+    rejects_text(open + "EDGE_WEIGHT_SECTION\nEOF\n", no_weights);
+    rejects_text(open + "EDGE_WEIGHT_SECTION\nDISPLAY_DATA_SECTION\n0 1 2\n1 0 3\n2 3 0\nEOF\n",
+                 no_weights);
+    for (const std::string depot : {"", "-1\n", "DISPLAY_DATA_SECTION\n1\n-1\n"}) {
+        std::string text = open;
+        text.append("DEPOT_SECTION\n").append(depot);
+        rejects_text(text, "DEPOT_SECTION has no depot id");
+    }
+    REQUIRE(load_text("NAME : t\nDIMENSION : 1\nCAPACITY : 7\nEDGE_WEIGHT_FORMAT : LOWER_ROW\n"
+                      "EDGE_WEIGHT_SECTION\nEOF\n")
+                .num_nodes() == 1);
+
+    // With explicit weights the coordinates are not used, so three of them are
+    // read and more than DIMENSION lines are an error: they were the demands.
+    const std::string coords3 = "NODE_COORD_SECTION\n1 0 0 1\n2 1 0 1\n3 0 1 1\n";
+    for (const bool weights_first : {true, false}) {
+        std::string text = kTsplibHead;
+        text.append(weights_first ? weights : coords3).append(weights_first ? coords3 : weights);
+        INFO(text);
+        REQUIRE(load_text(text + "EOF\n").edge_costs() == std::vector<double>{1.0, 2.0, 3.0});
+    }
+    rejects_text(kTsplibHead + coords3 + "EOF\n",
+                 "three coordinates in NODE_COORD_SECTION need an EDGE_WEIGHT_SECTION");
+    for (const std::string demand : {"1 0\n2 2\n3 1\n", "1 0 0\n2 2 3\n3 1 4\n"}) {
+        std::string text = kTsplibHead;
+        text.append(weights).append(kTsplibCoords).append(demand);
+        INFO(text);
+        REQUIRE_THROWS_AS(load_text(text + "EOF\n"), std::runtime_error);
+    }
+    rejects_text(kTsplibHead + weights + "NODE_COORD_SECTION\n1 0 0\n2 1 0\nEOF\n",
+                 "NODE_COORD_SECTION has 2 nodes, DIMENSION is 3");
     // Their values were concatenated, also when the two made up n together.
     rejects_text(open + "PROFIT_SECTION\n1 0\n2 5\nNODE_WEIGHT_SECTION\n-4\nEOF\n",
                  "both PROFIT_SECTION and NODE_WEIGHT_SECTION");
@@ -1712,7 +1772,7 @@ TEST_CASE("The TSPLIB loader ignores a byte order mark", "[io]") {
         REQUIRE(prob.demand(0, 1) == 2.0);
         // Detected by content as well, from the keywords that detection knows.
         if (!head.starts_with("CAPACITY")) {
-            REQUIRE(load_text(text, "cptp_tsplib_text.txt").demand(0, 1) == 2.0);
+            REQUIRE(load_text(text, ".txt").demand(0, 1) == 2.0);
         }
     }
     REQUIRE(load_text(bom + kTsplibCoords + kTsplibDemand + kTsplibHead).demand(0, 1) == 2.0);

@@ -21,11 +21,11 @@ namespace {
 
 /// Trim whitespace from both ends.
 std::string trim(const std::string& s) {
-    auto start = s.find_first_not_of(" \t\r\n");
+    auto start = s.find_first_not_of(" \t\n\v\f\r");
     if (start == std::string::npos) {
         return "";
     }
-    auto end = s.find_last_not_of(" \t\r\n");
+    auto end = s.find_last_not_of(" \t\n\v\f\r");
     return s.substr(start, end - start + 1);
 }
 
@@ -108,7 +108,6 @@ constexpr std::array<std::string_view, 4> kSkippedSections = {
 // Character classes as byte sets, ASCII only: isalpha, isspace and toupper
 // follow the host's locale (see leading_word).
 constexpr std::string_view kDigitChars = "0123456789";
-constexpr std::string_view kLetterChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 constexpr std::string_view kAlnumChars =
     "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 constexpr std::string_view kSpaceChars = " \t\n\v\f\r";
@@ -130,13 +129,6 @@ bool names_data_section(std::string_view line) {
                                                         "DEPOTSECTION",      "EDGEWEIGHTSECTION",
                                                         "NODEWEIGHTSECTION", "PROFITSECTION"};
     return std::ranges::any_of(kNames, [&](std::string_view name) { return key.contains(name); });
-}
-
-/// Whether the line's first letter or digit is a letter. Any such line ends a
-/// skipped section, so that nothing that follows it can hide there.
-bool starts_with_letter(std::string_view line) {
-    const auto first = line.find_first_of(kAlnumChars);
-    return first != std::string_view::npos && kLetterChars.contains(line[first]);
 }
 
 /// The whole token as an int32, or nothing (not an int, or out of range).
@@ -233,15 +225,16 @@ std::optional<double> parse_number(const std::string& token) {
 /// The numbers of a data section's line, read to its end: a field that is not a
 /// number is an error ("1, 0" loaded its id as the weight, #207), and so is a
 /// line with none. With an id the first field is an int, which is not returned;
-/// `count` numbers must follow, or at least one when it is 0.
-std::vector<double> data_numbers(const std::string& line, bool has_id, size_t count = 0) {
+/// `least` to `most` numbers must follow (any number from 1 on when `most` is 0).
+std::vector<double> data_numbers(const std::string& line, bool has_id, size_t least = 1,
+                                 size_t most = 0) {
     const auto reject = [&] {
         return std::runtime_error("TSPLIB: line \"" + line + "\" is not a keyword or data");
     };
     const auto tokens = fields(line);
     const size_t first = has_id ? 1 : 0;
-    if (tokens.size() <= first || (has_id && !parse_int(tokens[0])) ||
-        (count != 0 && tokens.size() != first + count)) {
+    if (tokens.size() < first + least || (has_id && !parse_int(tokens[0])) ||
+        (most != 0 && tokens.size() > first + most)) {
         throw reject();
     }
     std::vector<double> numbers;
@@ -254,6 +247,14 @@ std::vector<double> data_numbers(const std::string& line, bool has_id, size_t co
         numbers.push_back(*v);
     }
     return numbers;
+}
+
+/// Whether every field of the line is a number, as in each of kSkippedSections.
+/// Any other line ends a skipped section, so a heading in whatever script or
+/// with a number before it ("2. DEMANDS") does not hide the data after it.
+bool all_numbers(std::string_view line) {
+    return std::ranges::all_of(
+        fields(line), [](const std::string& field) { return parse_number(field).has_value(); });
 }
 
 /// Drops a UTF-8 byte order mark, which Windows editors write before the first
@@ -374,6 +375,10 @@ Problem load_tsplib(const std::filesystem::path& path) {
     std::vector<double> profits;
     int32_t depot = 0;
     bool demand_section_used = false;
+    bool depot_section_used = false;
+    bool depot_read = false;
+    bool edge_weight_section_used = false;
+    bool three_coords = false;  // a NODE_COORD_SECTION line with x, y and z
     bool profit_section_used = false;
     bool node_weight_section_used = false;
 
@@ -407,10 +412,12 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
         if (line == "DEPOT_SECTION") {
             section = Section::Depot;
+            depot_section_used = true;
             continue;
         }
         if (line == "EDGE_WEIGHT_SECTION") {
             section = Section::EdgeWeight;
+            edge_weight_section_used = true;
             continue;
         }
         if (line == "NODE_WEIGHT_SECTION") {
@@ -443,7 +450,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
                                          "\" names a section, but is not its section line");
             }
             if (section == Section::Skip) {
-                if (!starts_with_letter(line)) {
+                if (all_numbers(line)) {
                     continue;  // its data
                 }
                 section = Section::Header;
@@ -481,9 +488,10 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
 
         if (section == Section::NodeCoord) {
-            const auto xy = data_numbers(line, /*has_id=*/true, 2);
+            const auto xy = data_numbers(line, /*has_id=*/true, 2, 3);
             x_coords.push_back(xy[0]);
             y_coords.push_back(xy[1]);
+            three_coords = three_coords || xy.size() == 3;
             continue;
         }
 
@@ -511,6 +519,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
             }
             if (d >= 1) {
                 depot = d - 1;  // TSPLIB is 1-indexed
+                depot_read = true;
             } else if (d == -1) {
                 // -1 terminates the section; what follows is not depot ids
                 // (an unknown section's data, for one), so go back to header.
@@ -536,7 +545,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
 
         if (section == Section::Profit) {
             // PROFIT_SECTION: id profit (1-indexed, like DEMAND_SECTION)
-            profits.push_back(data_numbers(line, /*has_id=*/true, 1)[0]);
+            profits.push_back(data_numbers(line, /*has_id=*/true, 1, 1)[0]);
             continue;
         }
 
@@ -555,7 +564,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
     const auto n = static_cast<size_t>(dimension);
     std::vector<double> flat;
     std::string format;
-    if (!edge_weight_matrix.empty()) {
+    // A named section without data: its data was dropped, or is elsewhere. An
+    // empty EDGE_WEIGHT_SECTION loaded the Euclidean costs (#207).
+    if (edge_weight_section_used) {
         format =
             header.contains("EDGE_WEIGHT_FORMAT") ? header["EDGE_WEIGHT_FORMAT"] : "FULL_MATRIX";
         for (const auto& row : edge_weight_matrix) {
@@ -577,14 +588,21 @@ Problem load_tsplib(const std::filesystem::path& path) {
                                      " with DIMENSION " + std::to_string(dimension) + " needs " +
                                      std::to_string(needed));
         }
-    } else if (!x_coords.empty()) {
-        if (x_coords.size() != n) {
-            throw std::runtime_error("TSPLIB: NODE_COORD_SECTION has " +
-                                     std::to_string(x_coords.size()) + " nodes, DIMENSION is " +
-                                     std::to_string(dimension));
-        }
-    } else {
+    } else if (x_coords.empty()) {
         throw std::runtime_error("TSPLIB: no EDGE_WEIGHT_SECTION or NODE_COORD_SECTION");
+    } else if (three_coords) {
+        throw std::runtime_error(
+            "TSPLIB: three coordinates in NODE_COORD_SECTION need an EDGE_WEIGHT_SECTION");
+    }
+    // Also with explicit weights, where surplus coordinates are the demands of
+    // a section whose name was not recognised.
+    if (!x_coords.empty() && x_coords.size() != n) {
+        throw std::runtime_error("TSPLIB: NODE_COORD_SECTION has " +
+                                 std::to_string(x_coords.size()) + " nodes, DIMENSION is " +
+                                 std::to_string(dimension));
+    }
+    if (depot_section_used && !depot_read) {
+        throw std::runtime_error("TSPLIB: DEPOT_SECTION has no depot id");
     }
     if (profit_section_used && node_weight_section_used) {
         throw std::runtime_error("TSPLIB: both PROFIT_SECTION and NODE_WEIGHT_SECTION");
