@@ -53,8 +53,8 @@ LP-guided heuristic HiGHS's incumbent. A one-thread race against the commit
 before #197, on the m = 1 and 2 instances, found the same solves, the same
 objective and node count on every solved instance, and times within noise
 ([#198](https://github.com/spoorendonk/cptp/issues/198)). The instance
-readers changed after 63da3a1 and the table was not rerun for that. Its rows
-(#198) are in
+readers changed after 63da3a1 and the table was not rerun for that. The
+branch-and-cut's rows (#198) are in
 [`benchmarks/multicap-smoke-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-bc.csv).
 PathWyse does not depend on the branch-and-cut's code, so its columns were
 not rerun: they are from 2026-11-29, on the same machine
