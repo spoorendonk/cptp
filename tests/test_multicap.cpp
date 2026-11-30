@@ -274,6 +274,76 @@ TEST_CASE("Multicap: TSPLIB loader reads m capacities and m demand columns", "[m
     std::filesystem::remove(none);
 }
 
+TEST_CASE("Multicap: TSPLIB CAPACITY values out of range are errors", "[multicap][io]") {
+    const auto load = [](const std::string& capacity) {
+        const auto file = write_temp("cptp_multicap_range.vrp",
+                                     "NAME : range\nTYPE : CVRP\nDIMENSION : 3\n"
+                                     "EDGE_WEIGHT_TYPE : EUC_2D\nCAPACITY : " +
+                                         capacity +
+                                         "\nNODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n"
+                                         "DEPOT_SECTION\n1\n-1\nEOF\n");
+        try {
+            auto prob = cptp::io::load_tsplib(file);
+            std::filesystem::remove(file);
+            return prob;
+        } catch (...) {
+            std::filesystem::remove(file);
+            throw;
+        }
+    };
+
+    // #206: the row was dropped with those after it, or cut to its first digits.
+    for (const auto& [capacity, value] : std::vector<std::pair<std::string, std::string>>{
+             {"3000000000", "3000000000"},
+             {"100 3000000000", "3000000000"},
+             {"3000000000 100", "3000000000"},
+             {"2147483648", "2147483648"},
+             {"+3000000000", "+3000000000"},
+             {"99999999999999999999999999", "99999999999999999999999999"},
+             {"1e18", "1e18"},
+             {"100 1e18 (vehicles)", "1e18"},
+             {"3000000000.5", "3000000000.5"},
+             {"1e400", "1e400"}}) {
+        INFO(capacity);
+        std::string message = R"(TSPLIB: CAPACITY value ")";
+        message += value;
+        message += R"(" is out of range (at most 2147483647))";
+        REQUIRE_THROWS_MATCHES(load(capacity), std::runtime_error,
+                               Catch::Matchers::Message(message));
+    }
+    for (const std::string capacity : {"-1", "100 -1", "-3000000000"}) {
+        INFO(capacity);
+        REQUIRE_THROWS_MATCHES(load(capacity), std::runtime_error,
+                               Catch::Matchers::Message("TSPLIB: CAPACITY must be non-negative"));
+    }
+    for (const std::string capacity : {"", "many", "+-1", "(3000000000)"}) {
+        INFO(capacity);
+        REQUIRE_THROWS_MATCHES(load(capacity), std::runtime_error,
+                               Catch::Matchers::Message("TSPLIB: CAPACITY has no value"));
+    }
+
+    // What is in range loads as before, the cut at a non-integer included.
+    for (const auto& [capacity, expected] :
+         std::vector<std::pair<std::string, std::vector<double>>>{
+             {"2147483647", {2147483647.0}},
+             {"+100 007", {100.0, 7.0}},
+             {"0", {0.0}},
+             {"100 (vehicles)", {100.0}},
+             {"100 (max 3000000000)", {100.0}},
+             {"100(vehicles)", {100.0}},
+             {"100 200 vehicles", {100.0, 200.0}},
+             {"100.5", {100.0}},
+             {"1e5", {1.0}},
+             {"1x", {1.0}}}) {
+        INFO(capacity);
+        const auto prob = load(capacity);
+        REQUIRE(prob.num_capacities() == static_cast<int32_t>(expected.size()));
+        for (int32_t k = 0; k < prob.num_capacities(); ++k) {
+            REQUIRE(prob.capacity(k) == expected[k]);
+        }
+    }
+}
+
 TEST_CASE("Multicap: numeric loader reads m rows", "[multicap][io]") {
     // 3 nodes, 6 arcs (one kept per edge), m = 2, then capacities, then s t.
     const auto path = write_temp("cptp_multicap.txt",

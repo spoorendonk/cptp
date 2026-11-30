@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <locale>
 #include <optional>
 #include <sstream>
@@ -137,6 +138,56 @@ std::optional<double> parse_double(const std::string& token) {
     return v;
 }
 
+/// The CAPACITY line's leading integers, one per capacity row. Reading stops at
+/// the first character that is not part of one, so trailing text such as
+/// "100 (vehicles)" is ignored and "100.5" is 100; but a number above int32,
+/// also as a decimal or with an exponent ("1e18"), is an error: it would drop
+/// its row and those after it (#206).
+std::vector<double> parse_capacities(const std::string& val) {
+    constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
+    std::vector<double> capacities;
+    const char* const end = val.data() + val.size();
+    const char* pos = val.data();
+    while (true) {
+        pos = std::find_if_not(pos, end, [](unsigned char c) { return std::isspace(c) != 0; });
+        const char* const start = pos;
+        if (pos != end && *pos == '+') {
+            ++pos;  // from_chars takes no '+'; operator>> did
+            if (pos != end && *pos == '-') {
+                break;  // "+-1"
+            }
+        }
+        int32_t q = 0;
+        auto [ptr, ec] = std::from_chars(pos, end, q);
+        if (ec == std::errc::invalid_argument) {
+            break;
+        }
+        const bool overflow = ec == std::errc::result_out_of_range;
+        if (*pos == '-' && (overflow || q < 0)) {
+            throw std::runtime_error("TSPLIB: CAPACITY must be non-negative");
+        }
+        // The number as written, which the integer read cuts short ("1e18" is
+        // 1). Left at 0 when it is not one ("1x"), and too large when it
+        // overflows a double: both are right here, so failbit is not read.
+        double written = 0.0;
+        const std::string token(
+            start, std::find_if(pos, end, [](unsigned char c) { return std::isspace(c) != 0; }));
+        std::istringstream iss(token);
+        iss.imbue(std::locale::classic());
+        iss >> written;
+        if (overflow || written > kMax) {
+            throw std::runtime_error("TSPLIB: CAPACITY value \"" + token +
+                                     "\" is out of range (at most " + std::to_string(kMax) + ")");
+        }
+        capacities.push_back(static_cast<double>(q));
+        pos = ptr;
+    }
+    if (capacities.empty()) {
+        throw std::runtime_error("TSPLIB: CAPACITY has no value");
+    }
+    return capacities;
+}
+
 /// Detect format by peeking at file content.
 /// TSPLIB files typically start with "NAME" or have keywords like "TYPE",
 /// "DIMENSION", etc. Numeric files start with numeric data.
@@ -265,21 +316,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
                     }
                 }
                 if (key == "CAPACITY") {
-                    capacities.clear();
-                    // Leading integers, one per capacity row; reading stops at
-                    // the first other token, so trailing text such as
-                    // "100 (vehicles)" is ignored, as the single stoi did.
-                    std::istringstream iss(val);
-                    int32_t q = 0;
-                    while (iss >> q) {
-                        if (q < 0) {
-                            throw std::runtime_error("TSPLIB: CAPACITY must be non-negative");
-                        }
-                        capacities.push_back(static_cast<double>(q));
-                    }
-                    if (capacities.empty()) {
-                        throw std::runtime_error("TSPLIB: CAPACITY has no value");
-                    }
+                    capacities = parse_capacities(val);
                 }
                 if (key == "EDGE_WEIGHT_TYPE") {
                     edge_weight_type = val;
