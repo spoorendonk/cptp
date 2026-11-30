@@ -303,15 +303,20 @@ TEST_CASE("Multicap: TSPLIB CAPACITY values out of range are errors", "[multicap
              {"1e18", "1e18"},
              {"100 1e18 (vehicles)", "1e18"},
              {"3000000000.5", "3000000000.5"},
-             {"1e400", "1e400"}}) {
+             {"1e400", "1e400"},
+             {"1E+18(vehicles)", "1E+18"},
+             {"1e18f", "1e18"},
+             {"1e18e5", "1e18"},
+             {"0.3e30", "0.3e30"},
+             {"3000000000e-5", "3000000000e-5"}}) {
         INFO(capacity);
         std::string message = R"(TSPLIB: CAPACITY value ")";
         message += value;
-        message += R"(" is out of range (at most 2147483647))";
+        message += R"(" is out of range (an integer of at most 2147483647))";
         REQUIRE_THROWS_MATCHES(load(capacity), std::runtime_error,
                                Catch::Matchers::Message(message));
     }
-    for (const std::string capacity : {"-1", "100 -1", "-3000000000"}) {
+    for (const std::string capacity : {"-1", "100 -1", "-3000000000", "-0.5", "-1e400"}) {
         INFO(capacity);
         REQUIRE_THROWS_MATCHES(load(capacity), std::runtime_error,
                                Catch::Matchers::Message("TSPLIB: CAPACITY must be non-negative"));
@@ -334,7 +339,14 @@ TEST_CASE("Multicap: TSPLIB CAPACITY values out of range are errors", "[multicap
              {"100 200 vehicles", {100.0, 200.0}},
              {"100.5", {100.0}},
              {"1e5", {1.0}},
-             {"1x", {1.0}}}) {
+             {"1x", {1.0}},
+             {"1e", {1.0}},
+             {"1e+x", {1.0}},
+             {"0xFFFFFFFFFF", {0.0}},
+             {"-0", {0.0}},
+             {"100\xA0"
+              "200",
+              {100.0}}}) {
         INFO(capacity);
         const auto prob = load(capacity);
         REQUIRE(prob.num_capacities() == static_cast<int32_t>(expected.size()));

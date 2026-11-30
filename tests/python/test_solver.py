@@ -359,6 +359,25 @@ def test_section_line_with_text_is_locale_independent(tmp_path: Path, name: str,
         locale.setlocale(locale.LC_CTYPE, previous)
 
 
+@pytest.mark.parametrize("name", ["C", "en_US.UTF-8"])
+def test_capacity_is_locale_independent(tmp_path: Path, name: str) -> None:
+    """A Latin-1 no-break space ends the CAPACITY values in every locale (#206)."""
+    path = tmp_path / "nbsp.vrp"
+    path.write_bytes(
+        b"NAME : t\nDIMENSION : 3\nCAPACITY : 100\xa0200\n"
+        b"NODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\nEOF\n"
+    )
+    previous = locale.setlocale(locale.LC_CTYPE)
+    try:
+        locale.setlocale(locale.LC_CTYPE, name)
+    except locale.Error:
+        pytest.skip(f"locale {name} is not installed")
+    try:
+        assert load(str(path)).num_capacities == 1
+    finally:
+        locale.setlocale(locale.LC_CTYPE, previous)
+
+
 def test_cli_path_override() -> None:
     """python -m cptp with --source/--target override."""
     result = subprocess.run(

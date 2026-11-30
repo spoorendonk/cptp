@@ -138,49 +138,66 @@ std::optional<double> parse_double(const std::string& token) {
     return v;
 }
 
+/// The decimal number s starts with (optional sign, digits, fraction and
+/// exponent): "1e18" of "1e18kg", "0" of "0xFF". Scanned here because libc++
+/// and libstdc++ disagree on where operator>> ends one that letters follow.
+std::string_view leading_number(std::string_view s) {
+    constexpr std::string_view kDigits = "0123456789";
+    const auto skip_digits = [&](size_t i) {
+        return std::min(s.find_first_not_of(kDigits, i), s.size());
+    };
+    size_t i = skip_digits(s.starts_with('+') || s.starts_with('-') ? 1 : 0);
+    if (i < s.size() && s[i] == '.') {
+        i = skip_digits(i + 1);
+    }
+    if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+        const size_t sign = i + 1;
+        const bool has_sign = sign < s.size() && (s[sign] == '+' || s[sign] == '-');
+        const size_t digits = sign + (has_sign ? 1 : 0);
+        if (const size_t end = skip_digits(digits); end > digits) {
+            i = end;
+        }
+    }
+    return s.substr(0, i);
+}
+
 /// The CAPACITY line's leading integers, one per capacity row. Reading stops at
 /// the first character that is not part of one, so trailing text such as
-/// "100 (vehicles)" is ignored and "100.5" is 100; but a number above int32,
-/// also as a decimal or with an exponent ("1e18"), is an error: it would drop
-/// its row and those after it (#206).
-std::vector<double> parse_capacities(const std::string& val) {
+/// "100 (vehicles)" is ignored and "100.5" is 100; but a number outside 0 to
+/// the int32 maximum, also as a decimal or with an exponent ("1e18"), is an
+/// error: it would drop its row and those after it, or be cut to 1 (#206).
+std::vector<double> parse_capacities(std::string_view val) {
     constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
+    // ASCII only: isspace follows the host's locale, as in leading_word.
+    constexpr std::string_view kSpace = " \t\n\v\f\r";
     std::vector<double> capacities;
-    const char* const end = val.data() + val.size();
-    const char* pos = val.data();
     while (true) {
-        pos = std::find_if_not(pos, end, [](unsigned char c) { return std::isspace(c) != 0; });
-        const char* const start = pos;
-        if (pos != end && *pos == '+') {
-            ++pos;  // from_chars takes no '+'; operator>> did
-            if (pos != end && *pos == '-') {
-                break;  // "+-1"
-            }
-        }
+        val.remove_prefix(std::min(val.find_first_not_of(kSpace), val.size()));
+        // from_chars takes no '+'; operator>> did. "+-1" is no number.
+        const std::string_view digits = val.substr(val.starts_with('+') ? 1 : 0);
         int32_t q = 0;
-        auto [ptr, ec] = std::from_chars(pos, end, q);
-        if (ec == std::errc::invalid_argument) {
+        const char* const begin = digits.data();
+        const auto [ptr, ec] = std::from_chars(begin, begin + digits.size(), q);
+        if (ec == std::errc::invalid_argument || val.starts_with("+-")) {
             break;
         }
-        const bool overflow = ec == std::errc::result_out_of_range;
-        if (*pos == '-' && (overflow || q < 0)) {
+        // The number as written, which the integer read cuts short. One that
+        // overflows a double is left at the largest, so failbit is not read.
+        const std::string number(leading_number(val));
+        std::istringstream iss(number);
+        iss.imbue(std::locale::classic());
+        double written = 0.0;
+        iss >> written;
+        if (q < 0 || written < 0.0) {
             throw std::runtime_error("TSPLIB: CAPACITY must be non-negative");
         }
-        // The number as written, which the integer read cuts short ("1e18" is
-        // 1). Left at 0 when it is not one ("1x"), and too large when it
-        // overflows a double: both are right here, so failbit is not read.
-        double written = 0.0;
-        const std::string token(
-            start, std::find_if(pos, end, [](unsigned char c) { return std::isspace(c) != 0; }));
-        std::istringstream iss(token);
-        iss.imbue(std::locale::classic());
-        iss >> written;
-        if (overflow || written > kMax) {
-            throw std::runtime_error("TSPLIB: CAPACITY value \"" + token +
-                                     "\" is out of range (at most " + std::to_string(kMax) + ")");
+        if (ec == std::errc::result_out_of_range || written > kMax) {
+            throw std::runtime_error("TSPLIB: CAPACITY value \"" + number +
+                                     "\" is out of range (an integer of at most " +
+                                     std::to_string(kMax) + ")");
         }
         capacities.push_back(static_cast<double>(q));
-        pos = ptr;
+        val.remove_prefix(static_cast<size_t>(ptr - val.data()));
     }
     if (capacities.empty()) {
         throw std::runtime_error("TSPLIB: CAPACITY has no value");
