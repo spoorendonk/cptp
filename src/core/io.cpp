@@ -175,17 +175,15 @@ std::string_view leading_number(std::string_view s) {
 /// The whole token as a finite double, or nothing. Read as operator>> reads
 /// one, in the classic locale: strtod would follow a host's setlocale. A number
 /// too small for a normal double is its nearest double ("1e-400" is 0): libc++
-/// sets failbit for it, libstdc++ does not. Only of a short token, as a failed
-/// read of a long one may have seen a part of it.
+/// sets failbit for it, libstdc++ does not.
 std::optional<double> parse_double(const std::string& token) {
-    constexpr size_t kMaxUnderflow = 39;
     std::istringstream iss(token);
     iss.imbue(std::locale::classic());
     double v = 0.0;
     if (!(iss >> v)) {
         const size_t digit = token.find_first_not_of("+-.");
-        const bool underflow = token.size() <= kMaxUnderflow && leading_number(token) == token &&
-                               digit != std::string::npos && kDigitChars.contains(token[digit]) &&
+        const bool underflow = leading_number(token) == token && digit != std::string::npos &&
+                               kDigitChars.contains(token[digit]) &&
                                std::abs(v) < std::numeric_limits<double>::min();
         if (!underflow) {
             return std::nullopt;

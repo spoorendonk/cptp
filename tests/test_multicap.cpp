@@ -1602,6 +1602,11 @@ TEST_CASE("The loaders read a number too small for a normal double", "[io]") {
     const auto tsplib = load_text(kTsplibHead + kTsplibCoords + kTsplibDemand +
                                   "PROFIT_SECTION\n1 0\n2 1e-320\n3 -1e-400\nEOF\n");
     REQUIRE(tsplib.profits() == std::vector<double>{0.0, 1e-320, 0.0});
+    // Whatever the number's length.
+    const auto tsplib_long =
+        load_text(kTsplibHead + kTsplibCoords + kTsplibDemand + "PROFIT_SECTION\n1 0\n2 1." +
+                  std::string(34, '0') + "e-320\n3 0." + std::string(330, '0') + "1\nEOF\n");
+    REQUIRE(tsplib_long.profits() == std::vector<double>{0.0, 1e-320, 0.0});
     // In the numeric format: a profit, an arc's cost and a capacity.
     const auto numeric = load_text("2 1\n0 0 0\n1 1e-320 1\n0 1 1e-400\n1e-320\n", ".txt");
     REQUIRE(numeric.profits() == std::vector<double>{0.0, 1e-320});
