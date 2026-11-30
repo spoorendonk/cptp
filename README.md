@@ -384,7 +384,7 @@ links the measurements behind each default.
 
 ## Results
 
-[docs/results.md](docs/results.md) has the tables. On a small smoke test of 10
+[docs/results.md](docs/results.md) has the tables. On a small set of 10
 instances, the branch-and-cut's time hardly changed with the number of
 capacity rows, while the labeling solver PathWyse, faster at one and two rows,
 slowed down with each row and was behind at ten.

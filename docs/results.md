@@ -3,7 +3,7 @@
 What the solver's speed was measured to be, and which earlier results not to
 trust: see [Known issues in earlier results](#known-issues-in-earlier-results).
 
-## Multi-capacity smoke test
+## Multi-capacity results
 
 The branch-and-cut (`capacity_cut_rows=all`) on one thread (`parallel off`,
 `threads 1`) and on eight (`parallel on`, `threads 8`), against two of PathWyse
@@ -28,7 +28,7 @@ m = 5, `PWDefault` is a little faster than the eight-thread branch-and-cut
 (18.0 s against 20.8 s), which solves one more. At m = 10, the branch-and-cut
 is faster on either thread count and solves the most. Eight threads make it
 1.4 to 1.6 times faster than one; 16 threads, and 32 with SMT, were no faster
-than eight in an earlier run of the same test
+than eight in an earlier run of the same instances
 ([#190](https://github.com/spoorendonk/cptp/issues/190)). Every instance that two or more of them solve
 gets the same objective from each. The solvers
 fail mostly on different instances. The branch-and-cut fails only on
@@ -37,7 +37,8 @@ M-n151-k12_a: on one thread at every m, and on eight at m = 1 and 10.
 PathWyse algorithms fail on B-n57-k7-20 at every m except `PWBucket` at m = 2,
 and the branch-and-cut solves it in 1 to 25 s at every m.
 
-Read it as a smoke test, not a benchmark. It covers 10 base instances: six from
+This is not a benchmark, and not a rerun of the preprint's 76 SPPRCLIB and
+Roberti Set 3 instances. It covers 10 base instances: six from
 SPPRCLIB (B-n45-k6-54, A-n54-k7-149, B-n57-k7-20, P-n76-k4-41, E-n101-k8-291,
 M-n151-k12-15) and four from Roberti (E-n76-k10_a, P-n101-k4_a, E-n101-k14_b,
 M-n151-k12_a), each with its `multicap/` versions. The limit is 600 s: the
@@ -55,13 +56,13 @@ objective and node count on every solved instance, and times within noise
 ([#198](https://github.com/spoorendonk/cptp/issues/198)). The instance
 readers changed after 63da3a1 and the table was not rerun for that. The
 branch-and-cut's rows (#198) are in
-[`benchmarks/multicap-smoke-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-bc.csv).
+[`benchmarks/multicap-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-bc.csv).
 PathWyse does not depend on the branch-and-cut's code, so its columns were
 not rerun: they are from 2026-11-29, on the same machine
 ([#192](https://github.com/spoorendonk/cptp/issues/192)), in
-[`multicap-smoke-PWDefault.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-PWDefault.csv)
+[`multicap-PWDefault.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-PWDefault.csv)
 and
-[`multicap-smoke-PWBucket.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-PWBucket.csv).
+[`multicap-PWBucket.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-PWBucket.csv).
 
 ## One capacity row: the comparison with labeling
 
@@ -76,7 +77,7 @@ capacity row, labeling is the faster method.
 [#147](https://github.com/spoorendonk/cptp/issues/147) pins PathWyse 1.1.0;
 [#198](https://github.com/spoorendonk/cptp/issues/198) (branch-and-cut) and
 [#192](https://github.com/spoorendonk/cptp/issues/192) (PathWyse) hold the
-smoke test above.
+multi-capacity runs above.
 
 ## Known issues in earlier results
 
