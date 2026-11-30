@@ -1,5 +1,6 @@
 """Test the Python CPTP solver bindings."""
 
+import locale
 import os
 import re
 import subprocess
@@ -334,6 +335,28 @@ def test_no_capacity_binary_exits_1(no_capacity: Path) -> None:
     assert result.returncode == 1
     assert "Error: TSPLIB: missing CAPACITY" in result.stderr
     assert "Tour:" not in result.stdout
+
+
+@pytest.mark.parametrize("text", ["\u00a0", "\u00a0(id d)", "\u2013 x", "\u00e9"])
+@pytest.mark.parametrize("name", ["C", "en_US.UTF-8"])
+def test_section_line_with_text_is_locale_independent(tmp_path: Path, name: str, text: str) -> None:
+    """Text after a section name is an error whatever the host's locale (#204)."""
+    path = tmp_path / "text.vrp"
+    path.write_text(
+        "NAME : t\nDIMENSION : 3\nCAPACITY : 7\nNODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n"
+        f"DEMAND_SECTION{text}\n1 0\n2 2\n3 1\nEOF\n",
+        encoding="utf-8",
+    )
+    previous = locale.setlocale(locale.LC_CTYPE)
+    try:
+        locale.setlocale(locale.LC_CTYPE, name)
+    except locale.Error:
+        pytest.skip(f"locale {name} is not installed")
+    try:
+        with pytest.raises(RuntimeError, match="has text after its name"):
+            load(str(path))
+    finally:
+        locale.setlocale(locale.LC_CTYPE, previous)
 
 
 def test_cli_path_override() -> None:

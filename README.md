@@ -302,10 +302,10 @@ and any other file as TSPLIB when its content is, else as numeric:
     twice, the last one counts. `NAME`, `DIMENSION`, `CAPACITY` and
     `EDGE_WEIGHT_FORMAT` without their colon are an error. Any other line with
     a colon is ignored outside a data section, and inside one is an error
-    unless it starts with data; in `EDGE_WEIGHT_SECTION` and
-    `NODE_WEIGHT_SECTION`, whose lines have no id, it always is. A section name
-    may end in a colon (`DEMAND_SECTION :`), and with any other text after it
-    is an error.
+    unless it starts with data; in `EDGE_WEIGHT_SECTION`, and in
+    `NODE_WEIGHT_SECTION` up to its n values, it is one even then, as their
+    lines have no id. A section name may end in a colon (`DEMAND_SECTION :`),
+    and with any other text after it is an error.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id
     before it is the depot, and without the section the first node is.
     For an s–t path, set `source` and `target` on the command line.

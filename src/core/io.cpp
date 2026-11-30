@@ -59,14 +59,13 @@ constexpr std::array<std::string_view, 10> kKeywords = {
 constexpr std::array<std::string_view, 4> kUsedKeywords = {"NAME", "DIMENSION", "CAPACITY",
                                                            "EDGE_WEIGHT_FORMAT"};
 
-/// The line's leading identifier ("CAPACITY" of "CAPACITY=100").
+/// The line's leading identifier ("CAPACITY" of "CAPACITY=100"). ASCII only:
+/// isalnum follows the host's locale, where a byte of a no-break space after a
+/// section name can be a letter (#204).
 std::string_view leading_word(std::string_view line) {
-    size_t end = 0;
-    while (end < line.size() &&
-           (std::isalnum(static_cast<unsigned char>(line[end])) != 0 || line[end] == '_')) {
-        ++end;
-    }
-    return line.substr(0, end);
+    constexpr std::string_view kWordChars =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
+    return line.substr(0, line.find_first_not_of(kWordChars));
 }
 
 /// The line before its first ':', trimmed; empty without a ':'.
