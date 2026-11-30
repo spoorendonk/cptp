@@ -24,6 +24,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <locale>
 #include <memory>
 #include <random>
 #include <stdexcept>
@@ -1594,6 +1595,33 @@ TEST_CASE("The TSPLIB loader rejects a data line it does not read to its end", "
                   "NODE_WEIGHT_SECTION\n-0 -5.\n-.4E+1\nEOF\n");
     REQUIRE(prob.demands() == std::vector<double>{0.0, 2.0, 1.0});
     REQUIRE(prob.profits() == std::vector<double>{0.0, 5.0, 4.0});
+}
+
+TEST_CASE("The loaders read a number too small for a normal double", "[io]") {
+    // #208: libc++'s operator>> fails on it, libstdc++'s does not.
+    const auto tsplib = load_text(kTsplibHead + kTsplibCoords + kTsplibDemand +
+                                  "PROFIT_SECTION\n1 0\n2 1e-320\n3 -1e-400\nEOF\n");
+    REQUIRE(tsplib.profits() == std::vector<double>{0.0, 1e-320, 0.0});
+    const std::string head = kTsplibHead + kTsplibCoords + kTsplibDemand + "PROFIT_SECTION\n1 0\n";
+    for (const std::string bad : {"1e-400x", ".", "-", ".e-400", "e-400", "1e400"}) {
+        const std::string line = "2 " + bad;
+        rejects_text(head + line + "\n3 0\nEOF\n",
+                     "line \"" + line + "\" is not a keyword or data");
+    }
+}
+
+TEST_CASE("The TSPLIB loader reads DEPOT_SECTION ids in the classic locale", "[io]") {
+    // #208: with a host's "." as the thousands separator, "1.000" was id 1000.
+    struct DotGroups : std::numpunct<char> {
+        [[nodiscard]] char do_thousands_sep() const override { return '.'; }
+        [[nodiscard]] std::string do_grouping() const override { return "\3"; }
+    };
+    struct RestoreLocale {
+        std::locale previous;
+        ~RestoreLocale() { std::locale::global(previous); }
+    } const restore{std::locale::global(std::locale(std::locale::classic(), new DotGroups))};
+    rejects_text(kTsplibHead + kTsplibCoords + kTsplibDemand + "DEPOT_SECTION\n1.000\n-1\nEOF\n",
+                 "DEPOT_SECTION line \"1.000\" is not an int id");
 }
 
 TEST_CASE("The TSPLIB loader rejects a section line it does not recognise", "[io]") {

@@ -390,6 +390,23 @@ def test_unread_lines_are_locale_independent(tmp_path: Path, name: str, section:
         locale.setlocale(locale.LC_CTYPE, previous)
 
 
+@pytest.mark.parametrize(
+    ("line", "quoted"),
+    [(b"2 2 caf\xe9", r"2 2 caf\xe9"), (b"1\xa00", r"1\xa00"), ("2 2 é".encode(), "2 2 é")],
+)
+def test_error_quotes_bytes_that_are_not_utf8(tmp_path: Path, line: bytes, quoted: str) -> None:
+    """An error quoting a line that is not UTF-8 is a RuntimeError still (#208)."""
+    path = tmp_path / "latin1.vrp"
+    path.write_bytes(
+        b"NAME : t\nDIMENSION : 3\nCAPACITY : 7\nNODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n"
+        b"DEMAND_SECTION\n" + line + b"\nEOF\n"
+    )
+    message = f'TSPLIB: line "{quoted}" is not a keyword or data'
+    with pytest.raises(RuntimeError) as error:
+        load(str(path))
+    assert str(error.value) == message
+
+
 @pytest.mark.parametrize("name", ["C", "en_US.UTF-8"])
 def test_capacity_is_locale_independent(tmp_path: Path, name: str) -> None:
     """A Latin-1 no-break space ends the CAPACITY values in every locale (#206)."""

@@ -149,18 +149,6 @@ std::optional<int32_t> parse_int(const std::string& token) {
     return v;
 }
 
-/// The whole token as a finite double, or nothing. Read as operator>> reads
-/// one, in the classic locale: strtod would follow a host's setlocale.
-std::optional<double> parse_double(const std::string& token) {
-    std::istringstream iss(token);
-    iss.imbue(std::locale::classic());
-    double v = 0.0;
-    if (!(iss >> v) || !iss.eof() || !std::isfinite(v)) {
-        return std::nullopt;
-    }
-    return v;
-}
-
 /// The decimal number s starts with (optional sign, digits, fraction and
 /// exponent): "1e18" of "1e18kg", "0" of "0xFF". Scanned here because libc++
 /// and libstdc++ disagree on where operator>> ends one that letters follow.
@@ -182,6 +170,29 @@ std::string_view leading_number(std::string_view s) {
         }
     }
     return s.substr(0, i);
+}
+
+/// The whole token as a finite double, or nothing. Read as operator>> reads
+/// one, in the classic locale: strtod would follow a host's setlocale. A number
+/// too small for a normal double is its nearest double ("1e-400" is 0): libc++
+/// sets failbit for it, libstdc++ does not.
+std::optional<double> parse_double(const std::string& token) {
+    std::istringstream iss(token);
+    iss.imbue(std::locale::classic());
+    double v = 0.0;
+    if (!(iss >> v)) {
+        const size_t digit = token.find_first_not_of("+-.");
+        const bool underflow = leading_number(token) == token && digit != std::string::npos &&
+                               kDigitChars.contains(token[digit]) &&
+                               std::abs(v) < std::numeric_limits<double>::min();
+        if (!underflow) {
+            return std::nullopt;
+        }
+    }
+    if (!iss.eof() || !std::isfinite(v)) {
+        return std::nullopt;
+    }
+    return v;
 }
 
 /// Whether the line looks like data: it starts with a number, after signs and
@@ -513,6 +524,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
         if (section == Section::Depot) {
             int d;
             std::istringstream iss(line);
+            iss.imbue(std::locale::classic());  // "1.000" is no id 1000 in a host's locale
             if (std::string extra; !(iss >> d) || (iss >> extra)) {
                 throw std::runtime_error("TSPLIB: DEPOT_SECTION line \"" + line +
                                          "\" is not an int id");

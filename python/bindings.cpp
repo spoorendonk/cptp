@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <memory>
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
@@ -12,6 +13,7 @@
 #include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
+#include <stdexcept>
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -23,6 +25,18 @@ static nb::ndarray<nb::numpy, const T, nb::shape<-1>> vec_view_numpy(const std::
                                                                      nb::handle parent) {
     return nb::ndarray<nb::numpy, const T, nb::shape<-1>>(const_cast<T*>(v.data()), {v.size()},
                                                           parent);
+}
+
+// Helper: raise RuntimeError with a message that may quote bytes of a file that
+// are not UTF-8, escaped as \xNN; nanobind would raise UnicodeDecodeError.
+[[noreturn]] static void raise_runtime_error(const char* what) {
+    PyObject* message =
+        PyUnicode_DecodeUTF8(what, static_cast<Py_ssize_t>(std::strlen(what)), "backslashreplace");
+    if (message != nullptr) {
+        PyErr_SetObject(PyExc_RuntimeError, message);
+        Py_DECREF(message);
+    }
+    throw nb::python_error();
 }
 
 NB_MODULE(_cptp, m) {
@@ -264,6 +278,14 @@ NB_MODULE(_cptp, m) {
 
     // IO functions (always available)
     m.def(
-        "load", [](const std::string& path) { return cptp::io::load(path); }, "path"_a,
+        "load",
+        [](const std::string& path) {
+            try {
+                return cptp::io::load(path);
+            } catch (const std::runtime_error& e) {
+                raise_runtime_error(e.what());
+            }
+        },
+        "path"_a,
         "Load a CPTP instance from file (auto-detect format), with all its capacity rows");
 }
