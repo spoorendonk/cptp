@@ -75,17 +75,19 @@ std::string line_key(const std::string& line) {
     return pos == std::string::npos ? "" : trim(line.substr(0, pos));
 }
 
-/// "X_SECTION :" read as "X_SECTION" (#202). A section name with something
-/// after its colon is an error: its data would be dropped.
+/// "X_SECTION :" read as "X_SECTION" (#202). A section name with anything else
+/// after it is an error: the line would not start its section, and the data
+/// would be dropped (#204).
 std::string drop_section_colon(const std::string& line) {
-    auto key = line_key(line);
-    if (!key.ends_with("_SECTION") || leading_word(key) != key) {
+    const auto word = leading_word(line);
+    if (!word.ends_with("_SECTION")) {
         return line;
     }
-    if (!trim(line.substr(line.find(':') + 1)).empty()) {
-        throw std::runtime_error("TSPLIB: section line \"" + line + "\" has a value");
+    const auto rest = trim(line.substr(word.size()));
+    if (!rest.empty() && rest != ":") {
+        throw std::runtime_error("TSPLIB: section line \"" + line + "\" has text after its name");
     }
-    return key;
+    return std::string(word);
 }
 
 /// A keyword load_tsplib uses, but not as "key : value": it would be dropped.
@@ -97,9 +99,9 @@ void require_colon(const std::string& line) {
     }
 }
 
-/// A data section's line its read took nothing from: with a ':' it is an
-/// error ("1 : 5" in DEMAND_SECTION would leave every demand 0, #200). Other
-/// lines stay ignored.
+/// A data section's line its read took nothing from, or any line of a section
+/// without ids: with a ':' it is an error ("1 : 5" in DEMAND_SECTION would
+/// leave every demand 0, #200). Other lines stay ignored.
 void reject_colon_data(const std::string& line) {
     if (line.contains(':')) {
         throw std::runtime_error("TSPLIB: line \"" + line + "\" is not a keyword or data");
@@ -354,15 +356,13 @@ Problem load_tsplib(const std::filesystem::path& path) {
         if (section == Section::NodeWeight) {
             // NODE_WEIGHT_SECTION: all N values on one (or more) lines.
             // Depot has large positive value; customers have negative values
-            // (representing negative of profit).
+            // (representing negative of profit). No id is read, so "1 : 0" would
+            // give its id as the weight (#204).
+            reject_colon_data(line);
             std::istringstream iss(line);
             double v;
-            const size_t before = profits.size();
             while (iss >> v) {
                 profits.push_back(v);
-            }
-            if (profits.size() == before) {
-                reject_colon_data(line);
             }
             // If we've read all weights, switch back to header
             if (dimension > 0 && static_cast<int>(profits.size()) >= dimension) {
@@ -385,15 +385,14 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
 
         if (section == Section::EdgeWeight) {
+            reject_colon_data(line);  // no id here either (#204)
             std::istringstream iss(line);
             std::vector<double> row;
             double v;
             while (iss >> v) {
                 row.push_back(v);
             }
-            if (row.empty()) {
-                reject_colon_data(line);
-            } else {
+            if (!row.empty()) {
                 edge_weight_matrix.push_back(std::move(row));
             }
             continue;

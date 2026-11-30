@@ -1410,8 +1410,36 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
                             "DEPOT_SECTION:\n2\n-1\nDEMAND_SECTION :\n1 0\n2 2\n3 1\nEOF\n");
     REQUIRE(colon.source() == 1);
     REQUIRE(colon.demand(0, 2) == 1.0);
-    rejects(head + dim + coords + "DEMAND_SECTION : 1 0\n2 2\n3 1\nEOF\n",
-            R"(TSPLIB: section line "DEMAND_SECTION : 1 0" has a value)");
+
+    // #204: text after it without a colon left its data unread, every demand 0.
+    for (const std::string text : {" : 1 0", " (id d)", " 1 0", "=1 0", " (id: d)", " ::"}) {
+        for (const std::string section :
+             {"DEMAND", "NODE_COORD", "DEPOT", "EDGE_WEIGHT", "NODE_WEIGHT", "PROFIT", "OTHER"}) {
+            std::string section_line = section;
+            section_line.append("_SECTION").append(text);
+            std::string file = head;
+            file.append(dim)
+                .append(cap)
+                .append(coords)
+                .append(section_line)
+                .append("\n1 0\n2 2\n3 1\nEOF\n");
+            std::string message = R"(TSPLIB: section line ")";
+            message.append(section_line).append(R"(" has text after its name)");
+            rejects(file, message);
+        }
+    }
+    REQUIRE(load(head + "COMMENT : DEMAND_SECTION (id d)\n" + dim + cap + coords + demand + "EOF\n")
+                .demand(0, 1) == 2.0);
+
+    // #204: a section without ids read "id : value" up to its colon, so the ids
+    // loaded as the node weights, and as LOWER_ROW's three edge weights.
+    rejects(head + dim + cap + coords + "NODE_WEIGHT_SECTION\n1 : 0\n2 : -5\n3 : -4\nEOF\n",
+            R"(TSPLIB: line "1 : 0" is not a keyword or data)");
+    rejects(head + dim + cap + coords + "NODE_WEIGHT_SECTION\n0 -5\n-4 : 3\nEOF\n",
+            R"(TSPLIB: line "-4 : 3" is not a keyword or data)");
+    rejects(head + dim + cap + "EDGE_WEIGHT_FORMAT : LOWER_ROW\n" +
+                "EDGE_WEIGHT_SECTION\n1 : 5\n2 : 6\n3 : 7\nEOF\n",
+            R"(TSPLIB: line "1 : 5" is not a keyword or data)");
 }
 
 TEST_CASE("The numeric loader rejects a source with no target", "[io]") {
