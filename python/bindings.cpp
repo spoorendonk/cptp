@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstring>
 #include <memory>
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
@@ -14,6 +13,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 #include <stdexcept>
+#include <string_view>
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -27,15 +27,20 @@ static nb::ndarray<nb::numpy, const T, nb::shape<-1>> vec_view_numpy(const std::
                                                           parent);
 }
 
-// Helper: raise RuntimeError with a message that may quote bytes of a file that
-// are not UTF-8, escaped as \xNN; nanobind would raise UnicodeDecodeError.
-[[noreturn]] static void raise_runtime_error(const char* what) {
-    PyObject* message =
-        PyUnicode_DecodeUTF8(what, static_cast<Py_ssize_t>(std::strlen(what)), "backslashreplace");
-    if (message != nullptr) {
-        PyErr_SetObject(PyExc_RuntimeError, message);
-        Py_DECREF(message);
+// Helper: text that may come from a file as a str, its bytes that are not UTF-8
+// escaped as \xNN; nanobind would raise UnicodeDecodeError.
+static nb::str to_str(std::string_view text) {
+    PyObject* decoded =
+        PyUnicode_DecodeUTF8(text.data(), static_cast<Py_ssize_t>(text.size()), "backslashreplace");
+    if (decoded == nullptr) {
+        throw nb::python_error();
     }
+    return nb::steal<nb::str>(decoded);
+}
+
+// Helper: raise RuntimeError with a message that may quote such text.
+[[noreturn]] static void raise_runtime_error(const char* what) {
+    PyErr_SetObject(PyExc_RuntimeError, to_str(what).ptr());
     throw nb::python_error();
 }
 
@@ -86,7 +91,9 @@ NB_MODULE(_cptp, m) {
     // object).
     nb::class_<cptp::Problem>(m, "Problem")
         .def(nb::init<>())
-        .def_rw("name", &cptp::Problem::name)
+        .def_prop_rw(
+            "name", [](const cptp::Problem& self) { return to_str(self.name); },
+            [](cptp::Problem& self, const std::string& name) { self.name = name; })
         .def_prop_ro("num_nodes", &cptp::Problem::num_nodes)
         .def_prop_ro("num_edges", &cptp::Problem::num_edges)
         .def_prop_ro("source", &cptp::Problem::source)

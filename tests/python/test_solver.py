@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -405,6 +406,46 @@ def test_error_quotes_bytes_that_are_not_utf8(tmp_path: Path, line: bytes, quote
     with pytest.raises(RuntimeError) as error:
         load(str(path))
     assert str(error.value) == message
+
+
+@pytest.fixture
+def named(tmp_path: Path) -> Callable[[bytes], Path]:
+    """Writes a valid instance whose NAME is the given bytes (#208)."""
+
+    def write(name: bytes) -> Path:
+        path = tmp_path / "named.vrp"
+        path.write_bytes(
+            b"NAME : " + name + b"\nDIMENSION : 3\nCAPACITY : 7\n"
+            b"NODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n"
+            b"DEMAND_SECTION\n1 0\n2 1\n3 1\nEOF\n"
+        )
+        return path
+
+    return write
+
+
+@pytest.mark.parametrize(
+    ("raw", "name"), [(b"caf\xe9", r"caf\xe9"), ("café".encode(), "café"), (b"plain", "plain")]
+)
+def test_name_that_is_not_utf8(named: Callable[[bytes], Path], raw: bytes, name: str) -> None:
+    """Problem.name escapes the bytes of a NAME that are not UTF-8 (#208)."""
+    problem = load(str(named(raw)))
+    assert problem.name == name
+    problem.name = "café"
+    assert problem.name == "café"
+
+
+@pytest.mark.parametrize("extra", [[], ["--source", "0", "--target", "2"]])
+def test_cli_name_that_is_not_utf8(named: Callable[[bytes], Path], extra: list[str]) -> None:
+    """python -m cptp solves an instance whose NAME is not UTF-8 (#208)."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(named(b"caf\xe9")), *extra],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(r"Instance: caf\xe9 (3 nodes, ")
 
 
 @pytest.mark.parametrize("name", ["C", "en_US.UTF-8"])
