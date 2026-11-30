@@ -1,6 +1,7 @@
 #include "core/io.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <charconv>
 #include <cmath>
@@ -9,6 +10,7 @@
 #include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <system_error>
 #include <unordered_map>
 
@@ -37,10 +39,62 @@ bool starts_with(const std::string& s, const std::string& prefix) {
     return s.starts_with(prefix);
 }
 
-/// A TSPLIB "key : value" line. A key starts with a letter, so a data line
-/// with a stray ':' ("2 : 5") is not one and stays with its section.
-bool is_keyword_line(const std::string& line) {
-    return line.contains(':') && std::isalpha(static_cast<unsigned char>(line.front())) != 0;
+/// TSPLIB's specification keywords: the keys of the "key : value" lines that
+/// are read inside a data section too. Any other line there is the section's,
+/// so DEPOT_SECTION still rejects one that is not an id.
+constexpr std::array<std::string_view, 10> kKeywords = {
+    "NAME",
+    "TYPE",
+    "COMMENT",
+    "DIMENSION",
+    "CAPACITY",
+    "EDGE_WEIGHT_TYPE",
+    "EDGE_WEIGHT_FORMAT",
+    "EDGE_DATA_FORMAT",
+    "NODE_COORD_TYPE",
+    "DISPLAY_DATA_TYPE",
+};
+
+/// The keywords load_tsplib uses: without its colon, such a line is an error.
+constexpr std::array<std::string_view, 3> kUsedKeywords = {"DIMENSION", "CAPACITY",
+                                                           "EDGE_WEIGHT_FORMAT"};
+
+/// The line's leading identifier ("CAPACITY" of "CAPACITY=100").
+std::string_view leading_word(std::string_view line) {
+    size_t end = 0;
+    while (end < line.size() &&
+           (std::isalnum(static_cast<unsigned char>(line[end])) != 0 || line[end] == '_')) {
+        ++end;
+    }
+    return line.substr(0, end);
+}
+
+/// The line before its first ':', trimmed; empty without a ':'.
+std::string line_key(const std::string& line) {
+    const auto pos = line.find(':');
+    return pos == std::string::npos ? "" : trim(line.substr(0, pos));
+}
+
+/// "X_SECTION :" read as "X_SECTION" (#202). A section name with something
+/// after its colon is an error: its data would be dropped.
+std::string drop_section_colon(const std::string& line) {
+    auto key = line_key(line);
+    if (!key.ends_with("_SECTION") || leading_word(key) != key) {
+        return line;
+    }
+    if (!trim(line.substr(line.find(':') + 1)).empty()) {
+        throw std::runtime_error("TSPLIB: section line \"" + line + "\" has a value");
+    }
+    return key;
+}
+
+/// A keyword load_tsplib uses, but not as "key : value": it would be dropped.
+void require_colon(const std::string& line) {
+    const auto word = leading_word(line);
+    if (std::ranges::contains(kUsedKeywords, word) && line_key(line) != word) {
+        throw std::runtime_error("TSPLIB: line \"" + line + "\" is not \"" + std::string(word) +
+                                 " : value\"");
+    }
 }
 
 /// The whole token as an int32, or nothing (not an int, or out of range).
@@ -148,6 +202,8 @@ Problem load_tsplib(const std::filesystem::path& path) {
             continue;
         }
 
+        line = drop_section_colon(line);
+        require_colon(line);
         if (line == "NODE_COORD_SECTION") {
             section = Section::NodeCoord;
             continue;
@@ -186,7 +242,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
 
         // A keyword line is read in every section, which goes on after it: a
         // CAPACITY behind the profits was dropped by their numeric read (#200).
-        if (section == Section::Header || is_keyword_line(line)) {
+        if (section == Section::Header || std::ranges::contains(kKeywords, line_key(line))) {
             auto pos = line.find(':');
             if (pos != std::string::npos) {
                 auto key = trim(line.substr(0, pos));

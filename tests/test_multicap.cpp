@@ -1292,7 +1292,6 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
     // #200: a "CAPACITY : 7" that followed a data section was dropped, so the
     // file loaded with no capacity limit.
     const auto load = [](const std::string& text) {
-        INFO(text);
         const auto path = write_temp("cptp_tsplib_keyword.vrp", text);
         const auto prob = cptp::io::load_tsplib(path);
         std::filesystem::remove(path);
@@ -1324,6 +1323,7 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
         for (size_t i = 1; i < order.size(); ++i) {
             text += order[i];
         }
+        INFO(text);
         const auto prob = load(text + "EOF\n");
         REQUIRE(prob.num_capacities() == 1);
         REQUIRE(prob.capacity() == 7.0);
@@ -1340,18 +1340,54 @@ TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data secti
     REQUIRE(inside.capacity(1) == 9.0);
     REQUIRE(inside.demand(1, 2) == 4.0);
 
+    // Within each section that the CAPACITY does not follow directly above:
+    // node weights before their n values, and a depot id before its -1.
+    const auto weights = load(head + dim + full + demand + "NODE_WEIGHT_SECTION\n0 -5\n" + cap +
+                              "-4\n" + "DEPOT_SECTION\n" + cap + "2\n-1\nEOF\n");
+    REQUIRE(weights.capacity() == 7.0);
+    REQUIRE(weights.profit(2) == 4.0);
+    REQUIRE(weights.source() == 1);
+
     // EDGE_WEIGHT_FORMAT after the weights it formats, and DIMENSION last.
     const auto lower = load(head + "EDGE_WEIGHT_SECTION\n1\n2 3\n" +
                             "EDGE_WEIGHT_FORMAT : LOWER_ROW\nDIMENSION : 3\nEOF\n");
     REQUIRE(lower.edge_costs() == std::vector<double>{1.0, 2.0, 3.0});
 
-    // A key starts with a letter: a stray ':' in a data line is still bad data.
-    const auto bad = write_temp("cptp_tsplib_stray_colon.vrp",
-                                head + dim + coords + "DEPOT_SECTION\n2 : 1\n-1\nEOF\n");
-    REQUIRE_THROWS_MATCHES(
-        cptp::io::load_tsplib(bad), std::runtime_error,
-        Catch::Matchers::Message("TSPLIB: DEPOT_SECTION line \"2 : 1\" is not an int id"));
-    std::filesystem::remove(bad);
+    // A line whose key is not a TSPLIB keyword is still its section's.
+    const auto rejects = [](const std::string& text, const std::string& message) {
+        INFO(text);
+        const auto path = write_temp("cptp_tsplib_keyword_bad.vrp", text);
+        REQUIRE_THROWS_MATCHES(cptp::io::load_tsplib(path), std::runtime_error,
+                               Catch::Matchers::Message(message));
+        std::filesystem::remove(path);
+    };
+    const std::string depot_head = head + dim + coords + "DEPOT_SECTION\n";
+    rejects(depot_head + "2 : 1\n-1\nEOF\n",
+            R"(TSPLIB: DEPOT_SECTION line "2 : 1" is not an int id)");
+    rejects(depot_head + "DEPOT : 2\n-1\nEOF\n",
+            R"(TSPLIB: DEPOT_SECTION line "DEPOT : 2" is not an int id)");
+
+    // #202: a keyword the loader uses without its colon is an error anywhere.
+    for (const std::string line : {"CAPACITY 7", "CAPACITY=7", "CAPACITY 7 (x: y)"}) {
+        const std::string message = R"(TSPLIB: line ")" + line + R"(" is not "CAPACITY : value")";
+        std::string before = head + dim;  // in the header, then in the coordinates
+        before.append(line).append("\n").append(coords).append("EOF\n");
+        std::string inside_coords = head + dim;
+        inside_coords.append(coords).append(line).append("\nEOF\n");
+        rejects(before, message);
+        rejects(inside_coords, message);
+    }
+    rejects(head + "DIMENSION 3\n" + coords + "EOF\n",
+            R"(TSPLIB: line "DIMENSION 3" is not "DIMENSION : value")");
+    REQUIRE(load(head + "COMMENT : CAPACITY 7\n" + dim + cap + coords + "EOF\n").capacity() == 7.0);
+
+    // #202: a section name may carry a colon, but nothing after it.
+    const auto colon = load(head + dim + cap + "EDGE_WEIGHT_SECTION :\n0 1 2\n1 0 3\n2 3 0\n" +
+                            "DEPOT_SECTION:\n2\n-1\nDEMAND_SECTION :\n1 0\n2 2\n3 1\nEOF\n");
+    REQUIRE(colon.source() == 1);
+    REQUIRE(colon.demand(0, 2) == 1.0);
+    rejects(head + dim + coords + "DEMAND_SECTION : 1 0\n2 2\n3 1\nEOF\n",
+            R"(TSPLIB: section line "DEMAND_SECTION : 1 0" has a value)");
 }
 
 TEST_CASE("The numeric loader rejects a source with no target", "[io]") {
