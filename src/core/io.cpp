@@ -447,6 +447,12 @@ Problem load_tsplib(const std::filesystem::path& path) {
             std::to_string(profits.size()) + " values, DIMENSION is " + std::to_string(dimension));
     }
 
+    // No default: no limit would be a guess, and so would 0 (#203). Before the
+    // n x n matrix, as the plain TSP files this rejects can be large.
+    if (capacities.empty()) {
+        throw std::runtime_error("TSPLIB: missing CAPACITY");
+    }
+
     // Build distance matrix
     std::vector<std::vector<double>> dist(n, std::vector<double>(n, 0.0));
     if (format == "FULL_MATRIX") {
@@ -486,11 +492,6 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
     }
 
-    // One capacity per row. Without CAPACITY there is nothing to assume: no
-    // limit and 0 are both real limits that the file does not state (#203).
-    if (capacities.empty()) {
-        throw std::runtime_error("TSPLIB: missing CAPACITY");
-    }
     // Default demands if not provided.
     if (demand_rows.empty()) {
         demand_rows.assign(capacities.size(), std::vector<double>(dimension, 0.0));

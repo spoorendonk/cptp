@@ -294,16 +294,18 @@ and any other file as TSPLIB when its content is, else as numeric:
   - *Demands and capacity*: `CAPACITY : Q` (an integer; reading
     stops at the first character that is not part of one) and a
     `DEMAND_SECTION` of `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
-    `id d_1 .. d_m`. A file without `CAPACITY` is an error, also a `.tsp` one,
-    and without `DEMAND_SECTION` every demand is 0. The depot's demand is set
-    to 0.
+    `id d_1 .. d_m`. A file without `CAPACITY` is an error, also a `.tsp` one;
+    for no limit, give each row at least its total demand (2147483647 is the
+    largest value read). Without `DEMAND_SECTION` every demand is 0. The
+    depot's demand is set to 0.
   - *Keyword lines* (`CAPACITY : 100`, and the other TSPLIB keywords) are read
     before, between or inside the data sections (a section goes on after one),
     up to `EOF`. `DIMENSION` and `CAPACITY` are required. When a keyword comes
     twice, the last one counts. `NAME`, `DIMENSION`, `CAPACITY` and
-    `EDGE_WEIGHT_FORMAT` without their colon are an error. Any other line with a colon is ignored outside a data section,
-    and inside one is an error unless it starts with data. A section name may
-    end in a colon (`DEMAND_SECTION :`), and with text after it is an error.
+    `EDGE_WEIGHT_FORMAT` without their colon are an error. Any other line with
+    a colon is ignored outside a data section, and inside one is an error
+    unless it starts with data. A section name may end in a colon
+    (`DEMAND_SECTION :`), and with text after it is an error.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id
     before it is the depot, and without the section the first node is.
     For an s–t path, set `source` and `target` on the command line.
