@@ -1,9 +1,9 @@
 # cptp — Capacitated Profitable Tour Problem Solver
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/spoorendonk/cptp/blob/main/LICENSE)
-![C++](https://img.shields.io/badge/C%2B%2B-blue.svg)
 [![arXiv](https://img.shields.io/badge/arXiv-2607.04497-b31b1b.svg)](https://arxiv.org/abs/2607.04497)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20844234.svg)](https://doi.org/10.5281/zenodo.20844234)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20844234.svg)](https://doi.org/10.5281/zenodo.20844234) <!-- docs/index.md leaves out the docs badge -->
+[![Docs](https://img.shields.io/badge/docs-spoorendonk.dk%2Fcptp-0f766e.svg)](https://spoorendonk.dk/cptp/) <!-- docs badge ends -->
 
 cptp is a branch-and-cut solver for the Capacitated Profitable Tour Problem
 (CPTP), following [Jepsen et al. (2014)](https://doi.org/10.1016/j.disopt.2014.08.001):
@@ -12,9 +12,8 @@ collected profit is smallest and the visited customers' demand fits the
 vehicle's capacity. It also solves the open variant, a path from a source to a
 target, and instances with several capacity rows, every one of which a solution
 must satisfy. It is a C++ library with a command-line solver and Python
-bindings, on [HiGHS](https://highs.dev) as the MIP solver. The documentation,
-with the C++ and Python API reference, is at <https://spoorendonk.dk/cptp/>;
-an agent calling cptp finds its entry points under [For agents](#for-agents).
+bindings, on [HiGHS](https://highs.dev) as the MIP solver. An agent calling
+cptp finds its entry points under [For agents](#for-agents).
 
 The accompanying preprint is
 [arXiv:2607.04497](https://arxiv.org/abs/2607.04497).

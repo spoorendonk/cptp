@@ -1,6 +1,13 @@
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
+:end-before: <!-- docs/index.md leaves out the docs badge -->
+```
+
+```{include} ../README.md
+:relative-docs: docs/
+:relative-images:
+:start-after: <!-- docs badge ends -->
 :end-before: <!-- docs/index.md puts the docs site's problem figure here. -->
 ```
 
