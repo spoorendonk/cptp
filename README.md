@@ -107,7 +107,7 @@ with `-O2` instead of `-O3`).
 
 | Platform | Compiler |
 |---|---|
-| Linux | GCC 13 or later, the first with `std::format` (the preprint's runs used GCC 14.2). Clang is not tested. |
+| Linux | GCC 13 or later, inferred, not tested: it is the first with `std::format` (the preprint's runs used GCC 14.2). Clang is not tested. |
 | macOS | Apple clang 21 (tested); an older one may lack C++23 library parts such as `std::jthread`. |
 
 On macOS, the Xcode Command Line Tools (`xcode-select --install`) provide the
@@ -258,10 +258,9 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
 - **Input that loads but is not what you meant.** A numeric file lists each
   edge once with tail < head (or both ways); a line with tail > head alone is
   dropped. A TSPLIB file without profits, such as a plain CVRP one, loads with
-  every profit 0, and one without `CAPACITY`, or with it after a section such
-  as the coordinates, has no capacity limit. A TSPLIB `CAPACITY` that is not
-  an integer is cut short without a warning: `100.5` is read as 100, and `1e5`
-  as 1 ([Instance formats](#instance-formats)).
+  every profit 0, and one without `CAPACITY` has no capacity limit. A TSPLIB
+  `CAPACITY` that is not an integer is cut short without a warning: `100.5` is
+  read as 100, and `1e5` as 1 ([Instance formats](#instance-formats)).
 
 ## Instance formats
 
@@ -298,11 +297,9 @@ and any other file as TSPLIB when its content is, else as numeric:
     `id d_1 .. d_m`. Without `CAPACITY` the capacity is unlimited, and without
     `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.
   - *Keyword lines* (`CAPACITY`, `EDGE_WEIGHT_FORMAT`, every `key : value`)
-    belong before the first data section. After it they are read only once a
-    `NODE_WEIGHT_SECTION` has its n values (with `DIMENSION` already given), a
-    `DEPOT_SECTION` its `-1`, or in a section cptp does not know. **Directly
-    after the coordinates, edge weights, demands or profits they are ignored
-    without a warning**, and a `CAPACITY` there leaves the capacity unlimited.
+    are read wherever they stand, before, between or inside the data sections:
+    a section goes on after one. When a keyword comes twice, the last one
+    counts. The colon is required, and a key cptp does not know is ignored.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id
     before it is the depot, and without the section the first node is.
     For an s–t path, set `source` and `target` on the command line.

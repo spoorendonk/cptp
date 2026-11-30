@@ -1,6 +1,7 @@
 #include "core/io.h"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <fstream>
@@ -34,6 +35,12 @@ double euc2d(double x1, double y1, double x2, double y2) {
 
 bool starts_with(const std::string& s, const std::string& prefix) {
     return s.starts_with(prefix);
+}
+
+/// A TSPLIB "key : value" line. A key starts with a letter, so a data line
+/// with a stray ':' ("2 : 5") is not one and stays with its section.
+bool is_keyword_line(const std::string& line) {
+    return line.contains(':') && std::isalpha(static_cast<unsigned char>(line.front())) != 0;
 }
 
 /// The whole token as an int32, or nothing (not an int, or out of range).
@@ -177,7 +184,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
             continue;
         }
 
-        if (section == Section::Header) {
+        // A keyword line is read in every section, which goes on after it: a
+        // CAPACITY behind the profits was dropped by their numeric read (#200).
+        if (section == Section::Header || is_keyword_line(line)) {
             auto pos = line.find(':');
             if (pos != std::string::npos) {
                 auto key = trim(line.substr(0, pos));

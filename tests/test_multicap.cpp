@@ -1288,6 +1288,72 @@ TEST_CASE("The TSPLIB loader sizes nothing by DIMENSION before its data", "[io]"
             "TSPLIB: EDGE_WEIGHT_SECTION has 2 weights, LOWER_ROW with DIMENSION 3 needs 3");
 }
 
+TEST_CASE("The TSPLIB loader reads keyword lines inside and after any data section", "[io]") {
+    // #200: a "CAPACITY : 7" that followed a data section was dropped, so the
+    // file loaded with no capacity limit.
+    const auto load = [](const std::string& text) {
+        INFO(text);
+        const auto path = write_temp("cptp_tsplib_keyword.vrp", text);
+        const auto prob = cptp::io::load_tsplib(path);
+        std::filesystem::remove(path);
+        return prob;
+    };
+    const std::string head = "NAME : t\nTYPE : CVRP\n";
+    const std::string dim = "DIMENSION : 3\n";
+    const std::string cap = "CAPACITY : 7\n";
+    const std::string coords = "NODE_COORD_SECTION\n1 0 0\n2 1 0\n3 0 1\n";
+    const std::string full = "EDGE_WEIGHT_SECTION\n0 1 2\n1 0 3\n2 3 0\n";
+    const std::string demand = "DEMAND_SECTION\n1 0\n2 2\n3 1\n";
+    const std::string node_weight = "NODE_WEIGHT_SECTION\n0 -5 -4\n";
+    const std::string profit = "PROFIT_SECTION\n1 0\n2 5\n3 4\n";
+    const std::string depot = "DEPOT_SECTION\n2\n-1\n";
+
+    // CAPACITY directly after each section in turn, the rest of the file after it.
+    const std::vector<std::vector<std::string>> orders = {
+        {coords, demand, profit, depot},
+        {full, demand, profit, depot},
+        {demand, coords, node_weight, depot},
+        {node_weight, full, demand, depot},
+        {profit, full, demand, depot},
+        {depot, full, demand, profit},
+        {"DISPLAY_DATA_SECTION\n1 0 0\n", full, demand, profit, depot},
+    };
+    for (const auto& order : orders) {
+        std::string text = head;
+        text.append(dim).append(order.front()).append(cap);
+        for (size_t i = 1; i < order.size(); ++i) {
+            text += order[i];
+        }
+        const auto prob = load(text + "EOF\n");
+        REQUIRE(prob.num_capacities() == 1);
+        REQUIRE(prob.capacity() == 7.0);
+        REQUIRE(prob.source() == 1);
+        REQUIRE(prob.profit(1) == 5.0);
+        REQUIRE(prob.demand(0, 2) == 1.0);
+    }
+
+    // Inside a section the keyword does not end it: the lines after it are
+    // still its data, and m capacities are read there too.
+    const auto inside = load(head + dim + full + "DEMAND_SECTION\n1 0 0\n" +
+                             "CAPACITY : 7 9\n2 2 3\n3 1 4\n" + depot + "EOF\n");
+    REQUIRE(inside.num_capacities() == 2);
+    REQUIRE(inside.capacity(1) == 9.0);
+    REQUIRE(inside.demand(1, 2) == 4.0);
+
+    // EDGE_WEIGHT_FORMAT after the weights it formats, and DIMENSION last.
+    const auto lower = load(head + "EDGE_WEIGHT_SECTION\n1\n2 3\n" +
+                            "EDGE_WEIGHT_FORMAT : LOWER_ROW\nDIMENSION : 3\nEOF\n");
+    REQUIRE(lower.edge_costs() == std::vector<double>{1.0, 2.0, 3.0});
+
+    // A key starts with a letter: a stray ':' in a data line is still bad data.
+    const auto bad = write_temp("cptp_tsplib_stray_colon.vrp",
+                                head + dim + coords + "DEPOT_SECTION\n2 : 1\n-1\nEOF\n");
+    REQUIRE_THROWS_MATCHES(
+        cptp::io::load_tsplib(bad), std::runtime_error,
+        Catch::Matchers::Message("TSPLIB: DEPOT_SECTION line \"2 : 1\" is not an int id"));
+    std::filesystem::remove(bad);
+}
+
 TEST_CASE("The numeric loader rejects a source with no target", "[io]") {
     // #127: a lone trailing "2" loaded as an s-t path from node 2 to node 0.
     const std::string body =
