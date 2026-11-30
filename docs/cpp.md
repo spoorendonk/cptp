@@ -37,10 +37,17 @@ compilers, network access and `-march=native` of the README's [Build
 section](https://spoorendonk.dk/cptp/#build) apply. With no build type set,
 the build becomes a Release one, with that flag.
 
+Your project must not declare a `highs` of its own with `FetchContent`, or
+define a `highs` target, before cptp: FetchContent keeps the first
+declaration, without cptp's patch, and the build fails. To call HiGHS
+directly, use the one cptp brings.
+
 It also sets cache variables for the whole build, some of them yours:
 `BUILD_TESTING`, `BUILD_SHARED_LIBS`, `BUILD_EXAMPLES` and `PDLP` are forced
-`OFF`. A project that tests `BUILD_TESTING` after `FetchContent_MakeAvailable(cptp)`
-should set it again first, as cptp's own build does.
+`OFF`, and `HIGHS_NO_DEFAULT_THREADS` `ON`, so a HiGHS you call yourself, with
+`threads` at 0, starts its scheduler with one thread. A project that tests
+`BUILD_TESTING` after `FetchContent_MakeAvailable(cptp)` should set it again
+first, as cptp's own build does.
 
 A complete `main.cpp`:
 

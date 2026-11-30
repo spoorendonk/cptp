@@ -86,8 +86,8 @@ What the solver brings to HiGHS's branch-and-bound:
 
 cptp builds on Linux and macOS; Windows is not supported. It needs a C++23
 compiler, CMake 3.25 or later, git, and network access at configure time: the
-build clones HiGHS v1.16.0 from GitHub and patches it, and always uses that
-patched copy, never an installed HiGHS. The first build takes a few minutes.
+build clones HiGHS v1.16.0 from GitHub, patches it and uses that patched copy,
+not an installed HiGHS. The first build takes a few minutes.
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
@@ -258,9 +258,10 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
 - **Input that loads but is not what you meant.** A numeric file lists each
   edge once with tail < head (or both ways); a line with tail > head alone is
   dropped. A TSPLIB file without profits, such as a plain CVRP one, loads with
-  every profit 0, and one without `CAPACITY` has no capacity limit. A TSPLIB
-  `CAPACITY` that is not an integer is cut short without a warning: `100.5`
-  is read as 100, and `1e5` as 1 ([Instance formats](#instance-formats)).
+  every profit 0, and one without `CAPACITY`, or with it after a section such
+  as the coordinates, has no capacity limit. A TSPLIB `CAPACITY` that is not
+  an integer is cut short without a warning: `100.5` is read as 100, and `1e5`
+  as 1 ([Instance formats](#instance-formats)).
 
 ## Instance formats
 
@@ -296,6 +297,12 @@ and any other file as TSPLIB when its content is, else as numeric:
     `DEMAND_SECTION` of `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
     `id d_1 .. d_m`. Without `CAPACITY` the capacity is unlimited, and without
     `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.
+  - *Keyword lines* (`CAPACITY`, `EDGE_WEIGHT_FORMAT`, every `key : value`)
+    belong before the first data section. After it they are read only once a
+    `NODE_WEIGHT_SECTION` has its n values (with `DIMENSION` already given), a
+    `DEPOT_SECTION` its `-1`, or in a section cptp does not know. **Directly
+    after the coordinates, edge weights, demands or profits they are ignored
+    without a warning**, and a `CAPACITY` there leaves the capacity unlimited.
   - *Depot*: `DEPOT_SECTION`, one id a line and ended by `-1`; the last id
     before it is the depot, and without the section the first node is.
     For an s–t path, set `source` and `target` on the command line.
