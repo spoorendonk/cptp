@@ -1602,6 +1602,11 @@ TEST_CASE("The loaders read a number too small for a normal double", "[io]") {
     const auto tsplib = load_text(kTsplibHead + kTsplibCoords + kTsplibDemand +
                                   "PROFIT_SECTION\n1 0\n2 1e-320\n3 -1e-400\nEOF\n");
     REQUIRE(tsplib.profits() == std::vector<double>{0.0, 1e-320, 0.0});
+    // In the numeric format: a profit, an arc's cost and a capacity.
+    const auto numeric = load_text("2 1\n0 0 0\n1 1e-320 1\n0 1 1e-400\n1e-320\n", ".txt");
+    REQUIRE(numeric.profits() == std::vector<double>{0.0, 1e-320});
+    REQUIRE(numeric.capacities() == std::vector<double>{1e-320});
+    REQUIRE(numeric.edge_costs() == std::vector<double>{0.0});
     const std::string head = kTsplibHead + kTsplibCoords + kTsplibDemand + "PROFIT_SECTION\n1 0\n";
     for (const std::string bad : {"1e-400x", ".", "-", ".e-400", "e-400", "1e400"}) {
         const std::string line = "2 " + bad;
@@ -1931,6 +1936,15 @@ TEST_CASE("The numeric loader rejects a short arc list", "[io]") {
                                   "10\n");
     REQUIRE_THROWS_MATCHES(cptp::io::load_numeric(extra), std::runtime_error, expected);
     std::filesystem::remove(extra);
+
+    // Each field is parsed whole: "1.5" was read as the head 1 and the cost .5.
+    const auto glued = write_temp("cptp_numeric_glued_arc.txt",
+                                  "3 6\n"
+                                  "0 0 0\n1 5 2\n2 4 1\n"
+                                  "0 1.5\n1 0 1\n0 2 1\n2 0 1\n1 2 1\n2 1 1\n"
+                                  "10\n");
+    REQUIRE_THROWS_MATCHES(cptp::io::load_numeric(glued), std::runtime_error, expected);
+    std::filesystem::remove(glued);
 
     // Blank lines between arcs are still accepted.
     const auto blank = write_temp("cptp_numeric_blank_arc_lines.txt",
