@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
             "(message on stderr); 2 on a usage error of the options above."
         ),
     )
-    parser.add_argument("instance", help="Path to instance file (.txt, .sppcc, or .vrp)")
+    parser.add_argument("instance", help="Path to instance file (.txt, .sppcc, .vrp or .tsp)")
     parser.add_argument("--source", type=int, default=None, help="Override source node")
     parser.add_argument("--target", type=int, default=None, help="Override target node")
     parser.add_argument(
