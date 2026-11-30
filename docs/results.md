@@ -17,25 +17,25 @@ shifted geometric mean time (shift 1 s; an unsolved run counts as 600 s):
 
 | m | Branch-and-cut, 1 thread | Branch-and-cut, 8 threads | PathWyse `PWDefault` | PathWyse `PWBucket` |
 |---|---|---|---|---|
-| 1 | 9, 28.4 s | 9, 17.4 s | 9, 4.4 s | 9, 3.0 s |
-| 2 | 9, 26.7 s | 10, 18.5 s | 9, 8.6 s | 10, 6.4 s |
-| 5 | 9, 29.5 s | 10, 21.4 s | 9, 18.0 s | 8, 29.1 s |
-| 10 | 9, 29.4 s | 9, 20.5 s | 7, 38.6 s | 5, 56.5 s |
+| 1 | 9, 27.0 s | 9, 17.0 s | 9, 4.4 s | 9, 3.0 s |
+| 2 | 9, 25.9 s | 10, 18.4 s | 9, 8.6 s | 10, 6.4 s |
+| 5 | 9, 28.4 s | 10, 20.8 s | 9, 18.0 s | 8, 29.1 s |
+| 10 | 9, 28.7 s | 9, 20.3 s | 7, 38.6 s | 5, 56.5 s |
 
 The branch-and-cut's time hardly moves with m, while labeling slows down as
 each row adds a resource. At m = 1 and 2 labeling is the faster method. At
 m = 5, `PWDefault` is a little faster than the eight-thread branch-and-cut
-(18.0 s against 21.4 s), which solves one more. At m = 10, the branch-and-cut
+(18.0 s against 20.8 s), which solves one more. At m = 10, the branch-and-cut
 is faster on either thread count and solves the most. Eight threads make it
 1.4 to 1.6 times faster than one; 16 threads, and 32 with SMT, were no faster
-than eight in the same runs
+than eight in an earlier run of the same test
 ([#190](https://github.com/spoorendonk/cptp/issues/190)). Every instance that two or more of them solve
 gets the same objective from each. The solvers
 fail mostly on different instances. The branch-and-cut fails only on
 M-n151-k12_a: on one thread at every m, and on eight at m = 1 and 10.
 `PWDefault` solves that instance at every m, in about 1 s at m = 1. Both
 PathWyse algorithms fail on B-n57-k7-20 at every m except `PWBucket` at m = 2,
-and the branch-and-cut solves it in 1 to 26 s at every m.
+and the branch-and-cut solves it in 1 to 25 s at every m.
 
 Read it as a smoke test, not a benchmark. It covers 10 base instances: six from
 SPPRCLIB (B-n45-k6-54, A-n54-k7-149, B-n57-k7-20, P-n76-k4-41, E-n101-k8-291,
@@ -47,13 +47,18 @@ shipped settings, is stopped at 610 s (every run it solved finished within
 run had one AMD Ryzen 9 3950X to itself: the one-thread branch-and-cut on one
 physical core, the eight-thread one on eight, and PathWyse on two. HiGHS's
 parallel tree search is not deterministic, so each eight-thread time is one
-sample. The branch-and-cut ran at 1e596e6, before the near-zero cut
-coefficient fix of [#191](https://github.com/spoorendonk/cptp/issues/191),
-with HiGHS 1.16.0. Its rows
-([#190](https://github.com/spoorendonk/cptp/issues/190)) are in
-[`benchmarks/multicap-smoke-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-bc.csv),
-and the PathWyse rows
-([#192](https://github.com/spoorendonk/cptp/issues/192)) in
+sample. The branch-and-cut ran at 63da3a1 (2026-11-30), with HiGHS 1.16.0,
+after [#197](https://github.com/spoorendonk/cptp/issues/197) began handing the
+LP-guided heuristic HiGHS's incumbent. A one-thread race against the commit
+before #197, on the m = 1 and 2 instances, found the same solves, the same
+objective and node count on every solved instance, and times within noise
+([#198](https://github.com/spoorendonk/cptp/issues/198)). The instance
+readers changed after 63da3a1 and the table was not rerun for that. Its rows
+(#198) are in
+[`benchmarks/multicap-smoke-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-bc.csv).
+PathWyse does not depend on the branch-and-cut's code, so its columns were
+not rerun: they are from 2026-11-29, on the same machine
+([#192](https://github.com/spoorendonk/cptp/issues/192)), in
 [`multicap-smoke-PWDefault.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-PWDefault.csv)
 and
 [`multicap-smoke-PWBucket.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-smoke-PWBucket.csv).
@@ -69,9 +74,9 @@ branch-and-cut before the fixes below. PathWyse 1.1.0 reports itself 26.7x
 faster on SPPRCLIB (`PWBucket` 1.1.0 against `PWDefault` 1.0.0), so on one
 capacity row, labeling is the faster method.
 [#147](https://github.com/spoorendonk/cptp/issues/147) pins PathWyse 1.1.0;
-[#190](https://github.com/spoorendonk/cptp/issues/190) and
-[#192](https://github.com/spoorendonk/cptp/issues/192) hold the smoke test
-above.
+[#198](https://github.com/spoorendonk/cptp/issues/198) (branch-and-cut) and
+[#192](https://github.com/spoorendonk/cptp/issues/192) (PathWyse) hold the
+smoke test above.
 
 ## Known issues in earlier results
 
