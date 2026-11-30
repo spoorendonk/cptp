@@ -448,6 +448,31 @@ def test_cli_name_that_is_not_utf8(named: Callable[[bytes], Path], extra: list[s
     assert result.stdout.startswith(r"Instance: caf\xe9 (3 nodes, ")
 
 
+def test_cli_name_on_ascii_stdout(named: Callable[[bytes], Path]) -> None:
+    """python -m cptp escapes the characters of a name stdout cannot encode (#211)."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(named("café".encode())), "--verbose"],
+        capture_output=True,
+        timeout=60,
+        env={**os.environ, "PYTHONIOENCODING": "ascii"},
+    )
+    assert result.returncode == 0, result.stderr
+    stdout = result.stdout.decode("ascii")
+    assert r"Instance: caf\xe9 (3 nodes, " in stdout
+    assert r"Solving caf\xe9 tour problem with:" in stdout
+
+
+def test_cli_log_escapes_name_that_is_not_utf8(named: Callable[[bytes], Path]) -> None:
+    """python -m cptp --verbose logs a NAME that is not UTF-8 escaped (#211)."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(named(b"caf\xe9")), "--verbose"],
+        capture_output=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert r"Solving caf\xe9 tour problem with:" in result.stdout.decode("utf-8")
+
+
 @pytest.mark.parametrize("name", ["C", "en_US.UTF-8"])
 def test_capacity_is_locale_independent(tmp_path: Path, name: str) -> None:
     """A Latin-1 no-break space ends the CAPACITY values in every locale (#206)."""

@@ -72,6 +72,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error loading instance: {e}", file=sys.stderr)
         return 1
 
+    # Reading the name escapes its bytes that are not UTF-8; escape the characters
+    # stdout's encoding lacks too. Stored, as the solver's log prints it as well.
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    problem.name = problem.name.encode(encoding, "backslashreplace").decode(encoding)
+
     # Apply source/target overrides
     if args.source is not None or args.target is not None:
         src = args.source if args.source is not None else problem.source
