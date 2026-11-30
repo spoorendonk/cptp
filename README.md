@@ -258,8 +258,8 @@ repository's `AGENTS.md` is for working on cptp itself, not for using it.
 - **Input that loads but is not what you meant.** A numeric file lists each
   edge once with tail < head (or both ways); a line with tail > head alone is
   dropped. A TSPLIB file without profits, such as a plain CVRP one, loads with
-  every profit 0. A TSPLIB `CAPACITY` that is not an integer is cut short
-  without a warning: `100.5` is read as 100, and `1e5` as 1 ([Instance
+  every profit 0. A TSPLIB `CAPACITY` in range that is not an integer is cut
+  short without a warning: `100.5` is read as 100, and `1e5` as 1 ([Instance
   formats](#instance-formats)).
 
 ## Instance formats
@@ -292,8 +292,9 @@ and any other file as TSPLIB when its content is, else as numeric:
     `NODE_COORD_SECTION`, always with the Euclidean distance rounded to the
     nearest integer, whatever `EDGE_WEIGHT_TYPE` says.
   - *Demands and capacity*: `CAPACITY : Q` (an integer; reading stops at the
-    first character that is not part of one, but a number below 0 or above
-    2147483647 as written, `1e18` also, is an error) and a `DEMAND_SECTION` of
+    first character that is not part of one, but a number that starts with an
+    integer is an error when that integer, or the whole number, such as
+    `1e18`, is below 0 or above 2147483647) and a `DEMAND_SECTION` of
     `id d` lines; with m rows, `CAPACITY : Q_1 .. Q_m` and
     `id d_1 .. d_m`. A file without `CAPACITY` is an error, also a `.tsp` one.
     Without `DEMAND_SECTION` every demand is 0. The depot's demand is set to 0.
