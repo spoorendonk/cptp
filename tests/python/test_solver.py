@@ -550,6 +550,15 @@ def test_cli_help() -> None:
     assert "Exit status" in result.stdout
 
 
+def test_cli_version() -> None:
+    """python -m cptp --version prints the package's version, exit 0, without an instance."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", "--version"], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0, result.stderr
+    assert re.fullmatch(r"cptp \S.*\n", result.stdout), result.stdout
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [

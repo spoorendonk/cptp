@@ -227,6 +227,30 @@ if(CPTP_BUILD_TESTS)
             -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_versions.cmake)
 
+    # The results table in the docs is the one benchmarks/multicap_table.py
+    # builds from the committed CSVs, and a seconds-long slice of the benchmark
+    # behind it runs. Any Python 3.10+: the scripts need no package.
+    if(CPTP_TEST_PYTHON)
+        execute_process(COMMAND ${CPTP_TEST_PYTHON} -c
+            "import sys; sys.exit(sys.version_info < (3, 10))"
+            RESULT_VARIABLE CPTP_SCRIPT_PYTHON_OK OUTPUT_QUIET ERROR_QUIET)
+    endif()
+    if(CPTP_SCRIPT_PYTHON_OK EQUAL 0)
+        add_test(NAME results_table
+            COMMAND ${CPTP_TEST_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/multicap_table.py
+                --check ${CMAKE_CURRENT_SOURCE_DIR}/docs/results.md)
+        add_test(NAME benchmark_smoke
+            COMMAND ${CMAKE_COMMAND}
+                -DPYTHON=${CPTP_TEST_PYTHON}
+                -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+                -DSOLVE=$<TARGET_FILE:cptp-solve>
+                -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/benchmark_smoke.cmake)
+    else()
+        message(WARNING "No Python 3.10+ found: results_table and benchmark_smoke "
+                        "are not registered. Install one, or run: uv sync")
+    endif()
+
     if(CPTP_PYTHON_TESTS)
         add_test(NAME python_tests
             COMMAND ${CMAKE_COMMAND}

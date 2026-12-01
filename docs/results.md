@@ -15,12 +15,14 @@ Each cell gives the instances solved within 600 s, out of 10 (the
 branch-and-cut stops at HiGHS's default relative gap of 0.01%), and the
 shifted geometric mean time (shift 1 s; an unsolved run counts as 600 s):
 
+<!-- results:start -->
 | m | Branch-and-cut, 1 thread | Branch-and-cut, 8 threads | PathWyse `PWDefault` | PathWyse `PWBucket` |
 |---|---|---|---|---|
 | 1 | 9, 27.0 s | 9, 17.0 s | 9, 4.4 s | 9, 3.0 s |
 | 2 | 9, 25.9 s | 10, 18.4 s | 9, 8.6 s | 10, 6.4 s |
 | 5 | 9, 28.4 s | 10, 20.8 s | 9, 18.0 s | 8, 29.1 s |
 | 10 | 9, 28.7 s | 9, 20.3 s | 7, 38.6 s | 5, 56.5 s |
+<!-- results:end -->
 
 The branch-and-cut's time hardly moves with m, while labeling slows down as
 each row adds a resource. At m = 1 and 2 labeling is the faster method. At

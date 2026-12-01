@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from importlib import metadata
 
 from cptp._cptp import Model, Problem
 from cptp._cptp import load as _load
@@ -22,6 +23,14 @@ def _rebuild_with_endpoints(problem: Problem, source: int, target: int) -> Probl
         target=target,
         name=problem.name,
     )
+
+
+def _version() -> str:
+    """The installed package's version, from its metadata."""
+    try:
+        return metadata.version("cptp")
+    except metadata.PackageNotFoundError:  # run from a source tree, not installed
+        return "unknown (not installed)"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
             "(message on stderr); 2 on a usage error of the options above."
         ),
     )
+    parser.add_argument("--version", action="version", version=f"cptp {_version()}")
     parser.add_argument("instance", help="Path to instance file (.txt, .sppcc, .vrp or .tsp)")
     parser.add_argument("--source", type=int, default=None, help="Override source node")
     parser.add_argument("--target", type=int, default=None, help="Override target node")
