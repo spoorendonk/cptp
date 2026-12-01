@@ -1,7 +1,7 @@
 # Development
 
-How to build, test and change cptp. The README and the
-[documentation site](https://spoorendonk.dk/cptp/) are for using it.
+How to build cptp with its tests and gate, and change it. A user build is in
+the [quick reference](https://spoorendonk.dk/cptp/quickref.html).
 
 ## Build and gate
 

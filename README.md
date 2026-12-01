@@ -83,8 +83,6 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
 cmake --build build --parallel 4                       # C++ library and ./build/cptp-solve
 ```
 
-Both compile the C++ core on Linux or macOS: a C++23 compiler, CMake 3.25+, git and network access ([Building](docs/quickref.md#building)).
-
 ### Command line
 
 ```console
@@ -131,7 +129,7 @@ add_executable(app main.cpp)
 target_link_libraries(app PRIVATE cptp)
 ```
 
-More: [quick reference](docs/quickref.md) (instance formats included), [options](docs/options.md), [C++ reference](docs/cpp.md); working on cptp: [DEVELOPMENT.md](https://github.com/spoorendonk/cptp/blob/main/DEVELOPMENT.md).
+More: [quick reference](docs/quickref.md) (portable builds, instance formats), [options](docs/options.md), [C++ reference](docs/cpp.md); working on cptp: [DEVELOPMENT.md](https://github.com/spoorendonk/cptp/blob/main/DEVELOPMENT.md).
 
 ## Citing
 

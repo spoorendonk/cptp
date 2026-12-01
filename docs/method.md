@@ -44,15 +44,16 @@ Notation, for one capacity row:
 \begin{algorithm}
 \caption{Separation round}
 \begin{algorithmic}
-\For{each of the 1st, $(1+k)$th, $(1+2k)$th, $\ldots$ main-MIP separation callbacks, $k$ = \texttt{separation\_interval} (1)}
+\For{every $k$th main-MIP separation callback, from the first}
   \State $T \gets$ Gomory–Hu tree (Gusfield) of the support graph $\{e : x_e > 10^{-6}\}$, rooted at the depot
   \State run the enabled separators on $(x, y, T)$ in parallel
-  \State keep each family's \texttt{max\_cuts\_<family>} (all) most violated cuts
-  \State add the \texttt{max\_cuts\_per\_round} (10; 0: all) most violated of those kept
+  \State keep each family's $N_f$ most violated cuts, then add the $N$ most violated of those
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 ```
+
+$k$: `separation_interval` (1); $N_f$: `max_cuts_<family>` (all); $N$: `max_cuts_per_round` (10; 0: all).
 
 ## Subtour elimination
 
@@ -64,9 +65,7 @@ $$ x(\delta(S)) \ge \rho\, y_i, \quad i \in S \subseteq V \setminus \{0\}, \quad
 \begin{algorithmic}
 \For{each $i \ne 0$ with $y_i > \varepsilon$}
   \State $(S, f) \gets$ the depot–$i$ minimum cut in $T$, $i \in S$
-  \If{$\rho\, y_i - f > \varepsilon$}
-    \State add $x(\delta(S)) \ge \rho\, y_i$
-  \EndIf
+  \State add $x(\delta(S)) \ge \rho\, y_i$ if $\rho\, y_i - f > \varepsilon$
 \EndFor
 \end{algorithmic}
 \end{algorithm}
@@ -85,18 +84,12 @@ $$ x(\delta(S)) \ge 2k - \frac{2}{r} \sum_{i \in S} d_i (1 - y_i), \qquad k = \l
 \caption{Rounded capacity}
 \begin{algorithmic}
 \State $C \gets$ the GH-tree cuts on the tree path from each $i \notin \{0, t\}$ with $y_i > \varepsilon$ to the depot, each without $t$
-\For{each $S \in C$ and each capacity row}
-  \If{the cut on $S$ is violated by $> \varepsilon$}
-    \Repeat
-      \While{dropping some node of $S$ raises the violation by $> \varepsilon$}
-        \State drop one such node
-      \EndWhile
-      \While{adding some node $\notin \{0, t\}$ adjacent to $S$ ($x_e > \varepsilon$) raises it by $> \varepsilon$}
-        \State add one
-      \EndWhile
-    \Until{$S$ is unchanged}
-    \State keep the cut on $S$
-  \EndIf
+\For{each $S \in C$ and each capacity row whose cut on $S$ is violated by $> \varepsilon$}
+  \Repeat
+    \State drop nodes of $S$, one at a time, while one raises the violation by $> \varepsilon$
+    \State add nodes $\notin \{0, t\}$ adjacent to $S$ ($x_e > \varepsilon$), one at a time, while one raises it by $> \varepsilon$
+  \Until{$S$ is unchanged}
+  \State keep the cut on $S$
 \EndFor
 \State add the $\max(5, \lfloor n/5 \rfloor)$ most violated
 \end{algorithmic}
@@ -111,19 +104,15 @@ $$ x(\delta(S)) \ge \frac{2}{Q'} \Big( \sum_{i \in S} d_i y_i + \sum_{e \in \del
 \begin{algorithm}
 \caption{Multistar GLM}
 \begin{algorithmic}
-\For{each $i \notin \{0, t\}$ with $y_i > \varepsilon$}
-  \For{$S$ in \{the $i$-side of the depot–$i$ minimum cut in $T$\} ($\cup$ \{$i$'s largest side\}) without $t$}
-    \For{each capacity row with $Q' > 0$}
-      \State add the GLM on $S$ if violated by $> \varepsilon$
-    \EndFor
-  \EndFor
+\For{each $i \notin \{0, t\}$ with $y_i > \varepsilon$, each side $S$ of $i$ and each capacity row with $Q' > 0$}
+  \State add the GLM on $S$ if violated by $> \varepsilon$
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 ```
 
-`multistar_largest_side` (off) adds the largest $i$-side, connected to $i$, of
-any depot–$i$ minimum cut.
+- The sides of $i$, each without $t$: the $i$-side of the depot–$i$ minimum cut in $T$.
+- With `multistar_largest_side` (off), also the largest $i$-side, connected to $i$, of any depot–$i$ minimum cut.
 
 ## Rounded GLM
 
@@ -138,10 +127,8 @@ and $r = \alpha \bmod Q'$.
 \begin{algorithmic}
 \For{each $i \notin \{0, t\}$ with $y_i > \varepsilon$}
   \State $S \gets$ the $i$-side of the depot–$i$ minimum cut in $T$, without $t$
-  \For{each capacity row with $Q' > 0$}
-    \If{$k \ge 2$ and $r > \varepsilon$}
-      \State add the RGLM on $S$ if violated by $> \varepsilon$
-    \EndIf
+  \For{each capacity row with $Q' > 0$, $k \ge 2$ and $r > \varepsilon$}
+    \State add the RGLM on $S$ if violated by $> \varepsilon$
   \EndFor
 \EndFor
 \end{algorithmic}
@@ -163,25 +150,22 @@ $$ x(E(H)) + \sum_{j=1}^{q} x(e_j) - y(H) \le \frac{q-1}{2}, \qquad e_1, \dots, 
 \caption{Comb}
 \begin{algorithmic}
 \State $G \gets$ the support graph: the edges with $x_e > \varepsilon$
-\For{each level: the nodes on an edge of $G$ with $y_v > \varepsilon$, by $y$ descending, a new level where $y$ drops by $> 10^{-7}$}
-  \For{each node $v$ of the level not in a component $H$ (before cleanup) found at this level}
-    \State $\lambda \gets (1 - 10^{-7})\, y_v$; $H \gets$ the component of $v$ over the edges of $G$ with $10^{-7} < x_e < \lambda$, its nodes of any $y$
-    \State $D \gets$ the edges of $G$ in $\delta(H)$ with $x_e \ge \lambda$
-    \If{$|D| \ge 3$}
-      \Repeat
-        \State drop from $H$ each node inside $H$ that two teeth of $D$ hit
-        \State add to $H$ each node outside $H$ that two teeth of $D$ with a kept inside end hit
-        \State $D \gets$ the edges of $G$ in $\delta(H)$ with $x_e \ge \lambda$
-      \Until{$H$ is unchanged, or after 10 rounds}
-      \If{$H$ is unchanged, $|H| \ge 3$ and $|D| \ge 3$ is odd}
-        \State add the comb $(H, D)$ if violated by $> \varepsilon$
-      \EndIf
-    \EndIf
-  \EndFor
+\For{each level, and each node $v$ of it not in a component $H$ (before cleanup) found at this level}
+  \State $\lambda \gets (1 - 10^{-7})\, y_v$; $H \gets$ the component of $v$ over the edges of $G$ with $10^{-7} < x_e < \lambda$
+  \If{$|D(H)| \ge 3$}
+    \Repeat
+      \State $D \gets D(H)$; drop from $H$ each node inside $H$ that two teeth of $D$ hit
+      \State add to $H$ each node outside $H$ that two teeth of $D$ with a kept inside end hit
+    \Until{$H$ is unchanged, or after 10 rounds}
+    \State add the comb $(H, D(H))$ if $H$ is unchanged, $|H| \ge 3$, $|D(H)| \ge 3$ is odd and the cut is violated by $> \varepsilon$
+  \EndIf
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 ```
+
+- Levels: the nodes on an edge of $G$ with $y_v > \varepsilon$, by $y$ descending; a new level starts where $y$ drops by $> 10^{-7}$.
+- A component takes its nodes whatever their $y$; $D(H)$: the edges of $G$ in $\delta(H)$ with $x_e \ge \lambda$, the teeth.
 
 ## Shortest-path inequalities
 
@@ -198,31 +182,21 @@ over the orders $\pi$ of $S$, with $\ell$ the all-pairs labeling bounds; $p(S)$
 \begin{algorithmic}
 \State $K \gets$ nodes $v \notin \{s, t\}$ with $y_v > \varepsilon$, by $y$ descending
 \For{each pair $\{i, j\} \subseteq K$ with $y_i + y_j > 1 + \varepsilon$ and $\mathrm{LB}(\{i, j\}) > UB$}
-  \State $C \gets \{i, j\}$
-  \For{$v \in K$}
-    \If{$\mathrm{LB}(\{u, v\}) > UB$ for every $u \in C$}
-      \State $C \gets C \cup \{v\}$
-    \EndIf
-  \EndFor
+  \State $C \gets \{i, j\}$; add to $C$ each $v \in K$, in order, with $\mathrm{LB}(\{u, v\}) > UB$ for every $u \in C$
   \State add $\sum_{v \in C} y_v \le 1$ if violated by $> \varepsilon$ and new; keep $\{i, j\}$ as a seed
 \EndFor
-\For{the \texttt{spi\_max\_seeds} (50) most violated seeds $\{i, j\}$}
-  \State $S \gets \{i, j\}$
-  \For{$v$ among the first \texttt{spi\_max\_grow\_candidates} (40) of $K$, while $|S| <$ \texttt{spi\_max\_dp\_size} (15)}
-    \If{$\mathrm{LB}(S \cup \{v\}) > UB$}
-      \State $S \gets S \cup \{v\}$
-    \EndIf
-  \EndFor
+\For{the $N_{seed}$ most violated seeds $\{i, j\}$}
+  \State $S \gets \{i, j\}$; add to $S$ each of the first $N_{grow}$ nodes $v$ of $K$ with $\mathrm{LB}(S \cup \{v\}) > UB$, while $|S| < N_{DP}$
   \If{$|S| \ge 3$}
-    \While{$|S| > 3$ and $\mathrm{LB}(S \setminus \{v\}) > UB$ for some $v$}
-      \State drop the $v$ with the highest LB (lowest $y_v$ on ties)
-    \EndWhile
+    \State while $|S| > 3$ and some $\mathrm{LB}(S \setminus \{v\}) > UB$, drop the $v$ with the highest one (lowest $y_v$ on ties)
     \State add $\sum_{v \in S} y_v \le |S| - 1$ if violated by $> \varepsilon$ and not implied by a cut above
   \EndIf
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 ```
+
+$N_{seed}$: `spi_max_seeds` (50); $N_{grow}$: `spi_max_grow_candidates` (40); $N_{DP}$: `spi_max_dp_size` (15).
 
 - LB is exact Held–Karp dynamic programming, $O(2^{|S|} |S|^2)$.
 - SPI need `all_pairs_bounds true`.
@@ -240,11 +214,13 @@ $z_j = x(\delta(S) \cap \delta(j))$ outside.
 \begin{algorithm}
 \caption{Cross-row lifted cover}
 \begin{algorithmic}
-\For{$S$ in \{minimum-cut and largest sides of each $i \notin \{0, t\}$ with $y_i > \varepsilon$\} $\cup$ \{$V'$\}, each without 0 and $t$}
+\For{each candidate set $S$}
   \State $K \gets$ nodes $j \ne 0$ with $z_j > 10^{-9}$
   \For{each bounded row $k$ with $Q_k > 0$}
-    \State $C \gets$ nodes of $K$ with $d^k_i > 0$ by $(1 - z_i)/d^k_i$ until $d^k(C) > Q_k$, made minimal dropping the lowest $z$ first
-    \State $\alpha \gets$ sequential lifting of $K \setminus C$ by $z$ descending (exact DP), each $\alpha_j = |C| - 1$ minus the least knapsack value over the bounded rows, i.e. the largest single-row coefficient
+    \State $C \gets$ a minimal cover of row $k$ in $K$; $\alpha_i \gets 1$ on $C$
+    \For{$j \in K \setminus C$, by $z_j$ descending}
+      \State $\alpha_j \gets$ the largest of its exact single-row lifting coefficients
+    \EndFor
     \State add the cut if violated by $> \varepsilon$
   \EndFor
 \EndFor
@@ -252,7 +228,9 @@ $z_j = x(\delta(S) \cap \delta(j))$ outside.
 \end{algorithm}
 ```
 
-The cover heuristic is Crowder, Johnson and Padberg's.
+- Candidate sets, each without 0 and $t$: the minimum-cut and largest sides of each $i \notin \{0, t\}$ with $y_i > \varepsilon$, and $V'$.
+- Cover: the nodes of $K$ with $d^k_i > 0$ by $(1 - z_i)/d^k_i$ ascending until $d^k(C) > Q_k$, made minimal dropping the lowest $z$ first (Crowder, Johnson and Padberg).
+- Row $k'$'s coefficient for $j$: $|C| - 1$ minus the largest $\alpha$-value of a subset of $C$ and the nodes lifted before $j$ that fits in $Q_{k'} - d^{k'}_j$, an exact knapsack DP.
 
 ## Labeling bounds
 
@@ -266,9 +244,7 @@ $$ f(v) = \min \{ c(P) - p(P) : P \text{ a walk from } s \text{ to } v,\ d(P) \l
 \While{the queue holds a live label $(u, c, q)$}
   \For{each edge $e = \{u, v\}$ (2-cycle: $v$ not the label's predecessor)}
     \State $(c', q') \gets (c + c_e - p_v,\ q + d_v)$; skip if $q' > Q$
-    \If{no label at $v$ has cost $\le c'$ and load $\le q'$ (2-cycle: dominance respects the predecessor)}
-      \State kill the labels at $v$ it dominates; push $(v, c', q')$
-    \EndIf
+    \State unless a label at $v$ has cost $\le c'$ and load $\le q'$ (2-cycle: dominance respects the predecessor), kill the labels at $v$ it dominates and push $(v, c', q')$
   \EndFor
 \EndWhile
 \State $f(v) \gets$ the least cost of a label at $v$
@@ -287,38 +263,40 @@ $$ f(v) = \min \{ c(P) - p(P) : P \text{ a walk from } s \text{ to } v,\ d(P) \l
 
 $$ lb_e = \min\{ f(u) + c_e + b(v),\ f(v) + c_e + b(u) \} + p_0\,[\text{tour}] $$
 
+$$ r_k(v) = \mathrm{dist}_k(s, v) + \mathrm{dist}_k(t, v) - d^k_v $$
+
 ```{pcode}
 \begin{algorithm}
 \caption{Elimination}
 \begin{algorithmic}
-\If{$UB$ is finite after the warm start (once)}
-  \For{each edge $e$}
-    \If{$lb_e > UB$}
-      \State $x_e \gets 0$
-    \EndIf
-  \EndFor
-  \If{\texttt{edge\_elimination\_nodes}}
-    \For{each customer $i$}
-      \If{every edge at $i$ is fixed to 0}
-        \State $y_i \gets 0$
-      \EndIf
-    \EndFor
-  \EndIf
+\If{edge elimination is on and $UB$ is finite after the warm start (once)}
+  \State fix $x_e = 0$ for every edge $e$ with $lb_e > UB$
+  \State if node elimination is on, fix $y_i = 0$ at every customer whose edges are all fixed to 0
 \EndIf
-\For{each bounded row $k$ and customer $v$}
-  \If{$2\,\mathrm{dist}_k(s, v) - d^k_v > Q_k$ (tour), or $\mathrm{dist}_k(s, v) + \mathrm{dist}_k(t, v) - d^k_v > Q_k$ (path)}
-    \State $y_v \gets 0$
-  \EndIf
-\EndFor
+\State fix $y_v = 0$ at every customer $v$ with $r_k(v) > Q_k$ for some bounded row $k$
 \end{algorithmic}
 \end{algorithm}
 ```
 
+Edge elimination: `edge_elimination` (true); node elimination: `edge_elimination_nodes` (true).
+
 - With `labeling_join load`, $lb_e$ is raised to the join of the labels at $u$ and $v$ whose loads together fit $Q$ ($+\,d_0$ for a tour).
-- $\mathrm{dist}_k$ is a least-demand path (Dijkstra); that reachability test is always on.
+- $\mathrm{dist}_k$ is a least-demand path (Dijkstra), $t = s$ on a tour; that reachability test is always on.
 - The best seed's UB only prunes the warm start's own local-search graph.
 
 ## Sweep and chain fixing
+
+For a fixed edge $e = \{a, i\}$ and an open edge $g$, a lower bound on every
+route through both: with all-pairs bounds
+
+$$ \ell_2(e, g) = \min \big[ \ell(s, u) + c_{uv} + \ell(v, u') + c_{u'v'} + \ell(v', t) \big] + p_0\,[\text{tour}] $$
+
+over $uv$ and $u'v'$ the edges $e$ and $g$ in either order, each either way
+round; without them, for $g = \{i, j\}$ (and alike at $a$)
+
+$$ \mu(e, g) = \min\{f(a) + b(j),\ f(j) + b(a)\} + c_e - p_i + c_g + p_0\,[\text{tour}] $$
+
+except $-\infty$ on a tour where $e$ and $g$ meet at the depot.
 
 ```{pcode}
 \begin{algorithm}
@@ -326,33 +304,18 @@ $$ lb_e = \min\{ f(u) + c_e + b(v),\ f(v) + c_e + b(u) \} + p_0\,[\text{tour}] $
 \begin{algorithmic}
 \For{each propagation call}
   \If{$UB$ improved} \Comment{sweep}
-    \For{each open edge $e$}
-      \If{$lb_e > UB$}
-        \State fix $x_e = 0$
-      \EndIf
-    \EndFor
+    \State fix $x_e = 0$ for every open $e$ with $lb_e > UB$; mark every edge unprocessed
     \State fix $y_i = 0$ at every node with no open edge
-    \State mark every edge unprocessed
   \EndIf
-  \For{each unprocessed edge $\{a, i\}$ with lower bound $\ge 1$} \Comment{chain}
-    \State mark it processed
+  \For{each unprocessed edge $e$ with lower bound $\ge 1$} \Comment{chain}
+    \State mark $e$ processed
     \If{all-pairs bounds}
-      \For{each open edge $\{u, v\}$}
-        \If{over both orientations of each edge and both orders, $\min \ell(s, \cdot) + c_{ai} + \ell(\cdot, \cdot) + c_{uv} + \ell(\cdot, t) + p_0\,[\text{tour}] > UB$}
-          \State fix $x_{uv} = 0$
-        \EndIf
-      \EndFor
+      \State fix $x_g = 0$ for every open $g$ with $\ell_2(e, g) > UB$
     \Else
-      \For{each open edge $\{i, j\}$ (and alike $\{k, a\}$), skipping on a tour an edge that meets $\{a, i\}$ at the depot (no bound)}
-        \If{$\min\{f(a) + b(j),\ f(j) + b(a)\} + c_{ai} - p_i + c_{ij} + p_0\,[\text{tour}] > UB$}
-          \State fix $x_{ij} = 0$
-        \EndIf
-      \EndFor
+      \State fix $x_g = 0$ for every open $g$ that meets $e$ with $\mu(e, g) > UB$
     \EndIf
   \EndFor
-  \If{the chain fixed an edge}
-    \State fix $y_i = 0$ at every customer with no open edge
-  \EndIf
+  \State if the chain fixed an edge, fix $y_i = 0$ at every customer with no open edge
 \EndFor
 \end{algorithmic}
 \end{algorithm}
@@ -362,7 +325,7 @@ On a tour $s = t = 0$.
 
 ## Reduced-cost fixing
 
-$$ c^\top x \ge z_{LP} - \bar c^\top x^* + \bar c^\top x \quad \text{for every } x \text{ satisfying the LP rows} $$
+$$ c^\top x \ge \beta + \bar c^\top x, \quad \beta = z_{LP} - \bar c^\top x^*, \quad \text{for every } x \text{ satisfying the LP rows} $$
 
 ```{pcode}
 \begin{algorithm}
@@ -370,24 +333,19 @@ $$ c^\top x \ge z_{LP} - \bar c^\top x^* + \bar c^\top x \quad \text{for every }
 \begin{algorithmic}
 \If{the strategy fires and the node LP is optimal}
   \State $\bar f, \bar b \gets$ labelings with edge costs $\bar c_e$ and profits $-\bar c_{y_i}$, without the 2-cycle rule
-  \For{each open edge $e$}
-    \If{$z_{LP} - \bar c^\top x^* + \bar{lb}_e > UB$} \Comment{$\bar{lb}_e$ from $\bar f, \bar b$ without the load join}
-      \State fix $x_e = 0$
-    \EndIf
-  \EndFor
-  \If{\texttt{rc\_fixing\_to\_one}}
-    \For{each open customer $i$}
-      \State $L \gets$ the same labeling bound with $i$'s profit set to $-10^{30}$
-      \If{$L$ is finite and $z_{LP} - \bar c^\top x^* + L > UB$}
-        \State fix $y_i = 1$
-      \EndIf
-    \EndFor
+  \State fix $x_e = 0$ for every open edge $e$ with $\beta + \bar{lb}_e > UB$
+  \State fix $y_i = 0$ at every customer with no open edge left
+  \If{fixing to 1 is on}
+    \State fix $y_i = 1$ at every open customer $i$ with $L_i$ finite and $\beta + L_i > UB$
   \EndIf
 \EndIf
 \end{algorithmic}
 \end{algorithm}
 ```
 
+Fixing to 1: `rc_fixing_to_one` (false).
+
+- $\bar{lb}_e$: $lb_e$ from $\bar f, \bar b$, without the load join; $L_i$: the same labeling's bound on a whole route, rerun with $i$'s profit set to $-10^{30}$.
 - `adaptive`: fires on each UB improvement; counting from its second run, stops for good after two runs in a row with under 5 fixings.
 - `root_only`: on the first UB; `on_ub_improvement`: on every one; `periodic`: every `rc_fixing_interval` (100) calls.
 - A hyperplane column's reduced cost is folded into the $y_i$ it sums.
@@ -398,28 +356,24 @@ $$ c^\top x \ge z_{LP} - \bar c^\top x^* + \bar c^\top x \quad \text{for every }
 \begin{algorithm}
 \caption{Warm-start heuristic}
 \begin{algorithmic}
-\State $k \gets$ \texttt{preproc\_fast\_restarts} (12)
 \State seeds $\gets$ the $\max(k, \mathit{threads})$ best routes of 0, 1 or 2 customers that fit every row
 \For{$\max(k, 4 \cdot \mathit{threads})$ starts, taking the seeds in turn (in parallel), none after the time limit}
   \State skip the seed if it uses an eliminated edge
-  \State $R \gets$ \Call{LocalSearch}{seed} on the edges left after elimination
-  \For{8 times, until the time limit}
-    \State $R' \gets$ \Call{LocalSearch}{Kick($R$)}
-    \If{$R'$ is better}
-      \State $R \gets R'$
-    \EndIf
-  \EndFor
+  \State $P \gets$ \Call{LocalSearch}{seed} on the edges left after elimination
+  \State 8 times, until the time limit: $P' \gets$ \Call{LocalSearch}{Kick($P$)}, and $P \gets P'$ if better
 \EndFor
-\State $UB \gets$ the best of the seeds and every $R$
-\Function{LocalSearch}{$R$}
-  \State up to \texttt{heu\_ws\_ls\_max\_iter} (1000) times, make the first improving move of 2-opt, or-opt (chains of 1–3), swap (a visited for an unvisited customer), drop, add
+\State $UB \gets$ the best of the seeds and every $P$
+\Function{LocalSearch}{$P$}
+  \State up to $I$ times, make the first improving move of 2-opt, or-opt (chains of 1–3), swap (a visited for an unvisited customer), drop, add
 \EndFunction
-\Function{Kick}{$R$}
+\Function{Kick}{$P$}
   \State a deterministic swap kick, or a relocate kick when no swap applies
 \EndFunction
 \end{algorithmic}
 \end{algorithm}
 ```
+
+$k$: `preproc_fast_restarts` (12); $I$: `heu_ws_ls_max_iter` (1000).
 
 ## LP-guided heuristic
 
@@ -427,21 +381,23 @@ $$ c^\top x \ge z_{LP} - \bar c^\top x^* + \bar c^\top x \quad \text{for every }
 \begin{algorithm}
 \caption{LP-guided heuristic}
 \begin{algorithmic}
-\If{HiGHS asks for a solution, $\ge$ \texttt{heu\_lpg\_node\_interval} (200) nodes after the last run}
-  \State $(\bar x, \bar y) \gets$ the last separated LP
-  \State graphs $\gets$ the reduced graphs \texttt{heu\_lpg\_strategy} (0: all) names:
-  \State $\quad$ \textit{LP threshold}: in edge order, edges with $\bar x_e > 0.1$ or both ends active ($s$, $t$, $\bar y > 0.5$, or an end of an edge taken before)
-  \State $\quad$ \textit{RINS}: the incumbent's edges and edges with $\bar x_e > 0.1$; LP threshold before an incumbent
-  \State $\quad$ \textit{neighbourhood}: edges with $\bar x_e > 0.3$ and all edges among their ends, $s$ and $t$
-  \For{$r = 0, \ldots,$ \texttt{heu\_lpg\_deterministic\_restarts} (32) $- 1$, on graph $r \bmod |\mathit{graphs}|$ (graph 0 first), until \texttt{heu\_lpg\_budget\_ms} have passed (0, the default: no limit, deterministic)}
+\If{HiGHS asks for a solution, $\ge N$ nodes after the last run}
+  \State $(\bar x, \bar y) \gets$ the last separated LP; $\mathcal{G} \gets$ the reduced graphs (below) the strategy names
+  \For{$r = 0, \ldots, R - 1$, on graph $r \bmod |\mathcal{G}|$, until $B$ ms have passed}
     \State order $\gets$ customers by $\bar y$ descending (ties by profit/demand) on a graph's first restart, else shuffled
-    \State $R \gets$ cheapest insertion in that order, then \Call{LocalSearch}{} (1000 iterations) and 8 kicks as above
+    \State $P \gets$ cheapest insertion in that order, then \Call{LocalSearch}{} (1000 iterations) and 8 kicks as above
   \EndFor
-  \State offer the best $R$ to HiGHS if it beats the incumbent and is within the cutoff
+  \State offer the best $P$ to HiGHS if it beats the incumbent and is within the cutoff
 \EndIf
 \end{algorithmic}
 \end{algorithm}
 ```
+
+$N$: `heu_lpg_node_interval` (200); strategy: `heu_lpg_strategy` (0: all); $R$: `heu_lpg_deterministic_restarts` (32); $B$: `heu_lpg_budget_ms` (0: no limit, deterministic).
+
+- *LP threshold*: in edge order, edges with $\bar x_e > 0.1$ or both ends active ($s$, $t$, $\bar y > 0.5$, or an end of an edge taken before).
+- *RINS*: the incumbent's edges and edges with $\bar x_e > 0.1$; LP threshold before an incumbent.
+- *Neighbourhood*: edges with $\bar x_e > 0.3$ and all edges among their ends, $s$ and $t$.
 
 ## Hyperplane branching
 

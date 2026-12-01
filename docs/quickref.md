@@ -3,12 +3,14 @@
 How to call cptp, as a command or a library, and what it prints.
 
 ```bash
-# Build the CLI: ./build/cptp-solve (Linux or macOS; git and network access; see Building)
+# Build the CLI, ./build/cptp-solve: tied to this CPU (Release) or portable
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
+cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPTP_BUILD_TESTS=OFF
 cmake --build build --parallel 4
 
-# Install for Python: import cptp, and the cptp command (compiles the C++ core: C++23 compiler, CMake 3.25+)
+# Install for Python: import cptp, and the cptp command; or a portable wheel, from a clone
 pip install git+https://github.com/spoorendonk/cptp
+pip install . -C cmake.build-type=RelWithDebInfo
 
 # Solve a file (path/to/instance.txt: yours, e.g. tests/data/tiny4.txt in a clone)
 ./build/cptp-solve path/to/instance.txt --time_limit 60 --output_flag false
@@ -31,10 +33,7 @@ model.set_problem(cptp.load("path/to/instance.txt"))
 result = model.solve([("time_limit", "60")])
 ```
 
-```cmake
-# Use from C++: FetchContent (or add_subdirectory), then link the target; the C++ reference has the CMake file and an example
-target_link_libraries(app PRIVATE cptp)
-```
+Use from C++: link the target `cptp`; the [C++ reference](cpp.md#using-it-from-cmake) has the CMake file and an example.
 
 - **Data.** Nodes `0..n-1`, the depot node 0 unless set; undirected edges `(i, j)`; one demand row of `n` values, or `m` rows with one capacity each.
 - **Output.** `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path), then `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`; the objective is travel cost minus profit, so negative is a gain.
@@ -60,13 +59,3 @@ Reference: [C++](cpp.md), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/inde
 - **TSPLIB (`.vrp`, `.tsp`)**: the CVRP format over the complete graph, profits in a `PROFIT_SECTION` (or a negated `NODE_WEIGHT_SECTION`), `CAPACITY : Q_1 .. Q_m` and `DEMAND_SECTION` lines `id d_1 .. d_m`; node ids 1-based.
 - **SPPCC (`.sppcc`)**: SPPRCLIB's subproblem format, read as TSPLIB with explicit weights and `NODE_WEIGHT_SECTION` profits.
 - **Benchmarks**: [`benchmarks/instances/`](https://github.com/spoorendonk/cptp/tree/main/benchmarks/instances) holds SPPRCLIB, Roberti and their `multicap/` versions with m = 2, 5 and 10.
-
-## Building
-
-```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF   # -march=native: tied to this CPU
-cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPTP_BUILD_TESTS=OFF   # portable binaries
-cmake --build build --parallel 4
-pip install git+https://github.com/spoorendonk/cptp
-pip install . -C cmake.build-type=RelWithDebInfo   # a portable wheel, from a clone
-```

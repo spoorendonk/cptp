@@ -31,7 +31,7 @@ target_link_libraries(app PRIVATE cptp)
 
 - **Clone or submodule** in your source tree: `add_subdirectory(cptp)` replaces the `FetchContent` lines.
 - **First configure** clones and patches HiGHS: it needs network access.
-- **No build type set**: the build becomes Release, with `-march=native`, tied to this CPU; `RelWithDebInfo` leaves the flag out ([Building](quickref.md#building)).
+- **No build type set**: the build becomes Release, with `-march=native`, tied to this CPU; `RelWithDebInfo` leaves the flag out ([quick reference](quickref.md)).
 - **No `highs` of your own** (a `FetchContent` declaration or a target) before cptp: FetchContent keeps the first declaration, without cptp's patch, and the build fails. To call HiGHS directly, use the one cptp brings.
 - **Cache variables for the whole build**: `BUILD_TESTING`, `BUILD_SHARED_LIBS`, `BUILD_EXAMPLES` and `PDLP` are forced `OFF`; `HIGHS_NO_DEFAULT_THREADS` is `ON`, so a HiGHS you call with `threads` 0 starts one thread. Set `BUILD_TESTING` again before testing it after `FetchContent_MakeAvailable(cptp)`.
 
