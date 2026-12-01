@@ -1,0 +1,6 @@
+/* pseudocode.min.css draws an algorithm's rules in black, which does not show
+   on Furo's dark background: draw them in the text's colour instead. */
+.ps-root .ps-algorithm,
+.ps-root .ps-algorithm.with-caption > .ps-line:first-child {
+  border-color: var(--color-foreground-primary);
+}
