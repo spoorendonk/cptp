@@ -162,7 +162,7 @@ $$ x(E(H)) + \sum_{j=1}^{q} x(e_j) - y(H) \le \frac{q-1}{2}, \qquad e_1, \dots, 
 \begin{algorithm}
 \caption{Comb}
 \begin{algorithmic}
-\State $G \gets$ the support graph: the edges with $x_e > \varepsilon$
+\State $G \gets$ the support graph: the edges with $x_e > \max(\varepsilon, 10^{-7})$
 \For{each level: the nodes on an edge of $G$ with $y_v > \varepsilon$, by $y$ descending, a new level where $y$ drops by $> 10^{-7}$}
   \For{each node $v$ of the level not in a component $H$ (before cleanup) found at this level}
     \State $\lambda \gets (1 - 10^{-7})\, y_v$; $H \gets$ the component of $v$ over the edges of $G$ with $x_e < \lambda$, its nodes of any $y$
