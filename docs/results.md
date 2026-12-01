@@ -26,7 +26,7 @@
 
 - **Reduced-cost fixing** could fix out an edge the optimum uses, reporting a suboptimal tour as optimal: v0.1.0 and v0.2.0, fixed on main 2026-11-12.
 - **Labeling bounds** could come out too high and eliminate edges and nodes of the optimum, with the same effect: v0.1.0 and v0.2.0, fixed on main 2026-11-12.
-- **Chain fixing** (on by default), once an edge was fixed to 1, could fix out an edge the optimum uses, with the same effect: on a tour when the two edges meet at the depot; on an s–t path because it read the fixed edge in one direction only, and with `all_pairs_bounds=true` ended the path at the source instead of the target. v0.1.0 and v0.2.0, fixed on main 2026-12-01.
+- **Chain fixing** (on by default), once an edge was fixed to 1, could fix out an edge the optimum uses, reporting a suboptimal tour or s–t path as optimal: by default, on a tour when the two edges meet at the depot, and on an s–t path because it read the fixed edge in one direction only; with `all_pairs_bounds=true`, on an s–t path only, because it ended the path at the source instead of the target. v0.1.0, v0.2.0 and main until fixed on 2026-12-01.
 - **SPI** never added a cut, so every `enable_spi=true` run, `benchmarks/ablation.csv`'s `spi_on` rows included, ran without it: v0.1.0 and v0.2.0, fixed on main 2026-11-18.
 
 The preprint's first version (arXiv v1, HiGHS v1.15.0), from before these
