@@ -4,7 +4,9 @@ For each base instance, each number of capacity rows m and each thread
 configuration, run cptp-solve on the base (m = 1) or its multicap/ version
 and write one row in benchmarks/multicap-bc.csv's columns, which
 multicap_table.py reads. A row replaces an earlier one for the same instance,
-set and options; other rows and the file's comment lines stay. Each row is
+set, options and limit; other rows and the file's comment lines stay. The
+table takes one row per instance, set and options, so a rerun at another limit
+belongs in another file (--out). Each row is
 written as soon as its run ends. The exit status is 1 when a run printed no
 result or had to be stopped.
 
@@ -24,6 +26,7 @@ import csv
 import io
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -96,6 +99,9 @@ def run(command: list[str], limit: float) -> tuple[str, int | None]:
         try:
             out, _ = proc.communicate(timeout=limit + 10)
             return out, proc.returncode
+        except KeyboardInterrupt:  # its own session gets no Ctrl-C: stop it too
+            os.killpg(proc.pid, signal.SIGKILL)
+            raise
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGTERM)
             try:
@@ -183,6 +189,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.solve.exists():
         print(f"{args.solve}: not found; build cptp-solve first", file=sys.stderr)
+        return 1
+    if not args.out.parent.is_dir():
+        print(f"{args.out.parent}: no such directory", file=sys.stderr)
+        return 1
+    if args.cpus and shutil.which("taskset") is None:
+        print("--cpus needs taskset, which is not on PATH", file=sys.stderr)
         return 1
     try:
         paths = [(b, m, instance_path(b, m)) for b in args.bases for m in args.rows]

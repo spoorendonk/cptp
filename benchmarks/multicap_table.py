@@ -85,9 +85,14 @@ def table(bc: Path, pw: dict[str, Path]) -> str:
     """The markdown table, one row per m, one column per solver."""
     times: dict[tuple[str, int], list[tuple[float, bool]]] = defaultdict(list)
     by_options = {v: k for k, v in BC_COLUMNS.items()}
+    seen: set[tuple[str, str, str]] = set()
     for row in read_rows(bc):
         column = by_options.get(row["options"])
         if column is not None:
+            run = (row["instance"], row["set"], row["options"])
+            if run in seen:  # e.g. a rerun at another limit: one run per cell entry
+                raise ValueError(f"{bc}: more than one row for {' '.join(run)}")
+            seen.add(run)
             times[column, rows_of(row["set"])].append(bc_time(row))
     for column, algo in PW_COLUMNS.items():
         for row in read_rows(pw[algo]):
@@ -124,7 +129,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    generated = table(args.bc, {"PWDefault": args.pwdefault, "PWBucket": args.pwbucket})
+    try:
+        generated = table(args.bc, {"PWDefault": args.pwdefault, "PWBucket": args.pwbucket})
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
     if not args.check:
         sys.stdout.write(generated)
         return 0
