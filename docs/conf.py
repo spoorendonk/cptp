@@ -129,16 +129,29 @@ extensions = [
 # 3's tex2chtml, which MathJax 4 (Sphinx 8's default) no longer has, and the
 # extension names each block's element by its number, so numfig is on (and
 # only those blocks are numbered: see _name_pseudocode and _number_only_pseudocode).
-mathjax_path = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
-numfig = True
+# Every math script and font is served from _static, none from a CDN:
+# - _static/mathjax/: MathJax 3.2.2, es5/tex-chtml.js, its CommonHTML fonts
+#   (es5/output/chtml/fonts/woff-v2/, where tex-chtml.js looks for them,
+#   relative to itself) and LICENSE, from
+#   https://registry.npmjs.org/mathjax/-/mathjax-3.2.2.tgz, sha1
+#   c754d7b46a679d7f3fa03543d6b8bf124ddf9f6b. Not the SVG build: pseudocode.js
+#   calls tex2chtml, which only the CommonHTML output defines. Only the
+#   built-in TeX macros work: an extension MathJax loads on demand (\color,
+#   \boldsymbol, mathtools, ...) is not vendored and shows the block's source.
+# - _static/pseudocode/: pseudocode.js 2.4.1 (build/pseudocode.js,
+#   build/pseudocode.min.css and LICENSE from
+#   https://registry.npmjs.org/pseudocode/-/pseudocode-2.4.1.tgz, sha1
+#   603be2a345786dd56af3411bd240627dac5f3ac0), the CSS without its @import of
+#   KaTeX's CSS from cdnjs: fonts.css gives the KaTeX font names it uses to
+#   MathJax's fonts instead. fallback.js shows a block's LaTeX source when
+#   rendering it throws.
 # The extension loads pseudocode.js from jsDelivr's @latest; _use_local_pseudocode
-# swaps in the copy in _static/pseudocode/: pseudocode.js 2.4.1 (build/pseudocode.js,
-# build/pseudocode.min.css and LICENSE from
-# https://registry.npmjs.org/pseudocode/-/pseudocode-2.4.1.tgz, sha1
-# 603be2a345786dd56af3411bd240627dac5f3ac0).
+# swaps in these files.
+mathjax_path = "mathjax/tex-chtml.js"
+numfig = True
 PSEUDOCODE_CDN = "https://cdn.jsdelivr.net/npm/pseudocode@"
-PSEUDOCODE_JS = "pseudocode/pseudocode.js"
-PSEUDOCODE_CSS = "pseudocode/pseudocode.min.css"
+PSEUDOCODE_JS = ["pseudocode/pseudocode.js", "pseudocode/fallback.js"]
+PSEUDOCODE_CSS = ["pseudocode/pseudocode.min.css", "pseudocode/fonts.css"]
 
 html_theme = "furo"
 # Furo shows it in the sidebar, under the logo.
@@ -206,7 +219,8 @@ html_theme_options = {
     "dark_logo": "logo-dark.svg",
 }
 # The logos and the link-preview card are named one by one, so that _static
-# gets no copy of the script; docs/_static holds the vendored pseudocode.js.
+# gets no copy of the script; docs/_static holds the vendored MathJax and
+# pseudocode.js.
 html_static_path = [
     "_static",
     "figures/logo-light.svg",
@@ -365,8 +379,10 @@ def _use_local_pseudocode(app: Sphinx) -> None:
     if len(js) == len(registry.js_files) or len(css) == len(registry.css_files):
         raise RuntimeError(f"sphinxcontrib-pseudocode no longer loads {PSEUDOCODE_CDN}*")
     registry.js_files, registry.css_files = js, css
-    app.add_js_file(PSEUDOCODE_JS)
-    app.add_css_file(PSEUDOCODE_CSS)
+    for js_file in PSEUDOCODE_JS:
+        app.add_js_file(js_file)
+    for css_file in PSEUDOCODE_CSS:
+        app.add_css_file(css_file)
     if isinstance(app.builder, StandaloneHTMLBuilder):
         app.builder.init_js_files()
         app.builder.init_css_files()
