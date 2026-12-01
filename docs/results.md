@@ -20,11 +20,13 @@
 
 - Eight threads make the branch-and-cut 1.4 to 1.6 times faster than one.
 - Every instance solved by two or more of them gets the same objective from each.
+- The branch-and-cut's revision (63da3a1) predates the chain fixing fix below; the five objectives no PathWyse run confirms (B-n57-k7-20 at m = 1, 5 and 10, M-n151-k12-15 and P-n76-k4-41 at m = 10) were rechecked on main with the fix (eea8f8e, one thread, untimed), and all five hold, proven optimal.
 
 ## Known issues
 
 - **Reduced-cost fixing** could fix out an edge the optimum uses, reporting a suboptimal tour as optimal: v0.1.0 and v0.2.0, fixed on main 2026-11-12.
 - **Labeling bounds** could come out too high and eliminate edges and nodes of the optimum, with the same effect: v0.1.0 and v0.2.0, fixed on main 2026-11-12.
+- **Chain fixing** (on by default), once an edge was fixed to 1, could fix out an edge the optimum uses, with the same effect: on a tour when the two edges meet at the depot; on an s–t path because it read the fixed edge in one direction only, and with `all_pairs_bounds=true` ended the path at the source instead of the target. v0.1.0 and v0.2.0, fixed on main 2026-12-01.
 - **SPI** never added a cut, so every `enable_spi=true` run, `benchmarks/ablation.csv`'s `spi_on` rows included, ran without it: v0.1.0 and v0.2.0, fixed on main 2026-11-18.
 
 The preprint's first version (arXiv v1, HiGHS v1.15.0), from before these

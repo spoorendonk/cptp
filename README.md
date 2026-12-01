@@ -72,7 +72,7 @@ Details, and the capacity rows each step uses: [Method](docs/method.md).
 
 - **Setup:** instances solved of 10 (SPPRCLIB and Roberti Set 3 bases with m capacity rows) within 600 s, and the shifted geometric mean time (shift 1 s); AMD Ryzen 9 3950X; the labeling solver PathWyse 1.1.0 on two threads.
 - **Claim:** the branch-and-cut's time hardly moves with m; labeling, faster at m = 1 and 2, slows down with each row and is behind at m = 10.
-- **Caveat:** v0.1.0, v0.2.0 and the preprint's first version may report a suboptimal tour as optimal ([known issues](docs/results.md#known-issues)).
+- **Caveat:** v0.1.0, v0.2.0 and the preprint's first version may report a suboptimal tour or s–t path as optimal ([known issues](docs/results.md#known-issues)).
 
 ## Usage
 
