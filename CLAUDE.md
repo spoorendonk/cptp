@@ -35,7 +35,7 @@ uv run python benchmarks/multicap_table.py                   # the results table
 
 Capacitated Profitable Tour Problem solver: branch-and-cut following Jepsen et al. (2014), also for open s–t paths. MIP backend is HiGHS with custom callbacks for user cut separation and domain propagation; hyperplane branching goes through auxiliary integer columns.
 
-This file (and `AGENTS.md`, a link to it) is for working on cptp. To use cptp as a command or a library, read `docs/quickref.md` (the site's Quick reference).
+This file (and `AGENTS.md`, a link to it) is for working on cptp. To use cptp as a command or a library, read the README's Usage (command line and Python examples) and `docs/quickref.md` (the site's Quick reference, also how to build).
 
 ## Build & Test
 
@@ -53,7 +53,7 @@ ctest --test-dir build --output-on-failure -j$(nproc)
 
 - `pre-push` runs these three blocks as the local CI (`## Tooling and Gates`), so they need nothing but the build's own dependencies.
 - ctest runs, beside the C++ tests, these; when configure misses what one needs, it warns and the test is not registered:
-  - `python_tests`, `python_stub`: a Python 3.10+ with pytest, numpy and its development headers (`.venv/bin` first, so `uv sync` is enough). The bindings are then built too, and the tests import the freshly built extension, not the venv's editable snapshot.
+  - `python_tests`, `python_stub`: a Python 3.10+ with pytest and numpy, and Python's development headers (`.venv/bin` first, so `uv sync` is enough). The bindings are then built too, and the tests import the freshly built extension, not the venv's editable snapshot.
   - `results_table` (the table in README.md and `docs/results.md` is what `benchmarks/multicap_table.py` builds from the committed CSVs) and `benchmark_smoke` (a seconds-long `benchmarks/run_multicap.py` slice through that table): any Python 3.10+.
   - `docs_build` (label `docs`): `sphinx-build -W` of the site; needs `doxygen` and a Python with the `docs` group (sphinxcontrib-pseudocode among it; MathJax and pseudocode.js are vendored in `docs/_static`).
   - `options_doc`: `docs/options.md` carries `cptp-solve --help` verbatim; after changing an option, `cmake --build build --target cptp_options_doc_update`.
@@ -72,7 +72,7 @@ ctest --test-dir build --output-on-failure -j$(nproc)
 1. **Plan**: for non-trivial work, enter plan mode and agree the approach before implementing. Small fixes go straight to code.
 2. **Implement**: nothing formats on save; `pre-commit` checks the format.
 3. **Test**: run the tests locally before calling work done.
-4. **Review**: `## Self-Review`, before pushing.
+4. **Review**: `## Self-Review`, before pushing; where `/code-review` is unavailable, review manually (or have the group's reviewer do it).
 
 ## Git Workflow
 
@@ -83,23 +83,23 @@ ctest --test-dir build --output-on-failure -j$(nproc)
 
 Hooks live in `.githooks/` (from [wcp](https://github.com/spoorendonk/wcp), `wcp init`). `core.hooksPath` is per checkout, so **a fresh clone has no gates until `wcp init` (or `git config core.hooksPath .githooks`) runs in it**.
 
-- **pre-commit**: `clang-format --dry-run -Werror` over every tracked C++ file, with the major version `.clang-format-version` pins (another version skips it, saying so); it checks, never reformats (run the format command and commit again). Then `uv run ruff` (complexity rule included) and `uv run mypy` over the tree, each skipped, saying so, when the venv lacks it. Without a `.venv`, `uv run` builds one inside the hook: run `uv sync` first. No tests at commit.
+- **pre-commit**: `uv run ruff` (format and lint, complexity rule included) and `uv run mypy` over the tree, each skipped, saying so, when the venv lacks it; then `clang-format --dry-run -Werror` over every tracked C++ file, with the major version `.clang-format-version` pins (another version skips it, saying so). It checks, never reformats (run the format command and commit again). Without a `.venv`, `uv run` builds one inside the hook: run `uv sync` first. No tests at commit.
 - **commit-msg**: Conventional Commits, subject ≤72 chars. Local edits to wcp's hook: `fixup!`/`squash!`/`amend!` pass (for `git rebase --autosquash`), and `type!:` marks a breaking change.
-- **pre-push**: refuses merge commits, unsquashed `fixup!`/`squash!`/`amend!` commits on the trunk (local edit) and a HEAD without a review receipt (`## Self-Review`), then runs the clean/build/test blocks in a fresh worktree of the pushed commit; HiGHS is built from scratch, so a push takes minutes. A push changing only `*.md` files, the root LICENSE or the root `.gitignore` skips the build, except the root CLAUDE.md (the blocks) and, by local edit, the root README.md and anything under `docs/` (`docs_build`, `options_doc`).
+- **pre-push**: refuses merge commits, unsquashed `fixup!`/`squash!`/`amend!` commits on the trunk (local edit) and a HEAD without a review receipt (`## Self-Review`), then runs the clean/build/test blocks in a fresh worktree of the pushed commit (with `hooks.localCiWorktree` set: in that kept worktree, `clean` skipped, an incremental build). A fresh worktree builds HiGHS from scratch, so a push takes minutes. A push changing only `*.md` files, the root LICENSE or the root `.gitignore` skips the build, except the root CLAUDE.md (the blocks) and, by local edit, the root README.md and anything under `docs/` (`docs_build`, `options_doc`).
 - **Lint as ctest tests** (`cmake/Lint.cmake`, label `lint`):
   - `clang_format` checks every tracked C++ file; `clang_tidy:<path>` tidies one translation unit as C++23, warnings as errors, one test per source the build compiles (library, CLI, every test program, `python/bindings.cpp` when the bindings are built). `.clang-tidy`'s `HeaderFilterRegex` reports on this repository's headers only.
-  - They need clang-format and clang-tidy **22.1.8**, the group's one toolchain version, pinned in `.clang-format-version` and the `dev` group (`uv sync` puts them in `.venv/bin`, which `cmake/Lint.cmake` and the hooks search first). A missing one, or another major version, is a configure warning that drops its tests (an error when `CI` is set). The version changes only for every repository of the group at once, through the hub.
-  - pre-push runs the suite without the `clang_tidy:` tests, then only those the push reaches, through its cached runner, which needs Ninja's dependency log (without Ninja, every `clang_tidy:` test runs, uncached). A `build/` from another generator makes the build block abort ("generator does not match"): run the `clean` block.
-  - A changed header is tidied at push only through a one-line stub unit, not its includers, and there is no scheduled full lint: **after a header change, run the whole lint** (`ctest --test-dir build -L lint -j4`).
-- **No GitHub Actions gate**: the local CI is the gate, and landing never waits on a GitHub run. The one workflow, `docs.yml`, only builds and deploys the docs site: by hand, on a `v*` tag, or on a push to `main` that changes the site's sources (shared rule 18's Pages exception). Any other workflow runs at most weekly (`schedule` plus `workflow_dispatch`), never on a push or pull request. Nothing re-checks main after a push, so a `--no-verify` push or one from an ungated clone goes unnoticed unless someone checks `refs/reviews/` by hand: run `wcp init` in every clone.
-- **Shared machine**: `git config hooks.localCiCpus 0-3` pins the local CI to four CPUs (the blocks' `-j$(nproc)` follows; needs `taskset`), and push under the machine lock: `xk lock -- git push …`.
+  - They need clang-format and clang-tidy **22.1.8**, the group's one toolchain version, pinned in `.clang-format-version` and the `dev` group (`uv sync` puts them in `.venv/bin`, which `cmake/Lint.cmake` and the hooks search first). A missing one is a configure warning that drops its tests; one of another major version (or whose `--version` fails) is the same warning, or a configure error when `CI` is set. The version changes only for every repository of the group at once, through the hub.
+  - pre-push runs the suite without the `clang_tidy:` tests, then only those the push reaches, through its cached runner. Without Ninja's dependency log, ctest runs them uncached: just the changed units for a push changing only sources, every unit for one changing a header. A `build/` from another generator makes the build block abort ("generator does not match"): run the `clean` block.
+  - A changed header is tidied at push through a one-line stub unit, its includers only when the stub fails, and there is no scheduled full lint: **after a header change, run the whole lint** (`ctest --test-dir build -L lint -j4`).
+- **No GitHub Actions gate**: the local CI is the gate, and landing never waits on a GitHub run. The one workflow, `docs.yml`, only builds and deploys the docs site: by hand, on a `v[0-9]*` tag, or on a push to `main` that changes the site's sources (shared rule 18's Pages exception). Any other workflow runs at most weekly (`schedule` plus `workflow_dispatch`), never on a push or pull request. Nothing re-checks main after a push, so a `--no-verify` push or one from an ungated clone goes unnoticed unless someone checks `refs/reviews/` by hand: run `wcp init` in every clone.
+- **Shared machine**: pin the local CI to the job budget's CPUs, e.g. `git config hooks.localCiCpus 0-3` (a `taskset -c` list; the blocks' `-j$(nproc)` follows; if `taskset` is missing or cannot pin, the hook warns and runs on every CPU), and push under the machine lock: `xk lock -- git push …`.
 - `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip the one whole-tree reformat.
 
 ## Hooks Are Files In This Repository
 
 The hooks in `.githooks/` are ordinary shell scripts, committed like any file; `wcp init` copies them there and sets `core.hooksPath`, and installs no Claude Code hooks. They are the whole gate, so a clone without wcp installed is still gated, review receipt included (plain git, `## Self-Review`).
 
-- **Yours to read and edit.** Each carries a `# wcp:` line with the digest of the bytes wcp wrote, so `wcp doctor` refreshes an untouched hook silently, leaves an edited one alone, and reports one changed on both sides. Edit them when the project needs it, and say so upstream if the default was wrong for everyone.
+- **Yours to read and edit; keep each one's `# wcp:` line.** It is the digest of the bytes wcp wrote, so `wcp init` refreshes an untouched hook silently and leaves an edited one alone, and `wcp doctor` reports a stale one and one changed on both sides. Edit them when the project needs it, and say so upstream if the default was wrong for everyone.
 - **A clone is not gated until `wcp init` runs in it**: git clones neither hooks nor local config. `wcp doctor` reports an unset `core.hooksPath` as an error.
 - **They call no wcp** (a missing tool would exit 127, which git reads as a refusal, so nobody could commit the fix). They call the project's own toolchain, and fail open there, saying so on stderr.
 - **Never `git push --no-verify` or `git commit --no-verify`** unless explicitly asked. A failing hook is a signal: fix the root cause, or change the hook deliberately and commit that.
@@ -139,9 +139,9 @@ Without agent teams, implement in the session and review with a fresh subagent; 
 
 ## Self-Review
 
-**Code you produced gets reviewed before it lands on main.** Run `/code-review` on your own changes and act on its findings; it is not a formality to report. The pre-push hook is the backstop, not the review.
+**Code you produced gets reviewed before it lands on main.** Run `/code-review` on your own changes (where it is unavailable, a manual review or the group's reviewer stands in) and act on its findings; it is not a formality to report. The pre-push hook is the backstop, not the review.
 
-**Then record the review and push it with the commit**, or `pre-push` refuses the push:
+**Then record the review and push it with the commit**: `pre-push` refuses a trunk update whose tip has no local receipt, unless the push carries it or the remote already holds it (intermediate commits need none):
 
 ```sh
 git update-ref "refs/reviews/$(git rev-parse HEAD)" HEAD
@@ -166,8 +166,8 @@ git push --atomic origin HEAD "refs/reviews/$(git rev-parse HEAD)"
 Under `src/`:
 
 - **`core/`**: `Problem` (m >= 1 capacity rows, every one enforced), `Edge`, `Solution`; I/O for several instance formats; graph primitives (Gomory–Hu tree, Dinitz max-flow, static adjacency graph, digraph).
-- **`sep/`**: cut separators, each a `Separator`: SEC, RCI, multistar/GLM, RGLM, comb (handles from the extended Padberg–Hong odd-component heuristic of Kobeaga, Merino and Lozano 2024; `enable_comb`, off by default), SPI, and xcover (cross-row lifted cover w-GLMs; `enable_xcover`, off by default). RCI, multistar and RGLM cut per capacity row (`capacity_cut_rows`). `SeparationOracle` runs them per callback round; `cut_cleanup` drops near-zero coefficients before a cut reaches HiGHS.
-- **`preprocess/`**: `BoundPropagator` and capacity-aware labeling (forward/backward bounds on the rows `labeling_rows` picks, row 0 by default), edge/node elimination against the upper bound and chain fixing bounds (`chain_lower_bound*`), in `edge_elimination.h`; demand reachability in `reachability.h`.
+- **`sep/`**: cut separators, each a `Separator`: SEC, RCI, multistar/GLM, RGLM, comb (handles from the extended Padberg–Hong odd-component heuristic of Kobeaga, Merino and Lozano 2024; `enable_comb`, off by default), SPI, and xcover (cross-row lifted cover w-GLMs; `enable_xcover`, off by default). RCI, multistar and RGLM cut per capacity row (`capacity_cut_rows`). `HiGHSBridge` calls the registered separators directly each callback round (in sub-MIPs, SEC only); `SeparationOracle` checks incumbent feasibility; `cut_cleanup` drops near-zero coefficients before a cut reaches HiGHS.
+- **`preprocess/`**: capacity-aware labeling (forward/backward bounds on the rows `labeling_rows` picks, row 0 by default), edge elimination against the upper bound and chain bounds (`chain_lower_bound*`), in `edge_elimination.h`; demand reachability in `reachability.h`; `BoundPropagator` (only tests call it). Node elimination and the propagation callback are in `HiGHSBridge`.
 - **`heuristic/`**: LP-guided primal heuristic (construction + ILS: 2-opt, relocate, swap, drop-add).
 - **`model/`**: `Model`, the user-facing API, with `options.h`; `HiGHSBridge`, the central integration point, wires the formulation, separators, propagator and heuristic callback into HiGHS; `hyperplane.h`, the `branch_hyper` branching columns.
 - **`parallel/`**, **`util/`**: thread helpers; logger and timer.
@@ -180,7 +180,7 @@ Data flow: `Problem` → `Model::solve()` → `HiGHSBridge` builds the IP and in
 - Target C++23 with modern features (`std::expected`, concepts, ranges, `constexpr`).
 - Style: Google-based, enforced by `.clang-format` and `.clang-tidy`.
 - `#pragma once` include guards. Minimize includes in headers; forward-declare where possible.
-- FetchContent for CMake dependencies. One `CMakeLists.txt` per directory with source files.
+- FetchContent for CMake dependencies. The root `CMakeLists.txt` lists the `src/` and `tests/` sources; `python/` has its own.
 - Tests: Catch2, `test_<module>.cpp` in `tests/`, named descriptively: `TEST_CASE("Model solves trivial 3-node instance", "[model]")`.
 
 ## Python
@@ -189,7 +189,7 @@ Data flow: `Problem` → `Model::solve()` → `HiGHSBridge` builds the IP and in
 - Full type annotations on every function.
 - Built-in generics (`list[int]`, `dict[str, Any]`) and `|` unions.
 - Tests: `test_<module>.py` in `tests/python/`; `conftest.py` for shared fixtures, `pytest.mark.parametrize` for data-driven tests.
-- Dependencies pinned with `>=` lower bounds in `pyproject.toml`.
+- Dependencies pinned with `>=` lower bounds in `pyproject.toml`, except clang-format/clang-tidy (exact, the toolchain pin) and `numpy` (unversioned).
 
 ## nanobind Bindings
 
