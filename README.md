@@ -150,9 +150,9 @@ add_executable(app main.cpp)
 target_link_libraries(app PRIVATE cptp)
 ```
 
-More in the [quick reference](docs/quickref.md), [options](docs/options.md),
-[instance formats](docs/formats.md), [C++ reference](docs/cpp.md) and
-[development](docs/development.md) pages.
+More in the [quick reference](docs/quickref.md) (instance formats included),
+[options](docs/options.md) and [C++ reference](docs/cpp.md) pages; working on
+cptp: [DEVELOPMENT.md](https://github.com/spoorendonk/cptp/blob/main/DEVELOPMENT.md).
 
 ## Citing
 

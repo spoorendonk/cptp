@@ -1,6 +1,6 @@
 """Sphinx configuration for the cptp documentation site.
 
-Build it from the repository root (see docs/development.md):
+Build it from the repository root (see DEVELOPMENT.md):
 
     uv run --only-group docs sphinx-build -W -b html docs build/docs/html
 
@@ -27,11 +27,15 @@ ROOT = Path(__file__).resolve().parent.parent
 def _describe() -> str:
     """The version the site is built from, for the sidebar and llms.txt.
 
-    A tag deploy names its tag (v0.3.0); a build from main names the tag it
-    follows: main (after v0.2.0). The docs workflow
-    checks out the full history, without which git knows no tags. With no git,
-    CMakeLists.txt's project(VERSION).
+    On a release tag, the tag (v0.3.0); after one, the last tag, a "+" and
+    the short commit: v0.2.0+ (ef3532a). The docs workflow checks out the
+    full history, without which git knows no tags: CMakeLists.txt's
+    project(VERSION) then stands in for the tag, and with no git it is the
+    version.
     """
+    cmake = (ROOT / "CMakeLists.txt").read_text()
+    project = re.search(r"project\(cptp VERSION ([0-9.]+)", cmake)
+    fallback = f"v{project[1]}" if project else "unknown version"
     try:
         described = subprocess.run(
             ["git", "describe", "--tags", "--match", "v[0-9]*", "--always"],
@@ -43,14 +47,10 @@ def _describe() -> str:
     except (OSError, subprocess.CalledProcessError):
         described = ""
     if after := re.fullmatch(r"(.+)-\d+-g([0-9a-f]+)", described):
-        return f"main (after {after[1]})"
+        return f"{after[1]}+ ({after[2]})"
     if re.fullmatch(r"[0-9a-f]+", described):  # no tag in the history
-        return "main"
-    if described:
-        return described
-    cmake = (ROOT / "CMakeLists.txt").read_text()
-    project = re.search(r"project\(cptp VERSION ([0-9.]+)", cmake)
-    return f"v{project[1]}" if project else "unknown version"
+        return f"{fallback}+ ({described})"
+    return described or fallback
 
 
 # The one configure found, unless it has gone since: then PATH's.
@@ -91,7 +91,7 @@ project = "cptp"
 author = "Simon Spoorendonk"
 copyright = "2026, Simon Spoorendonk"
 release = _describe()
-# The short form: the release's number, or that of the tag main follows.
+# The short form: the release's number, or that of the last tag.
 _number = re.search(r"\d+\.\d+\.\d+", release)
 version = _number[0] if _number else release
 

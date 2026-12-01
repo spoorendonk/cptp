@@ -241,7 +241,9 @@ def draw_logo(
     accent, depot_color = colors
     stops = [coords[i] for i in tour]
     frame = Frame.fit(stops, size, size / (8 if icon else 10), square=icon)
-    line, dot, side = (size / 10, size / 14, size / 5) if icon else (size / 16, size / 24, size / 8)
+    line, dot, side = (
+        (size * 5 / 32, size / 8, size / 4) if icon else (size / 16, size / 24, size / 8)
+    )
     body = [
         tour_path(frame, coords, tour, accent, line),
         *(circle(frame, coords[i], dot, accent) for i in tour if i != depot),

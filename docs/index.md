@@ -1,5 +1,12 @@
 # cptp
 
+% The README's badges, above its docs:start marker.
+
+[![Docs](https://img.shields.io/badge/docs-spoorendonk.dk%2Fcptp-0f766e.svg)](https://spoorendonk.dk/cptp/)
+[![arXiv](https://img.shields.io/badge/arXiv-2607.04497-b31b1b.svg)](https://arxiv.org/abs/2607.04497)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20844234.svg)](https://doi.org/10.5281/zenodo.20844234)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/spoorendonk/cptp/blob/main/LICENSE)
+
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
@@ -42,10 +49,8 @@ within the vehicle's capacity.
 
 quickref
 options
-formats
 results
 method
 cpp
-autoapi/cptp/index
-development
+Python reference <autoapi/cptp/index>
 ```

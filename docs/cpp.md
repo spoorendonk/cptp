@@ -32,10 +32,11 @@ target_link_libraries(app PRIVATE cptp)
 ```
 
 With a clone (or a git submodule) in your source tree, `add_subdirectory(cptp)`
-replaces the `FetchContent` lines. The first configure clones HiGHS and patches it; the
-compilers, network access and `-march=native` under
-[Building](quickref.md#building) apply. With no build type set,
-the build becomes a Release one, with that flag.
+replaces the `FetchContent` lines. The first configure clones HiGHS and
+patches it, so it needs network access. With no build type set, the build
+becomes a Release one, compiled with `-march=native` and so tied to the CPU it
+was built on; `RelWithDebInfo` leaves the flag out
+([Building](quickref.md#building)).
 
 Your project must not declare a `highs` of its own with `FetchContent`, or
 define a `highs` target, before cptp: FetchContent keeps the first

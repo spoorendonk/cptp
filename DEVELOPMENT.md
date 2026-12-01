@@ -1,7 +1,8 @@
 # Development
 
-How to build, test and change cptp. The README is for using the solver; this
-page is for working on it.
+How to build, test and change cptp. The README and the
+[documentation site](https://spoorendonk.dk/cptp/) are for using the solver;
+this file is for working on it.
 
 ## Build and gate
 
@@ -18,7 +19,7 @@ failure. It skips clang-format when it is not installed, and the Python checks
 when `uv` is not; with `uv` but no `.venv`, `uv run` first makes one, compiling
 the extension (HiGHS included) inside the hook, so run `uv sync` beforehand.
 `pre-push` runs the local gate: the three blocks under `## Build & Test` in
-[CLAUDE.md](https://github.com/spoorendonk/cptp/blob/main/CLAUDE.md) (clean, build, with Ninja when installed, and the
+[CLAUDE.md](CLAUDE.md) (clean, build, with Ninja when installed, and the
 full ctest suite), in a fresh worktree of the pushed commit; the Python tests
 and the docs build are skipped when configure does not find what they need,
 saying so. CLAUDE.md also covers formatting, the lint tests (label `lint`) and
@@ -89,8 +90,8 @@ The options target rewrites only the block between the two marker comments in
 The site at <https://spoorendonk.dk/cptp/> is built with Sphinx from `docs/`:
 `docs/index.md` pulls in the README from its `docs:start` marker and puts its
 own figure between the `figure:start` and `figure:end` markers. Next to it are
-the quick reference, the options, the instance formats, the results, the
-method, this page, a C++ reference (Doxygen XML of the user-facing headers, rendered by
+the quick reference (with the instance formats), the options, the results, the
+method, a C++ reference (Doxygen XML of the user-facing headers, rendered by
 Breathe) and a Python reference (sphinx-autoapi, read statically from
 `python/cptp/` and the committed `_cptp.pyi`, so the extension is not
 compiled). It also writes `llms.txt` and `llms-full.txt`. Build it with
@@ -120,8 +121,10 @@ and never runs on another branch or a pull request: the local gate stays the
 CI. A header added to `CPP_HEADERS` in `docs/conf.py` goes into the workflow's
 `paths` too.
 The sidebar and `llms.txt` name the version the site was built from, read from
-`git describe` over the release tags: the tag for a tag deploy, or
-`main (after v0.2.0)` for a build from main.
+`git describe` over the release tags: the tag for a build on a tag, or the
+last tag, a `+` and the short commit for a build after it, e.g.
+`v0.2.0+ (ef3532a)`. Without the tags (a shallow clone), `project(VERSION)`
+stands in for the last tag.
 
 The version itself has one source, `project(VERSION)` in `CMakeLists.txt`.
 `pyproject.toml`, `CITATION.cff`, the README's software citation and the
@@ -148,8 +151,7 @@ draws in the same colours.
 ## Parallel tree search
 
 HiGHS's parallel tree search is on by default (HiGHS's own `parallel=choose`)
-whenever a solve has more than one thread; `python -m cptp` defaults to
-`--threads 1`, so it needs `--threads N` to use it. `parallel=off` runs one
+whenever a solve has more than one thread. `parallel=off` runs one
 branch-and-bound tree, with cptp's separators and labeling parallel inside it
 instead. On a small set (six SPPRCLIB instances and their two-row multicap
 versions, three seeds, `threads=4`, Mac mini) the parallel search took a median
