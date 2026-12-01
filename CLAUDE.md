@@ -17,10 +17,10 @@
 From a fresh clone; the gate's own blocks are under `## Build & Test`.
 
 ```bash
-cmake -B build -G Ninja && cmake --build build -j$(nproc)    # configure and build, tests included
+uv sync      # first: the venv (package, dev and docs groups), which configure looks for
+cmake -B build $(command -v ninja >/dev/null && echo -G Ninja) && cmake --build build -j$(nproc)
 ctest --test-dir build --output-on-failure -j$(nproc)        # the local gate's suite
 ./build/cptp-solve tests/data/tiny4.txt --output_flag false  # Objective: -11
-uv sync                                                      # venv: the package, dev and docs groups
 uv run python -m cptp tests/data/tiny4.txt                   # Objective: -11.0
 uv run --only-group docs sphinx-build -W -b html docs build/docs/html  # the docs site (doxygen on PATH)
 ctest --test-dir build -R 'benchmark_smoke|results_table'    # benchmark smoke, results table check

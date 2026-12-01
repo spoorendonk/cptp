@@ -28,7 +28,7 @@ def _describe() -> str:
     """The version the site is built from, for the sidebar and llms.txt.
 
     A tag deploy names its tag (v0.3.0); a build from main names the tag it
-    follows and its commit: main (after v0.2.0, abc1234). The docs workflow
+    follows: main (after v0.2.0). The docs workflow
     checks out the full history, without which git knows no tags. With no git,
     CMakeLists.txt's project(VERSION).
     """
@@ -43,9 +43,9 @@ def _describe() -> str:
     except (OSError, subprocess.CalledProcessError):
         described = ""
     if after := re.fullmatch(r"(.+)-\d+-g([0-9a-f]+)", described):
-        return f"main (after {after[1]}, {after[2]})"
+        return f"main (after {after[1]})"
     if re.fullmatch(r"[0-9a-f]+", described):  # no tag in the history
-        return f"main ({described})"
+        return "main"
     if described:
         return described
     cmake = (ROOT / "CMakeLists.txt").read_text()

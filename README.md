@@ -62,8 +62,8 @@ and target with degree 1 instead of 2, and uses no edge twice.
    multistar/GLM and rounded GLM; and shortest-path inequalities, after García
    (2009), with a Held–Karp bound of our own. Comb, rounded GLM and
    shortest-path inequalities are off by default.
-3. **Bounds.** A capacity-aware labeling bounds every path from and to the
-   depot; edges and nodes that cannot beat the incumbent are eliminated.
+3. **Bounds.** A capacity-aware labeling bounds paths from the source and to
+   the target; edges and nodes that cannot beat the incumbent are eliminated.
 4. **Propagation** in the tree: sweep, chain and reduced-cost fixing.
 5. **Primal heuristics**: construction and iterated local search before the
    solve, and an LP-guided search on reduced graphs in the tree.
@@ -95,6 +95,7 @@ and the preprint's first version may report a suboptimal tour as optimal: see
 
 ```bash
 pip install git+https://github.com/spoorendonk/cptp    # Python package and cptp command
+git clone https://github.com/spoorendonk/cptp && cd cptp
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
 cmake --build build --parallel 4                       # C++ library and ./build/cptp-solve
 ```
@@ -145,6 +146,7 @@ FetchContent_Declare(cptp
     GIT_REPOSITORY https://github.com/spoorendonk/cptp.git
     GIT_TAG        v0.2.0)
 FetchContent_MakeAvailable(cptp)
+add_executable(app main.cpp)
 target_link_libraries(app PRIVATE cptp)
 ```
 

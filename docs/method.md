@@ -2,7 +2,7 @@
 
 What the solver brings to HiGHS's branch-and-bound. The formulation and the
 cuts follow [Jepsen et al. (2014)](https://doi.org/10.1016/j.disopt.2014.08.001);
-the model is on the [front page](index.md#problem).
+the model is on the [front page](https://spoorendonk.dk/cptp/#problem).
 
 - **Cuts**, separated in callbacks: subtour elimination (SEC, through
   Gomory–Hu trees), rounded capacity (RCI), multistar/GLM, rounded GLM (RGLM),
@@ -33,7 +33,7 @@ the model is on the [front page](index.md#problem).
 
 ## Several capacity rows
 
-Rows are numbered k = 1..m as in the [model](index.md#problem); the code, its log and
+Rows are numbered k = 1..m as in the [model](https://spoorendonk.dk/cptp/#problem); the code, its log and
 `--help` call row 1 "row 0". A row is *bounded* when `Q_k < 1e17`. An
 unbounded row gives no capacity cuts and no reachability fixing, and no
 hyperplanes unless it is row 1 (the labeling and the hyperplanes use row 1

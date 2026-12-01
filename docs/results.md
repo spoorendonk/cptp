@@ -49,7 +49,8 @@ Every run had one AMD Ryzen 9 3950X to itself: the one-thread branch-and-cut on
 one physical core, the eight-thread one on eight, and PathWyse on two. HiGHS's
 parallel tree search is not deterministic, so each eight-thread time is one
 sample. The branch-and-cut is cptp after v0.2.0, with HiGHS 1.16.0, and holds
-both fixes under [Known issues](#known-issues); its rows are in
+every fix under [Known issues](#known-issues). The instance readers changed
+after these runs, and the table was not rerun for that. Its rows are in
 [`benchmarks/multicap-bc.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-bc.csv),
 and PathWyse's in
 [`multicap-PWDefault.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/multicap-PWDefault.csv)
@@ -69,8 +70,8 @@ instances PathWyse did not. That comparison used a PathWyse of about version
 
 ## Known issues
 
-Two bugs in v0.1.0 and v0.2.0 could cut off an optimal solution and so report
-a suboptimal objective as optimal:
+Two bugs in v0.1.0 and v0.2.0, fixed on main on 2026-11-12, could cut off an
+optimal solution and so report a suboptimal objective as optimal:
 
 - **Reduced-cost fixing.** The fixing test built an edge's bound on z_LP where
   the Lagrangian bound needs the base z_LP − rc·x\*, so it could fix out edges
@@ -85,13 +86,14 @@ That includes the table below, the committed
 [`benchmarks/cptp.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/cptp.csv) and
 [`benchmarks/ablation.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/ablation.csv),
 and the tables of the preprint's first version (arXiv v1, 2026-07-05). They
-have not been rerun. Regenerate any result you rely on with a release after
-v0.2.0.
+have not been rerun. Regenerate any result you rely on with the first
+release after v0.2.0, or later.
 
-A third bug, in the same releases, left SPI without its all-pairs bounds: the
+A third bug, in the same releases and fixed on main on 2026-11-18, left SPI
+without its all-pairs bounds: the
 propagator moved them out of the bridge before the solve, so the SPI separator
 always saw an empty matrix and returned no cut. **Every result produced with
-`enable_spi=true` by v0.1.0 or v0.2.0 ran without SPI**, the `spi_on` rows of
+`enable_spi=true` by code from before that fix ran without SPI**, the `spi_on` rows of
 `benchmarks/ablation.csv` included (their `spi_cuts` are 0, or empty where the
 run left no stats); `spi_on` vs `spi_off` measured nothing about SPI.
 
@@ -118,9 +120,11 @@ python benchmarks/multicap_table.py
 ```
 
 Its runs: `benchmarks/run_multicap.py` for the branch-and-cut (`--cpus 0` with
-`--configs t1`, `--cpus 0-7` with `--configs p8`), and for PathWyse
-`benchmarks/run_pathwyse_reference.sh --algo PWDefault` (or `PWBucket`) on the
-base and `multicap/` instances; each CSV's header comments give its settings.
+`--configs t1`, `--cpus 0-7` with `--configs p8`). PathWyse's rows come from
+`benchmarks/compare_pathwyse.py` with PathWyse 1.1.0, through
+`benchmarks/run_pathwyse_reference.sh --algo PWDefault` (or `PWBucket`) with
+`--out benchmarks/multicap-<algo>.csv`, on the base and `multicap/` instances;
+each CSV's header comments give the limit and settings its runs used.
 The one-row tables come from
 `run_benchmarks.sh` and `run_ablation.sh`, and the preprint's PathWyse
 comparison from `run_pathwyse_reference.sh` with `compare_pathwyse.sh`.

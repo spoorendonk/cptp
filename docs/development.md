@@ -121,15 +121,16 @@ CI. A header added to `CPP_HEADERS` in `docs/conf.py` goes into the workflow's
 `paths` too.
 The sidebar and `llms.txt` name the version the site was built from, read from
 `git describe` over the release tags: the tag for a tag deploy, or
-`main (after v0.2.0, abc1234)` for a build from main.
+`main (after v0.2.0)` for a build from main.
 
 The version itself has one source, `project(VERSION)` in `CMakeLists.txt`.
-`pyproject.toml`, `CITATION.cff` and the README's software citation repeat it,
-and the ctest test `version_sync` fails when one of them differs: bump them
+`pyproject.toml`, `CITATION.cff`, the README's software citation and the
+README's FetchContent `GIT_TAG` repeat it, and the ctest test `version_sync`
+fails when one of them differs: bump them
 together at a release. Zenodo mints a version's DOI only after its tag, so
 the README's citation and `CITATION.cff` carry the concept DOI, which is right
 before and after. Once Zenodo has minted the version's own DOI, add it to
-their lists of earlier versions; no test can check it.
+`CITATION.cff`'s list of earlier versions; no test can check it.
 
 The landing page's figure, the sidebar logo and the favicon are committed SVGs
 in `docs/figures/`, beside `tour-card.png`, the 1200×627 image of the Open
@@ -140,8 +141,8 @@ of a Roberti instance through the Python API; the docs build does not run it.
 Redraw them after a change that moves that tour, with the extension rebuilt
 from the current C++ (`uv sync --reinstall-package cptp`, under the build
 budget): `uv run python docs/figures/make_tour.py`. It prints the instance and how many
-customers the tour visits, which the captions in `docs/index.md` state: update
-them to match. The accent colour is set in `docs/conf.py`, and the script
+customers the tour visits, which the captions in `docs/index.md` and the
+README's state: update them to match. The accent colour is set in `docs/conf.py`, and the script
 draws in the same colours.
 
 ## Parallel tree search
