@@ -1214,13 +1214,69 @@ TEST_CASE("Comb path ignores split-terminal artifact variables", "[comb][path][i
     REQUIRE(sig_st == sig_base);
 }
 
-TEST_CASE("Chain fixing bounds never exceed a feasible s-t path's cost (#219)",
-          "[chain_fixing][path][validity]") {
-    // A line with shuffled indices: source 0 at x=0, target 4 at x=10 and
-    // customers 1, 2, 3 at x=8, 2, 5, so a route may take an edge against its
-    // stored direction (low index first) and runs away from the source.
+namespace {
+
+// Both chain fixing bounds, for every ordered pair of distinct edges a route
+// uses (the adjacent one only when they share an end), never exceed that
+// route's net cost; returns the number of adjacent pairs checked.
+int64_t check_chain_bounds(const cptp::Problem& prob, std::span<const IntegerPathSolution> routes) {
+    const int32_t n = prob.num_nodes();
+    std::vector<double> all_pairs;
+    for (int32_t r = 0; r < n; ++r) {
+        const auto row = cptp::preprocess::labeling_from(prob, r);
+        REQUIRE(row.size() == static_cast<size_t>(n));
+        all_pairs.insert(all_pairs.end(), row.begin(), row.end());
+    }
+    const auto f = cptp::preprocess::labeling_from(prob, prob.source());
+    const auto b = cptp::preprocess::labeling_from(prob, prob.target());
+    // As edge_elimination: the depot profit on a tour, 0 on a path.
+    const double correction = prob.is_tour() ? prob.profit(prob.source()) : 0.0;
+
+    const auto& g = prob.graph();
+    int64_t adjacent_pairs = 0;
+    for (const auto& route : routes) {
+        double cost = 0.0;
+        std::vector<int32_t> used;
+        for (int32_t e = 0; e < prob.num_edges(); ++e) {
+            if (route.x_values[e] > 0.5) {
+                cost += route.x_values[e] * prob.edge_cost(e);
+                used.push_back(e);
+            }
+        }
+        for (int32_t v = 0; v < n; ++v) {
+            cost -= route.y_values[v] * prob.profit(v);
+        }
+        for (const int32_t fixed : used) {
+            for (const int32_t other : used) {
+                if (fixed == other) {
+                    continue;
+                }
+                INFO("fixed " << g.edge_source(fixed) << "-" << g.edge_target(fixed) << ", other "
+                              << g.edge_source(other) << "-" << g.edge_target(other)
+                              << ", route cost " << cost);
+                CHECK(cptp::preprocess::chain_lower_bound(prob, all_pairs, fixed, other,
+                                                          correction) <= cost + 1e-9);
+                const bool adjacent = g.edge_source(other) == g.edge_source(fixed) ||
+                                      g.edge_source(other) == g.edge_target(fixed) ||
+                                      g.edge_target(other) == g.edge_source(fixed) ||
+                                      g.edge_target(other) == g.edge_target(fixed);
+                if (adjacent) {
+                    ++adjacent_pairs;
+                    CHECK(cptp::preprocess::chain_lower_bound_adjacent(prob, f, b, fixed, other,
+                                                                       correction) <= cost + 1e-9);
+                }
+            }
+        }
+    }
+    return adjacent_pairs;
+}
+
+// A complete graph on points of a line with shuffled indices, so a route may
+// take an edge against its stored direction (low index first): source 0 at
+// x=0, node 4 at x=10 and customers 1, 2, 3 at x=8, 2, 5.
+cptp::Problem line_problem(int32_t target) {
     const std::vector<double> x = {0.0, 8.0, 2.0, 5.0, 10.0};
-    const int32_t n = 5;
+    const auto n = static_cast<int32_t>(x.size());
     std::vector<cptp::Edge> edges;
     std::vector<double> costs;
     for (int32_t i = 0; i < n; ++i) {
@@ -1232,58 +1288,46 @@ TEST_CASE("Chain fixing bounds never exceed a feasible s-t path's cost (#219)",
     const std::vector<double> profits = {0, 1, 1, 1, 0};
     const std::vector<double> demands = {0, 1, 1, 1, 0};
     cptp::Problem prob;
-    prob.build(n, edges, costs, profits, demands, 3.0, 0, 4);
+    prob.build(n, edges, costs, profits, demands, 3.0, 0, target);
+    return prob;
+}
+
+}  // namespace
+
+TEST_CASE("Chain fixing bounds never exceed a feasible s-t path's cost (#219)",
+          "[chain_fixing][path][validity]") {
+    // Target 4 at x=10: the route runs away from the source to the customers.
+    const auto prob = line_problem(4);
     REQUIRE_FALSE(prob.is_tour());
-
-    std::vector<double> all_pairs;
-    for (int32_t r = 0; r < n; ++r) {
-        const auto row = cptp::preprocess::labeling_from(prob, r);
-        REQUIRE(row.size() == static_cast<size_t>(n));
-        all_pairs.insert(all_pairs.end(), row.begin(), row.end());
-    }
-    const auto f = cptp::preprocess::labeling_from(prob, prob.source());
-    const auto b = cptp::preprocess::labeling_from(prob, prob.target());
-    constexpr double kCorrection = 0.0;  // a path, as edge_elimination
-
-    const auto& g = prob.graph();
     const auto paths = enumerate_feasible_paths(prob);
     REQUIRE_FALSE(paths.empty());
-    int64_t adjacent_pairs = 0;
-    for (const auto& path : paths) {
-        double cost = 0.0;
-        std::vector<int32_t> used;
-        for (int32_t e = 0; e < prob.num_edges(); ++e) {
-            if (path.x_values[e] > 0.5) {
-                cost += prob.edge_cost(e);
-                used.push_back(e);
-            }
-        }
-        for (int32_t v = 0; v < n; ++v) {
-            cost -= path.y_values[v] * prob.profit(v);
-        }
-        for (const int32_t fixed : used) {
-            for (const int32_t other : used) {
-                if (fixed == other) {
-                    continue;
-                }
-                INFO("fixed " << g.edge_source(fixed) << "-" << g.edge_target(fixed) << ", other "
-                              << g.edge_source(other) << "-" << g.edge_target(other)
-                              << ", path cost " << cost);
-                CHECK(cptp::preprocess::chain_lower_bound(prob, all_pairs, fixed, other,
-                                                          kCorrection) <= cost + 1e-9);
-                const bool adjacent = g.edge_source(other) == g.edge_source(fixed) ||
-                                      g.edge_source(other) == g.edge_target(fixed) ||
-                                      g.edge_target(other) == g.edge_source(fixed) ||
-                                      g.edge_target(other) == g.edge_target(fixed);
-                if (adjacent) {
-                    ++adjacent_pairs;
-                    CHECK(cptp::preprocess::chain_lower_bound_adjacent(prob, f, b, fixed, other,
-                                                                       kCorrection) <= cost + 1e-9);
-                }
-            }
-        }
+    REQUIRE(check_chain_bounds(prob, paths) > 0);
+}
+
+TEST_CASE("Chain fixing bounds never exceed a feasible tour's cost",
+          "[chain_fixing][tour][validity]") {
+    SECTION("line instance as a tour") {
+        const auto prob = line_problem(0);
+        REQUIRE(prob.is_tour());
+        const auto tours = enumerate_feasible_tours(prob);
+        REQUIRE_FALSE(tours.empty());
+        REQUIRE(check_chain_bounds(prob, tours) > 0);
     }
-    REQUIRE(adjacent_pairs > 0);
+    SECTION("edges meeting at the depot") {
+        // Tour 0-1-2-0 costs 20 + 1 - 20 = 1, the optimum; 0-3-0 costs 1.5. A
+        // bound reading edges 0-1 and 0-2 as the walk 0 -> 1 -> 0 -> 2 -> 0
+        // (f[1] + c01 + c02 + b[2] = 2) fixes x02 to 0 once x01 = 1.
+        const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+        const std::vector<double> costs = {10.0, 10.0, 5.75, 1.0, 100.0, 100.0};
+        const std::vector<double> profits = {0, 10, 10, 10};
+        const std::vector<double> demands = {0, 1, 1, 1};
+        cptp::Problem prob;
+        prob.build(4, edges, costs, profits, demands, 2.0, 0, 0);
+        REQUIRE(prob.is_tour());
+        const auto tours = enumerate_feasible_tours(prob);
+        REQUIRE_FALSE(tours.empty());
+        REQUIRE(check_chain_bounds(prob, tours) > 0);
+    }
 }
 
 namespace {

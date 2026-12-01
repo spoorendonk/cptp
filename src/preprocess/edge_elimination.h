@@ -646,6 +646,14 @@ inline double chain_lower_bound(const Problem& prob, std::span<const double> all
 /// o -> w -> j or j -> w -> o, so the bound is the lesser of
 /// f[o] + c_fixed - p_w + c_other + b[j] and f[j] + c_other - p_w + c_fixed + b[o],
 /// plus correction (as edge_elimination).
+///
+/// On a tour whose two edges meet at the depot this route does not exist:
+/// the tour is depot - o - ... - j - depot, and the formula would read it as
+/// the walk depot -> o -> depot -> j -> depot, counting both edges and a
+/// depot round trip on top of it. f and b bound only walks from and to the
+/// depot, so they give nothing for the o ... j part; the bound returns -inf
+/// (no fixing) there, the simplest valid choice. On an s-t path s and t have
+/// degree 1, so no path uses two edges meeting at either and any bound holds.
 inline double chain_lower_bound_adjacent(const Problem& prob, std::span<const double> f,
                                          std::span<const double> b, int32_t fixed, int32_t other,
                                          double correction) {
@@ -653,6 +661,9 @@ inline double chain_lower_bound_adjacent(const Problem& prob, std::span<const do
     const int32_t a = graph.edge_source(fixed);
     const int32_t i = graph.edge_target(fixed);
     const int32_t w = (graph.edge_source(other) == a || graph.edge_target(other) == a) ? a : i;
+    if (prob.is_tour() && w == prob.source()) {
+        return -std::numeric_limits<double>::infinity();
+    }
     const int32_t o = graph.other_endpoint(fixed, w);
     const int32_t j = graph.other_endpoint(other, w);
     const double middle = prob.edge_cost(fixed) - prob.profit(w) + prob.edge_cost(other);
