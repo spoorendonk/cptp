@@ -20,13 +20,13 @@
 
 - Eight threads make the branch-and-cut 1.4 to 1.6 times faster than one.
 - Every instance solved by two or more of them gets the same objective from each.
-- The branch-and-cut's revision (63da3a1) predates the chain fixing fix below; the five objectives no PathWyse run confirms (B-n57-k7-20 at m = 1, 5 and 10, M-n151-k12-15 and P-n76-k4-41 at m = 10) were rechecked on main with the fix (eea8f8e, one thread, untimed), and all five hold, proven optimal.
+- The branch-and-cut's revision predates the chain fixing fix below; the five objectives no PathWyse run confirms (B-n57-k7-20 at m = 1, 5 and 10, M-n151-k12-15 and P-n76-k4-41 at m = 10) were rechecked on main with the fix (one thread, untimed), and all five hold, proven optimal.
 
 ## Known issues
 
 - **Reduced-cost fixing** could fix out an edge the optimum uses, reporting a suboptimal tour as optimal: v0.1.0 and v0.2.0, fixed on main 2026-11-12.
 - **Labeling bounds** could come out too high and eliminate edges and nodes of the optimum, with the same effect: v0.1.0 and v0.2.0, fixed on main 2026-11-12.
-- **Rejected incumbents:** a branch-and-bound node whose integral LP solution had subtours, so that it was rejected as an incumbent, was pruned all the same, cutting off the optimum when it lay below that node, with the same effect, with any cuts: v0.1.0 and v0.2.0, fixed on main 2026-11-12. It is the likely cause of the four `a_sec` rows of `benchmarks/ablation.csv` whose proven objective is worse than every other configuration's (A-n69-k9-42, B-n57-k7-20, E-n76-k14_b and P-n55-k15-88): on the last commit before the fix, the `a_sec` flags gave a worse objective on all four for some seeds, and with the fix alone added they did not.
+- **Rejected incumbents:** a branch-and-bound node whose integral LP solution had subtours was pruned although that solution was rejected, which could lose the optimum below it and report a suboptimal tour or s–t path as optimal, whichever cuts are enabled: v0.1.0 and v0.2.0, fixed on main 2026-11-12. It is the likely cause of the four `a_sec` rows of `benchmarks/ablation.csv` with a worse objective than every other configuration's (A-n69-k9-42, B-n57-k7-20, E-n76-k14_b and P-n55-k15-88): the last revision before the fix, rerun with the `a_sec` flags over one to 26 random seeds per instance, proved a worse objective on each of the four for at least one seed, and on none with only the fix added.
 - **Chain fixing** (on by default), once an edge was fixed to 1, could fix out an edge the optimum uses, reporting a suboptimal tour or s–t path as optimal: by default, on a tour when the two edges meet at the depot, and on an s–t path because it read the fixed edge in one direction only; with `all_pairs_bounds=true`, on an s–t path only, because it ended the path at the source instead of the target. v0.1.0, v0.2.0 and main until fixed on 2026-12-01.
 - **SPI** never added a cut, so every `enable_spi=true` run, `benchmarks/ablation.csv`'s `spi_on` rows included, ran without it: v0.1.0 and v0.2.0, fixed on main 2026-11-18.
 
