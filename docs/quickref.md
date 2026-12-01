@@ -5,7 +5,8 @@ How to call cptp, as a command or a library, and what it prints.
 ## Terminal
 
 ```bash
-# Build the CLI, ./build/cptp-solve, tied to this CPU
+# Build the CLI, ./build/cptp-solve, tied to this CPU, from a clone
+git clone https://github.com/spoorendonk/cptp && cd cptp
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
 # or, portable:
 #   cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPTP_BUILD_TESTS=OFF

@@ -82,6 +82,8 @@ pip install git+https://github.com/spoorendonk/cptp    # Python package and cptp
 
 ### Command line
 
+In a clone, with `./build/cptp-solve` built as in the [quick reference](docs/quickref.md):
+
 ```console
 $ ./build/cptp-solve tests/data/tiny4.txt --time_limit 30 --output_flag false
 Instance: tiny4 (4 nodes, 6 edges, tour from depot 0)
