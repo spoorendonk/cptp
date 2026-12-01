@@ -224,7 +224,7 @@ html_theme_options = {
 }
 # The logos and the link-preview card are named one by one, so that _static
 # gets no copy of the script; docs/_static holds the vendored MathJax and
-# pseudocode.js.
+# pseudocode.js, and math.css.
 html_static_path = [
     "_static",
     "figures/logo-light.svg",
@@ -232,6 +232,8 @@ html_static_path = [
     "figures/tour-card.png",
 ]
 html_favicon = "figures/favicon.svg"
+# _static/math.css: no vertical scrollbar on tall display math.
+html_css_files = ["math.css"]
 
 # The site in a sentence: the landing page's description in link previews and
 # search results, and llms.txt's summary: one sentence, where the page's own
