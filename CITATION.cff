@@ -21,6 +21,9 @@ license: MIT
 doi: 10.5281/zenodo.20844234
 identifiers:
   - type: doi
+    value: 10.5281/zenodo.24730036
+    description: Version DOI of v0.3.0.
+  - type: doi
     value: 10.5281/zenodo.21205088
     description: Version DOI of v0.2.0.
   - type: doi
