@@ -1,17 +1,15 @@
 # C++ reference
 
-The user-facing part of the C++ library, in namespace `cptp`. Build a
-`Problem` with `io::load` or through `Model`'s setters, and call
-`Model::solve`. Its options are `SolverOptions`, a
-`std::vector<std::pair<std::string, std::string>>` of the `(key, value)` pairs
-listed in [Options](options.md).
+The user-facing C++ library, in namespace `cptp`.
+
+- Build a `Problem` with `io::load` or `Model`'s setters, then call `Model::solve`.
+- Its options, `SolverOptions`, are a `std::vector<std::pair<std::string, std::string>>` of the `(key, value)` pairs in [Options](options.md).
 
 ## Using it from CMake
 
-The library is source-only: there are no install rules and no
-`find_package` support. Build it inside your project, with `FetchContent` or
-`add_subdirectory`, and link the target `cptp`, which brings the include root
-(`src/`) and the patched HiGHS along:
+Source-only: no install rules, no `find_package`. Build it inside your project
+and link the target `cptp`, which brings the include root (`src/`) and the
+patched HiGHS:
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
@@ -31,26 +29,13 @@ add_executable(app main.cpp)
 target_link_libraries(app PRIVATE cptp)
 ```
 
-With a clone (or a git submodule) in your source tree, `add_subdirectory(cptp)`
-replaces the `FetchContent` lines. The first configure clones HiGHS and
-patches it, so it needs network access. With no build type set, the build
-becomes a Release one, compiled with `-march=native` and so tied to the CPU it
-was built on; `RelWithDebInfo` leaves the flag out
-([Building](quickref.md#building)).
+- **Clone or submodule** in your source tree: `add_subdirectory(cptp)` replaces the `FetchContent` lines.
+- **First configure** clones and patches HiGHS: it needs network access.
+- **No build type set**: the build becomes Release, with `-march=native`, tied to this CPU; `RelWithDebInfo` leaves the flag out ([Building](quickref.md#building)).
+- **No `highs` of your own** (a `FetchContent` declaration or a target) before cptp: FetchContent keeps the first declaration, without cptp's patch, and the build fails. To call HiGHS directly, use the one cptp brings.
+- **Cache variables for the whole build**: `BUILD_TESTING`, `BUILD_SHARED_LIBS`, `BUILD_EXAMPLES` and `PDLP` are forced `OFF`; `HIGHS_NO_DEFAULT_THREADS` is `ON`, so a HiGHS you call with `threads` 0 starts one thread. Set `BUILD_TESTING` again before testing it after `FetchContent_MakeAvailable(cptp)`.
 
-Your project must not declare a `highs` of its own with `FetchContent`, or
-define a `highs` target, before cptp: FetchContent keeps the first
-declaration, without cptp's patch, and the build fails. To call HiGHS
-directly, use the one cptp brings.
-
-It also sets cache variables for the whole build, some of them yours:
-`BUILD_TESTING`, `BUILD_SHARED_LIBS`, `BUILD_EXAMPLES` and `PDLP` are forced
-`OFF`, and `HIGHS_NO_DEFAULT_THREADS` `ON`, so a HiGHS you call yourself, with
-`threads` at 0, starts its scheduler with one thread. A project that tests
-`BUILD_TESTING` after `FetchContent_MakeAvailable(cptp)` should set it again
-first, as cptp's own build does.
-
-A complete `main.cpp`:
+A complete `main.cpp`, run from the clone (it reads `tests/data/tiny4.txt`):
 
 ```cpp
 #include <iostream>
@@ -72,8 +57,6 @@ int main() {
     std::cout << '\n';  // objective -11, tour 0 1 2 0
 }
 ```
-
-Run it from the clone, whose `tests/data/tiny4.txt` it reads.
 
 ## Model
 

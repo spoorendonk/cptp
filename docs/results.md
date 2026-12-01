@@ -2,14 +2,12 @@
 
 ## Multi-capacity results
 
-Ten base instances, six from SPPRCLIB and four from Roberti Set 3, at m = 1, 2,
-5 and 10 capacity rows, 600 s each, one run at a time on an AMD Ryzen 9 3950X.
-The branch-and-cut (cptp after v0.2.0, HiGHS 1.16.0, `capacity_cut_rows=all`)
-ran on one thread and on eight, PathWyse 1.1.0's `PWDefault` (shipped settings)
-and `PWBucket` (its settings for cyclic networks) on two. Each cell: instances
-solved of 10, and the shifted geometric mean time (shift 1 s, an unsolved run
-counted as 600 s). The rows are in
-[`benchmarks/multicap-*.csv`](https://github.com/spoorendonk/cptp/tree/main/benchmarks).
+- **Instances:** ten bases, six from SPPRCLIB and four from Roberti Set 3, at m = 1, 2, 5 and 10 capacity rows.
+- **Runs:** 600 s each, one at a time, on an AMD Ryzen 9 3950X.
+- **Branch-and-cut:** cptp after v0.2.0, HiGHS 1.16.0, `capacity_cut_rows=all`, on one thread and on eight.
+- **PathWyse 1.1.0**, on two threads: `PWDefault` (shipped settings) and `PWBucket` (its settings for cyclic networks).
+- **Cell:** instances solved of 10, and the shifted geometric mean time (shift 1 s; an unsolved run counts as 600 s).
+- **Rows:** [`benchmarks/multicap-*.csv`](https://github.com/spoorendonk/cptp/tree/main/benchmarks).
 
 <!-- results:start -->
 | m | Branch-and-cut, 1 thread | Branch-and-cut, 8 threads | PathWyse `PWDefault` | PathWyse `PWBucket` |
@@ -20,7 +18,6 @@ counted as 600 s). The rows are in
 | 10 | 9, 28.7 s | 9, 20.3 s | 7, 38.6 s | 5, 56.5 s |
 <!-- results:end -->
 
-- The branch-and-cut's time hardly moves with m; labeling slows down with each row: faster at m = 1 and 2, behind at m = 10.
 - Eight threads make the branch-and-cut 1.4 to 1.6 times faster than one.
 - Every instance solved by two or more of them gets the same objective from each.
 
@@ -30,9 +27,9 @@ counted as 600 s). The rows are in
 - **Labeling bounds** could come out too high and eliminate edges and nodes of the optimum, with the same effect: v0.1.0 and v0.2.0, fixed on main 2026-11-12.
 - **SPI** never added a cut, so every `enable_spi=true` run, `benchmarks/ablation.csv`'s `spi_on` rows included, ran without it: v0.1.0 and v0.2.0, fixed on main 2026-11-18.
 
-The preprint's first version (arXiv v1, 2026-07-05), from before these fixes
-and not rerun, reports these instances proven optimal within 3600 s, with
-HiGHS v1.15.0 (rows in `benchmarks/cptp.csv` and `benchmarks/ablation.csv`):
+The preprint's first version (arXiv v1, HiGHS v1.15.0), from before these
+fixes and not rerun, reports these instances proven optimal within 3600 s (rows in
+`benchmarks/cptp.csv` and `benchmarks/ablation.csv`):
 
 | Set | Instances | Solved | Rate |
 |---|--:|--:|--:|
@@ -41,9 +38,8 @@ HiGHS v1.15.0 (rows in `benchmarks/cptp.csv` and `benchmarks/ablation.csv`):
 
 ## Reproduce
 
-Pinned to CPUs 0–7, as the published runs were:
-
 ```bash
+# --cpus and taskset: the published runs' CPU pinning; use CPUs you have
 cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 mkdir -p runs
 python benchmarks/run_multicap.py --configs t1 --cpus 0 --out runs/multicap-bc.csv

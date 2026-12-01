@@ -12,11 +12,10 @@
 
 <!-- docs:start -->
 cptp solves the Capacitated Profitable Tour Problem, its s–t path variant and
-instances with several capacity rows by branch-and-cut on
-[HiGHS](https://highs.dev), following
-[Jepsen et al. (2014)](https://doi.org/10.1016/j.disopt.2014.08.001). It is a
-C++ library with a command-line solver and Python bindings, and accompanies the
-preprint [arXiv:2607.04497](https://arxiv.org/abs/2607.04497).
+instances with several capacity rows by branch-and-cut on [HiGHS](https://highs.dev),
+following [Jepsen et al. (2014)](https://doi.org/10.1016/j.disopt.2014.08.001).
+It is a C++ library with a command-line solver and Python bindings, and
+accompanies the preprint [arXiv:2607.04497](https://arxiv.org/abs/2607.04497).
 
 <!-- figure:start -->
 <p align="center"><picture>
@@ -28,10 +27,7 @@ preprint [arXiv:2607.04497](https://arxiv.org/abs/2607.04497).
 
 ## Problem
 
-Choose which customers to visit and in what order, so that travel cost minus
-collected profit is smallest and the visited customers' demand fits the
-vehicle's capacity. `y_i` says whether node `i` is visited and `x_e` whether
-edge `e` is used; the tour starts and ends at the depot 0.
+Choose which customers to visit, and in what order, to minimise travel cost minus collected profit within the vehicle's capacity; the tour starts and ends at depot 0.
 
 $$
 \begin{aligned}
@@ -47,30 +43,21 @@ $$
 \end{aligned}
 $$
 
-`c_e` is the edge cost, `p_i` the node profit, `d^k_i` the demand of node `i`
-on capacity row `k`, `Q_k` that row's capacity, and `δ(S)` the edges with one
-end in `S`; an edge at the depot may be used twice, for a tour to one customer
-and back. The classical CPTP has m = 1. The s–t path variant visits its source
-and target with degree 1 instead of 2, and uses no edge twice.
+- `x_e`: edge `e` used (a depot edge twice: out to one customer and back); `y_i`: node `i` visited.
+- `c_e`: edge cost; `p_i`: node profit; `d^k_i`: demand of `i` on capacity row `k`; `Q_k`: its capacity; `δ(S)`: the edges with one end in `S`.
+- The classical CPTP has m = 1. The s–t path variant gives source and target degree 1 and uses no edge twice.
 
 ## Method
 
-1. **Formulation.** The model above goes to HiGHS without its connectivity
-   constraints, which are separated as cuts.
-2. **Cuts**, in HiGHS's callbacks, as in Jepsen et al.: subtour elimination
-   through Gomory–Hu trees, comb, and per capacity row rounded capacity,
-   multistar/GLM and rounded GLM; and shortest-path inequalities, after García
-   (2009), with a Held–Karp bound of our own. Comb, rounded GLM and
-   shortest-path inequalities are off by default.
-3. **Bounds.** A capacity-aware labeling bounds paths from the source and to
-   the target; edges and nodes that cannot beat the incumbent are eliminated.
+1. **Formulation.** The model above goes to HiGHS without its connectivity constraints, which are separated as cuts.
+2. **Cuts** in HiGHS's callbacks, as in Jepsen et al.: subtour elimination (Gomory–Hu trees), comb, and per capacity row rounded capacity, multistar/GLM and rounded GLM.
+   Also shortest-path inequalities after García (2009), with our own Held–Karp bound. Comb, rounded GLM and shortest-path inequalities are off by default.
+3. **Bounds.** A capacity-aware labeling bounds paths from the source and to the target; edges and nodes that cannot beat the incumbent are eliminated.
 4. **Propagation** in the tree: sweep, chain and reduced-cost fixing.
-5. **Primal heuristics**: construction and iterated local search before the
-   solve, and an LP-guided search on reduced graphs in the tree.
-6. **Hyperplane branching** (optional): integer columns z = a·y that HiGHS
-   branches on.
+5. **Primal heuristics**: construction and iterated local search before the solve, and an LP-guided search on reduced graphs in the tree.
+6. **Hyperplane branching** (optional): integer columns z = a·y that HiGHS branches on.
 
-[Method](docs/method.md) has the details and which capacity rows each step uses.
+Details, and the capacity rows each step uses: [Method](docs/method.md).
 
 ## Results
 
@@ -83,13 +70,9 @@ and target with degree 1 instead of 2, and uses no edge twice.
 | 10 | 9, 28.7 s | 9, 20.3 s | 7, 38.6 s | 5, 56.5 s |
 <!-- results:end -->
 
-Instances solved of 10 (SPPRCLIB and Roberti Set 3 bases with m capacity rows)
-within 600 s, and the shifted geometric mean time (shift 1 s), on an AMD Ryzen 9
-3950X, against the labeling solver PathWyse 1.1.0 on two threads. The
-branch-and-cut's time hardly moves with m, while labeling, faster at one and two
-rows, slows down with each row and is behind at ten. Results of v0.1.0, v0.2.0
-and the preprint's first version may report a suboptimal tour as optimal: see
-[Results](docs/results.md#known-issues).
+- **Setup:** instances solved of 10 (SPPRCLIB and Roberti Set 3 bases with m capacity rows) within 600 s, and the shifted geometric mean time (shift 1 s); AMD Ryzen 9 3950X; the labeling solver PathWyse 1.1.0 on two threads.
+- **Claim:** the branch-and-cut's time hardly moves with m; labeling, faster at m = 1 and 2, slows down with each row and is behind at m = 10.
+- **Caveat:** v0.1.0, v0.2.0 and the preprint's first version may report a suboptimal tour as optimal ([known issues](docs/results.md#known-issues)).
 
 ## Usage
 
@@ -100,8 +83,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
 cmake --build build --parallel 4                       # C++ library and ./build/cptp-solve
 ```
 
-Both compile the C++ core on Linux or macOS: a C++23 compiler, CMake 3.25 or
-later, git and network access ([Building](docs/quickref.md#building)).
+Both compile the C++ core on Linux or macOS: a C++23 compiler, CMake 3.25+, git and network access ([Building](docs/quickref.md#building)).
 
 ### Command line
 
@@ -118,8 +100,7 @@ Path: 0 -> 1 -> 3
 Objective: -13  Bound: -13  Gap: 0%  Time: <seconds>s  Nodes: 1
 ```
 
-The objective is travel cost minus collected profit, so a negative one is a
-gain. `--source` and `--target` turn a tour into an s–t path.
+`--source` and `--target` turn a tour into an s–t path.
 
 ### Python
 
@@ -150,9 +131,7 @@ add_executable(app main.cpp)
 target_link_libraries(app PRIVATE cptp)
 ```
 
-More in the [quick reference](docs/quickref.md) (instance formats included),
-[options](docs/options.md) and [C++ reference](docs/cpp.md) pages; working on
-cptp: [DEVELOPMENT.md](https://github.com/spoorendonk/cptp/blob/main/DEVELOPMENT.md).
+More: [quick reference](docs/quickref.md) (instance formats included), [options](docs/options.md), [C++ reference](docs/cpp.md); working on cptp: [DEVELOPMENT.md](https://github.com/spoorendonk/cptp/blob/main/DEVELOPMENT.md).
 
 ## Citing
 
@@ -160,8 +139,7 @@ Cite the paper for the method and the archived release for the code:
 
 ```bibtex
 @misc{spoorendonk2026cptp,
-  title        = {An open, reproducible branch-and-cut for the capacitated
-                  profitable tour problem: a component study},
+  title        = {An open, reproducible branch-and-cut for the capacitated profitable tour problem: a component study},
   author       = {Spoorendonk, Simon},
   year         = {2026},
   eprint       = {2607.04497},
@@ -171,8 +149,7 @@ Cite the paper for the method and the archived release for the code:
 }
 
 @software{spoorendonk2026cptpsoftware,
-  title     = {cptp: a branch-and-cut solver for the Capacitated Profitable
-               Tour Problem},
+  title     = {cptp: a branch-and-cut solver for the Capacitated Profitable Tour Problem},
   author    = {Spoorendonk, Simon},
   year      = {2026},
   version   = {0.2.0},
@@ -181,10 +158,8 @@ Cite the paper for the method and the archived release for the code:
 }
 ```
 
-The concept DOI resolves to the latest release; its Zenodo page lists each
-version's own DOI, which pins one tree and one set of results. GitHub's *Cite
-this repository* reads
-[`CITATION.cff`](https://github.com/spoorendonk/cptp/blob/main/CITATION.cff).
+- The concept DOI resolves to the latest release; its Zenodo page lists each version's own DOI.
+- GitHub's *Cite this repository* reads [`CITATION.cff`](https://github.com/spoorendonk/cptp/blob/main/CITATION.cff).
 
 ## License
 

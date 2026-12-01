@@ -30,13 +30,13 @@ model is on the [front page](https://spoorendonk.dk/cptp/#problem).
 | [Surrogate capacity cuts](#several-capacity-rows) | `capacity_cut_surrogate` | `false` | bool |
 | [Rows of labeling bounds](#several-capacity-rows) | `labeling_rows` | `first` | `first`, `all`, `surrogate`, `vector` |
 
-Notation, for one capacity row: $V'$ are the customers ($V$ without the depot
-0, and without the target $t$ of an s–t path), $d(S) = \sum_{i \in S} d_i$,
-$o(e)$ is the end of $e \in \delta(S)$ outside $S$, and $Q' = Q - d_0\,(-\,d_t)$
-is the capacity left after the terminals, which GLM-type cuts weigh 0.
-$\varepsilon$ is `separation_tol` (0.1). $UB$ is the least of `cutoff` and the
-warm start's objective before the tree, and HiGHS's upper limit in it; every
-test "$> UB$" below is $> UB + 10^{-6}$.
+Notation, for one capacity row:
+
+- $V'$: the customers ($V$ without the depot 0, and without the target $t$ of an s–t path); $d(S) = \sum_{i \in S} d_i$.
+- $o(e)$: the end of $e \in \delta(S)$ outside $S$.
+- $Q' = Q - d_0\,(-\,d_t)$: the capacity left after the terminals, which GLM-type cuts weigh 0.
+- $\varepsilon$: `separation_tol` (0.1).
+- $UB$: before the tree, the least of `cutoff` and the warm start's objective; in it, HiGHS's upper limit. Every test "$> UB$" below is $> UB + 10^{-6}$.
 
 ## Separation round
 
@@ -141,10 +141,9 @@ for the spi_max_seeds (50) most violated seeds {i, j}:
         add Σ_{v∈S} y_v ≤ |S| − 1 if violated by > ε and not implied by a cut above
 ```
 
-LB is exact Held–Karp dynamic programming, $O(2^{|S|} |S|^2)$. SPI need
-`all_pairs_bounds true`. They are a variant of García's (2009)
-node-incompatibility inequalities, rooted in the shortest-path bounds of Aneja
-et al. (1983); the Held–Karp bound is cptp's own.
+- LB is exact Held–Karp dynamic programming, $O(2^{|S|} |S|^2)$.
+- SPI need `all_pairs_bounds true`.
+- A variant of García's (2009) node-incompatibility inequalities, rooted in the shortest-path bounds of Aneja et al. (1983); the Held–Karp bound is cptp's own.
 
 ## Cross-row lifted cover
 
@@ -199,10 +198,9 @@ for each bounded row k and customer v:
     if 2·dist_k(s, v) − d^k_v > Q_k (tour), or dist_k(s, v) + dist_k(t, v) − d^k_v > Q_k (path): y_v ← 0
 ```
 
-With `labeling_join load`, $lb_e$ is raised to the join of the labels at $u$
-and $v$ whose loads together fit $Q$ ($+\,d_0$ for a tour). $\mathrm{dist}_k$
-is a least-demand path (Dijkstra); that reachability test is always on. The
-best seed's UB only prunes the warm start's own local-search graph.
+- With `labeling_join load`, $lb_e$ is raised to the join of the labels at $u$ and $v$ whose loads together fit $Q$ ($+\,d_0$ for a tour).
+- $\mathrm{dist}_k$ is a least-demand path (Dijkstra); that reachability test is always on.
+- The best seed's UB only prunes the warm start's own local-search graph.
 
 ## Sweep and chain fixing
 
@@ -237,10 +235,9 @@ when the strategy fires and the node LP is optimal:
         if L is finite and z_LP − c̄·x* + L > UB: fix y_i = 1
 ```
 
-`adaptive` fires on each UB improvement and, counting from its second run,
-stops for good after two runs in a row with under 5 fixings; `root_only` fires on the first UB,
-`on_ub_improvement` on every one, `periodic` every `rc_fixing_interval` (100)
-calls. A hyperplane column's reduced cost is folded into the $y_i$ it sums.
+- `adaptive`: fires on each UB improvement; counting from its second run, stops for good after two runs in a row with under 5 fixings.
+- `root_only`: on the first UB; `on_ub_improvement`: on every one; `periodic`: every `rc_fixing_interval` (100) calls.
+- A hyperplane column's reduced cost is folded into the $y_i$ it sums.
 
 ## Warm-start heuristic
 

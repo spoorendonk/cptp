@@ -1,12 +1,10 @@
 # Solver options
 
-Every option is a `--key value` pair on `cptp-solve` and `python -m cptp`, and
-a `("key", "value")` tuple in Python's `Model.solve` (which takes the source
-and target from the problem); an option not given has the default below on
-every interface. Which capacity rows the row-aware options use is on the
-[method](method.md#several-capacity-rows) page. The block below is
-`cptp-solve --help`, word for word: a test fails when the two differ, and
-`cmake --build build --target cptp_options_doc_update` rewrites it.
+- Every option is a `--key value` pair on `cptp-solve` and `python -m cptp`, and a `("key", "value")` tuple in Python's `Model.solve` (which takes the source and target from the problem).
+- The defaults below hold on every interface.
+- Which capacity rows the row-aware options use: [Method](method.md#several-capacity-rows).
+
+The block is `cptp-solve --help`, word for word.
 
 <!-- cptp-solve --help: begin -->
 ```text
