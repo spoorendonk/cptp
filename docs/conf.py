@@ -16,10 +16,24 @@ import re
 import shutil
 import struct
 import subprocess
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
+from pygments.lexers.shell import BashLexer
+from pygments.token import (
+    Comment,
+    Keyword,
+    Name,
+    Operator,
+    Punctuation,
+    Text,
+    Whitespace,
+    _TokenType,
+    is_token_subtype,
+)
 from sphinx.application import Sphinx
+from sphinx.environment import BuildEnvironment
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -106,7 +120,15 @@ extensions = [
     "autoapi.extension",
     "sphinx_llms_txt",
     "sphinxext.opengraph",
+    "sphinxcontrib.pseudocode",
 ]
+
+# The method page's {pcode} blocks: pseudocode.js typesets them with MathJax
+# 3's tex2chtml, which MathJax 4 (Sphinx 8's default) no longer has, and the
+# extension names each block's element by its number, so numfig is on (and
+# only those blocks are numbered: see _name_pseudocode and _number_only_pseudocode).
+mathjax_path = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+numfig = True
 
 html_theme = "furo"
 # Furo shows it in the sidebar, under the logo.
@@ -227,8 +249,62 @@ def _describe_landing_page(
     context["metatags"] += f'<meta name="description" content="{html.escape(SUMMARY)}" />\n'
 
 
+class CommandBashLexer(BashLexer):
+    """Pygments' bash lexer, also marking command names and options.
+
+    The command at the start of each command (after a newline, `;`, `|`,
+    `&&`, `||`, `$(`, `do`, `then` ...) becomes Name.Function, and a word
+    such as `--flag` or `-f` Name.Attribute; everything else is BashLexer's.
+    Register it as `bash` in setup(): `app.add_lexer("bash", CommandBashLexer)`.
+    """
+
+    name = "Bash (commands)"
+    _STARTS = {"&&", "||", ";", "|", "&", "(", "{", "$(", "`", "do", "then", "else", "elif"}
+    _STARTS |= {"if", "while", "until", "!"}
+    _FLAG = re.compile(r"--?[A-Za-z][\w.-]*")
+
+    def get_tokens_unprocessed(
+        self, text: str, stack: Iterable[str] = ("root",)
+    ) -> Iterator[tuple[int, _TokenType, str]]:
+        start = True
+        for index, token, value in super().get_tokens_unprocessed(text, stack):
+            if is_token_subtype(token, Whitespace) or is_token_subtype(token, Comment):
+                start = start or "\n" in value
+            elif value in self._STARTS and token in (Operator, Punctuation, Keyword):
+                start = True
+            elif start:
+                start = False
+                if token is Text:
+                    token = Name.Function
+            elif token is Text and self._FLAG.fullmatch(value):
+                token = Name.Attribute
+            yield index, token, value
+
+
+def _name_pseudocode(app: Sphinx, doctree: Any) -> None:
+    """Give each {pcode} block an id: numfig numbers only nodes that have one."""
+    std = app.env.domains.standard_domain
+    for node in doctree.findall():
+        if std.get_enumerable_node_type(node) == "pseudocode" and not node["ids"]:
+            doctree.set_id(node)
+
+
+def _number_only_pseudocode(app: Sphinx, env: BuildEnvironment) -> list[str]:
+    """Drop every number numfig gave but the pseudocode blocks' (no "Fig. 1").
+
+    Runs after Sphinx's own env-get-updated handler, which assigns them.
+    """
+    for numbers in env.toc_fignumbers.values():
+        for figtype in [k for k in numbers if k != "pseudocode"]:
+            del numbers[figtype]
+    return []
+
+
 def setup(app: Sphinx) -> None:
     app.connect("html-page-context", _describe_landing_page, priority=400)
+    app.connect("doctree-read", _name_pseudocode)
+    app.connect("env-get-updated", _number_only_pseudocode, priority=900)
+    app.add_lexer("bash", CommandBashLexer)
 
 
 myst_enable_extensions = ["dollarmath", "amsmath"]

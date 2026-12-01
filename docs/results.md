@@ -39,7 +39,10 @@ fixes and not rerun, reports these instances proven optimal within 3600 s (rows 
 ## Reproduce
 
 ```bash
-# --cpus and taskset: the published runs' CPU pinning; use CPUs you have
+# Multi-capacity table, from the committed benchmarks/multicap-*.csv
+python benchmarks/multicap_table.py
+
+# Multi-capacity table, rerun (--cpus and taskset: the published runs' CPU pinning; use CPUs you have)
 cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 mkdir -p runs
 python benchmarks/run_multicap.py --configs t1 --cpus 0 --out runs/multicap-bc.csv
@@ -51,7 +54,8 @@ for algo in PWDefault PWBucket; do
   taskset -c 0,1 benchmarks/run_pathwyse_reference.sh --algo $algo --time-limit 600 --out runs/multicap-$algo.csv $targets
 done
 python benchmarks/multicap_table.py --bc runs/multicap-bc.csv --pwdefault runs/multicap-PWDefault.csv --pwbucket runs/multicap-PWBucket.csv
-```
 
-`benchmarks/cptp.csv` and `benchmarks/ablation.csv` come from
-`benchmarks/run_benchmarks.sh` and `benchmarks/run_ablation.sh`.
+# Preprint table, rerun: the rows of benchmarks/cptp.csv and benchmarks/ablation.csv
+benchmarks/run_benchmarks.sh
+benchmarks/run_ablation.sh
+```

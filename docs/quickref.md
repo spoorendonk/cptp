@@ -2,17 +2,39 @@
 
 How to call cptp, as a command or a library, and what it prints.
 
-| Need | Entry point |
-|---|---|
-| Build the CLI | `cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF && cmake --build build --parallel 4`, then `./build/cptp-solve` (Linux or macOS; git and network access; [Building](#building)) |
-| Install for Python | `pip install git+https://github.com/spoorendonk/cptp` (compiles the C++ core: C++23 compiler, CMake 3.25+), then `import cptp` and the `cptp` command |
-| Solve a file | `./build/cptp-solve <instance> --time_limit 60 --output_flag false`, or `cptp <instance> --time_limit 60` after `pip install` |
-| Options, defaults, output lines, exit status | `./build/cptp-solve --help` (on stdout), `cptp --help`, [Options](options.md) |
-| Solve from arrays | `cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity, ...)` |
-| Solve a file in Python, any option | `model = cptp.Model(); model.set_problem(cptp.load(path)); model.solve([("time_limit", "60")])` |
-| Use from C++ | `FetchContent` or `add_subdirectory`, then `target_link_libraries(app PRIVATE cptp)`; [C++ reference](cpp.md) has the CMake file and an example |
-| API reference | [C++](https://spoorendonk.dk/cptp/cpp.html), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/index.html) |
-| All the docs as text | <https://spoorendonk.dk/cptp/llms.txt>, <https://spoorendonk.dk/cptp/llms-full.txt> |
+```bash
+# Build the CLI: ./build/cptp-solve (Linux or macOS; git and network access; see Building)
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
+cmake --build build --parallel 4
+
+# Install for Python: import cptp, and the cptp command (compiles the C++ core: C++23 compiler, CMake 3.25+)
+pip install git+https://github.com/spoorendonk/cptp
+
+# Solve a file
+./build/cptp-solve tests/data/tiny4.txt --time_limit 60 --output_flag false
+cptp tests/data/tiny4.txt --time_limit 60
+
+# Options, defaults, output lines, exit status (on stdout; also the Options page)
+./build/cptp-solve --help
+cptp --help
+```
+
+```python
+import cptp
+
+# Solve from arrays
+result = cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity)
+
+# Solve a file in Python, any option
+model = cptp.Model()
+model.set_problem(cptp.load("tests/data/tiny4.txt"))
+result = model.solve([("time_limit", "60")])
+```
+
+```cmake
+# Use from C++: FetchContent (or add_subdirectory), then link the target; the C++ reference has the CMake file and an example
+target_link_libraries(app PRIVATE cptp)
+```
 
 - **Data.** Nodes `0..n-1`, the depot node 0 unless set; undirected edges `(i, j)`; one demand row of `n` values, or `m` rows with one capacity each.
 - **Output.** `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path), then `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`; the objective is travel cost minus profit, so negative is a gain.
@@ -27,6 +49,8 @@ How to call cptp, as a command or a library, and what it prints.
 - **Silent: a numeric-file arc with tail > head** is dropped; list each edge once with tail < head, or both ways.
 - **Silent: a TSPLIB file without profits**, such as a plain CVRP one, loads with every profit 0.
 - **Silent: a non-integer TSPLIB `CAPACITY`** is cut short: `100.5` reads as 100, and `1e5` as 1 (`1e18`, out of range, is rejected).
+
+Reference: [C++](cpp.md), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/index.html); all the docs as text: <https://spoorendonk.dk/cptp/llms.txt>, <https://spoorendonk.dk/cptp/llms-full.txt>.
 
 ## Instance formats
 
