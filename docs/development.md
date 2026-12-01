@@ -87,8 +87,10 @@ The options target rewrites only the block between the two marker comments in
 ## Documentation site
 
 The site at <https://spoorendonk.dk/cptp/> is built with Sphinx from `docs/`:
-`docs/index.md` pulls in the README, and next to it are this page, the
-results, the options, a C++ reference (Doxygen XML of the user-facing headers, rendered by
+`docs/index.md` pulls in the README from its `docs:start` marker and puts its
+own figure between the `figure:start` and `figure:end` markers. Next to it are
+the quick reference, the options, the instance formats, the results, the
+method, this page, a C++ reference (Doxygen XML of the user-facing headers, rendered by
 Breathe) and a Python reference (sphinx-autoapi, read statically from
 `python/cptp/` and the committed `_cptp.pyi`, so the extension is not
 compiled). It also writes `llms.txt` and `llms-full.txt`. Build it with
@@ -150,8 +152,8 @@ whenever a solve has more than one thread; `python -m cptp` defaults to
 branch-and-bound tree, with cptp's separators and labeling parallel inside it
 instead. On a small set (six SPPRCLIB instances and their two-row multicap
 versions, three seeds, `threads=4`, Mac mini) the parallel search took a median
-0.81 of the serial tree's time (IQR 0.62–0.91) and reached the same optima
-([#154]). The callbacks are safe under it ([#152], [#153]).
+0.81 of the serial tree's time (IQR 0.62–0.91) and reached the same optima.
+The callbacks are safe under it.
 
 With more than one thread, its result depends on timing: node counts,
 statistics and, among tied optima, the tour can differ between runs with the
@@ -179,45 +181,3 @@ TSAN_OPTIONS=symbolize=0 ./build-tsan/cptp_tests "[parallel-stress]"
 symbolize the addresses afterwards with `atos -o` if one shows up. No
 HiGHS-internal suppressions are needed (2026-11-18, HiGHS v1.16).
 
-## Where the defaults come from
-
-The README's [Several capacity rows](https://spoorendonk.dk/cptp/#several-capacity-rows) table
-gives each component's default; these issues hold the work and the
-measurements behind them:
-
-| Component | Issues |
-|---|---|
-| Formulation, reachability fixing, primal heuristics on every row | [#90] |
-| Capacity cuts per row (`capacity_cut_rows`) | [#91], measured on [#99] |
-| Surrogate capacity cuts (`capacity_cut_surrogate`) | [#112], left off by [#113] |
-| Multistar/GLM on the largest min-cut side (`multistar_largest_side`) | [#168] |
-| Cross-row lifted cover w-GLMs (`enable_xcover`) | [#166] |
-| Labeling bounds per row (`labeling_rows`) | [#101]–[#103], measured on [#104] and [#115] |
-| Labeling join and 2-cycle elimination (`labeling_join`, `labeling_2cycle`) | [#144] |
-| Branching hyperplanes per row (`branch_hyper`) | [#100] |
-| Root cut loop limits (`root_sepa_rounds`, `root_sepa_stall`) | [#150] |
-
-Cross-capacity inequalities, which combine rows, were studied in a literature
-write-up ([#105], on [#86]); surrogate capacity cuts closed none of the root gap
-at m = 2, 5 and 10 ([#113]). Further work on cross-row cuts is on [#146].
-
-[#86]: https://github.com/spoorendonk/cptp/issues/86
-[#90]: https://github.com/spoorendonk/cptp/issues/90
-[#91]: https://github.com/spoorendonk/cptp/issues/91
-[#99]: https://github.com/spoorendonk/cptp/issues/99
-[#100]: https://github.com/spoorendonk/cptp/issues/100
-[#101]: https://github.com/spoorendonk/cptp/issues/101
-[#103]: https://github.com/spoorendonk/cptp/issues/103
-[#104]: https://github.com/spoorendonk/cptp/issues/104
-[#105]: https://github.com/spoorendonk/cptp/issues/105
-[#112]: https://github.com/spoorendonk/cptp/issues/112
-[#113]: https://github.com/spoorendonk/cptp/issues/113
-[#115]: https://github.com/spoorendonk/cptp/issues/115
-[#144]: https://github.com/spoorendonk/cptp/issues/144
-[#146]: https://github.com/spoorendonk/cptp/issues/146
-[#150]: https://github.com/spoorendonk/cptp/issues/150
-[#152]: https://github.com/spoorendonk/cptp/issues/152
-[#153]: https://github.com/spoorendonk/cptp/issues/153
-[#154]: https://github.com/spoorendonk/cptp/issues/154
-[#166]: https://github.com/spoorendonk/cptp/issues/166
-[#168]: https://github.com/spoorendonk/cptp/issues/168

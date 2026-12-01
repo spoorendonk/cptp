@@ -8,7 +8,7 @@ PathWyse's PWDefault and PWBucket (multicap-PWDefault.csv and
 multicap-PWBucket.csv, written by compare_pathwyse.py).
 
     python benchmarks/multicap_table.py                  # print the table
-    python benchmarks/multicap_table.py --check docs/results.md
+    python benchmarks/multicap_table.py --check README.md docs/results.md
 
 --check compares the table between each file's results markers with the
 generated one and exits 1, naming the file, when they differ. --bc and the

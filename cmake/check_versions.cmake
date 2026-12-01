@@ -1,6 +1,7 @@
 # The version_sync ctest test (CMakeLists.txt): CMake's project(VERSION) is
 # the one source of cptp's version, and pyproject.toml, CITATION.cff and the
-# README's software citation each say the same. Bump them together at a
+# README's software citation and FetchContent tag each say the same. A tag
+# names a release only once it is pushed, so bump them together at a
 # release. They name Zenodo's concept DOI, not the version's, which Zenodo
 # issues only after the tag.
 #
@@ -28,6 +29,7 @@ endfunction()
 check_version(pyproject.toml "version" "^version = \"([^\"]*)\"$")
 check_version(CITATION.cff "version" "^version: \"([^\"]*)\"$")
 check_version(README.md "BibTeX version" "^ +version += {([^}]*)},?$")
+check_version(README.md "FetchContent tag" "^ +GIT_TAG +v([^ )]*)\\)$")
 
 if(mismatches)
     message(FATAL_ERROR "CMakeLists.txt's project(VERSION) is ${VERSION}, "

@@ -27,7 +27,8 @@ def solve(
     The options that choose which capacity rows each component uses
     (capacity_cut_rows, capacity_cut_surrogate, labeling_rows, labeling_join,
     labeling_2cycle) are not arguments here: pass them to Model.solve. The
-    README's "Several capacity rows" lists them with their defaults.
+    docs' Method page, under "Several capacity rows", lists them with their
+    defaults.
 
     Args:
         num_nodes: Number of nodes in the graph.

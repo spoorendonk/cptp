@@ -2,9 +2,28 @@
 
 Every option is a `--key value` pair on `cptp-solve`, the same pair on
 `python -m cptp`, and a `("key", "value")` tuple in Python's `Model.solve`
-(where the source and target are set on the problem instead). The
-block below is `cptp-solve --help`, word for word: a test fails when the two
-differ, and `cmake --build build --target cptp_options_doc_update` rewrites it.
+(where the source and target are set on the problem instead). The ones most
+often set:
+
+| Option | What it does |
+|---|---|
+| `time_limit` | Wall-clock limit in seconds, preprocessing included |
+| `threads` | Threads for HiGHS and for cptp's own parallel work |
+| `random_seed` | Seed for HiGHS and the heuristics |
+| `output_flag` | Log to the console (`true` on `cptp-solve` and in `Model.solve`, `false` in `python -m cptp` and `cptp.solve`) |
+| `cutoff` | Only tours at or below it are accepted (Infeasible if none); set it to a known optimum to prove it optimal |
+| `parallel` | HiGHS's parallel tree search; `off` for a reproducible solve with more than one thread |
+
+A key cptp does not know goes to HiGHS (`cptp-solve --highs_help` lists
+HiGHS's options); presolve stays off. With more than one thread, node counts
+and, among tied optima, the tour can differ between runs with the same seed;
+`parallel off` or `threads 1` gives the same run every time. Which capacity
+rows the row-aware options use is on the [method](method.md#several-capacity-rows)
+page.
+
+The block below is `cptp-solve --help`, word for word: a test fails when the
+two differ, and `cmake --build build --target cptp_options_doc_update` rewrites
+it.
 
 <!-- cptp-solve --help: begin -->
 ```text

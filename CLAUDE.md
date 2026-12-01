@@ -12,11 +12,30 @@
 <!-- wcp-declined: cf8d0fc1773f Type Conversions -->
 <!-- wcp-declined: 7e7de94f1273 Testing Bindings -->
 <!-- wcp-declined: 9070a09f6181 LSP -->
+## Quick reference
+
+From a fresh clone; the gate's own blocks are under `## Build & Test`.
+
+```bash
+cmake -B build -G Ninja && cmake --build build -j$(nproc)    # configure and build, tests included
+ctest --test-dir build --output-on-failure -j$(nproc)        # the local gate's suite
+./build/cptp-solve tests/data/tiny4.txt --output_flag false  # Objective: -11
+uv sync                                                      # venv: the package, dev and docs groups
+uv run python -m cptp tests/data/tiny4.txt                   # Objective: -11.0
+uv run --only-group docs sphinx-build -W -b html docs build/docs/html  # the docs site (doxygen on PATH)
+ctest --test-dir build -R 'benchmark_smoke|results_table'    # benchmark smoke, results table check
+uv run python benchmarks/multicap_table.py                   # the results table
+```
+
+Results live in `benchmarks/*.csv` (the multi-capacity runs in
+`benchmarks/multicap-*.csv`, from `benchmarks/run_multicap.py` and
+`benchmarks/compare_pathwyse.py`); `docs/results.md` describes them.
+
 # Project: cptp
 
 Capacitated Profitable Tour Problem solver. Branch-and-cut solver for the CPTP following Jepsen et al. (2014). Also solves open s–t path variants. MIP backend is HiGHS with custom callbacks for user cut separation and domain propagation; hyperplane branching goes through auxiliary integer columns.
 
-This file (and `AGENTS.md`, a link to it) is for working on cptp. To use cptp as a command or a library, read the README's "For agents" section instead.
+This file (and `AGENTS.md`, a link to it) is for working on cptp. To use cptp as a command or a library, read `docs/quickref.md` (the site's Quick reference) instead.
 
 ## Build & Test
 

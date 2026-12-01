@@ -1,14 +1,10 @@
-```{include} ../README.md
-:relative-docs: docs/
-:relative-images:
-:end-before: <!-- docs/index.md leaves out the docs badge -->
-```
+# cptp
 
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
-:start-after: <!-- docs badge ends -->
-:end-before: <!-- docs/index.md puts the docs site's problem figure here. -->
+:start-after: <!-- docs:start -->
+:end-before: <!-- figure:start -->
 ```
 
 % Drawn by figures/make_tour.py from a cptp solve; one copy per colour mode.
@@ -38,15 +34,18 @@ within the vehicle's capacity.
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
-:start-after: <!-- docs/index.md puts the docs site's problem figure here. -->
+:start-after: <!-- figure:end -->
 ```
 
 ```{toctree}
 :hidden:
 
+quickref
 options
+formats
 results
-development
+method
 cpp
 autoapi/cptp/index
+development
 ```

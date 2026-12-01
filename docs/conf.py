@@ -179,8 +179,8 @@ html_static_path = [
 html_favicon = "figures/favicon.svg"
 
 # The site in a sentence: the landing page's description in link previews and
-# search results, and llms.txt's summary. The page's own first paragraph,
-# which they would take otherwise, is the README's badge row.
+# search results, and llms.txt's summary: one sentence, where the page's own
+# first paragraph, which they would take otherwise, is the README's intro.
 SUMMARY = (
     "cptp is a branch-and-cut solver for the Capacitated Profitable Tour Problem, "
     "with its open s-t path variant and several capacity rows: a C++ library, "

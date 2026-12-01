@@ -238,7 +238,8 @@ if(CPTP_BUILD_TESTS)
     if(CPTP_SCRIPT_PYTHON_OK EQUAL 0)
         add_test(NAME results_table
             COMMAND ${CPTP_TEST_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/multicap_table.py
-                --check ${CMAKE_CURRENT_SOURCE_DIR}/docs/results.md)
+                --check ${CMAKE_CURRENT_SOURCE_DIR}/README.md
+                    ${CMAKE_CURRENT_SOURCE_DIR}/docs/results.md)
         add_test(NAME benchmark_smoke
             COMMAND ${CMAKE_COMMAND}
                 -DPYTHON=${CPTP_TEST_PYTHON}
