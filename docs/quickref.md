@@ -2,6 +2,8 @@
 
 How to call cptp, as a command or a library, and what it prints.
 
+## Terminal
+
 ```bash
 # Build the CLI, ./build/cptp-solve, tied to this CPU
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
@@ -24,6 +26,12 @@ cptp path/to/instance.txt --time_limit 60
 cptp --help
 ```
 
+- **Output.** `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path), then `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`; the objective is travel cost minus profit, so negative is a gain.
+- **`cptp-solve` exits** 0 with a solution (optimal, feasible or at a limit); 1 without one, or on bad arguments or a bad instance file.
+- **`cptp` (`python -m cptp`) exits** the same, but 2 on its own usage errors (argparse), and prints `No feasible solution found (status: ...)` instead of the Tour and Objective lines.
+
+## Python
+
 ```python
 import cptp
 
@@ -36,21 +44,9 @@ model.set_problem(cptp.load("path/to/instance.txt"))
 result = model.solve([("time_limit", "60")])
 ```
 
-Use from C++: link the target `cptp`; the [C++ reference](cpp.md#using-it-from-cmake) has the CMake file and an example.
+## C++
 
-- **Data.** Nodes `0..n-1`, the depot node 0 unless set; undirected edges `(i, j)`; one demand row of `n` values, or `m` rows with one capacity each.
-- **Output.** `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path), then `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`; the objective is travel cost minus profit, so negative is a gain.
-- **`cptp-solve` contract.** Exits 0 with a solution (optimal, feasible or at a limit); 1 without one, or on bad arguments or a bad instance file.
-- **`cptp` (`python -m cptp`) contract.** The same, but exits 2 on its own usage errors (argparse, e.g. `--threads abc`) and prints `No feasible solution found (status: ...)` instead of the Tour and Objective lines.
-- **Python result.** `SolveResult` has `status`, `objective`, `bound`, `gap` (a fraction), `tour` (a NumPy array: a tour repeats the depot at its end, an s–t path ends at the target) and `has_solution()`, false when a limit came before any solution.
-- **Reproducible runs.** `threads 1` (or `parallel off`) gives the same run every time only with `heu_lpg_budget_ms 0` (the default) and when the solve ends before its time limit.
-- **An unknown option** goes to HiGHS, which skips it and prints its own error even with `--output_flag false`; the solve goes on.
-- **Silent: a non-numeric value for a numeric HiGHS option** (`--mip_rel_gap abc`) is skipped without a word under `--output_flag false`.
-- **Silent: an unknown `branch_hyper` mode** becomes `off`, with a warning only in the log.
-- **Silent: `enable_spi true`** without `all_pairs_bounds true` adds no SPI separator.
-- **Silent: a numeric-file arc with tail > head** is dropped; list each edge once with tail < head, or both ways.
-- **Silent: a TSPLIB file without profits**, such as a plain CVRP one, loads with every profit 0.
-- **Silent: a non-integer TSPLIB `CAPACITY`** is cut short: `100.5` reads as 100, and `1e5` as 1 (`1e18`, out of range, is rejected).
+Link the target `cptp`: the [C++ reference](cpp.md#using-it-from-cmake) has the CMake file and an example.
 
 Reference: [C++](cpp.md), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/index.html); all the docs as text: <https://spoorendonk.dk/cptp/llms.txt>, <https://spoorendonk.dk/cptp/llms-full.txt>.
 

@@ -85,7 +85,7 @@ uv run --only-group docs sphinx-build -W -b html docs build/docs/html
 
 ## Releases
 
-- The version has one source, `project(VERSION)` in `CMakeLists.txt`. `pyproject.toml`, `CITATION.cff`, the README's software citation and its FetchContent `GIT_TAG` repeat it; the ctest test `version_sync` fails when one differs, so bump them together.
+- The version has one source, `project(VERSION)` in `CMakeLists.txt`. `pyproject.toml`, `CITATION.cff`, the README's software citation and the FetchContent `GIT_TAG` in `docs/cpp.md` repeat it; the ctest test `version_sync` fails when one differs, so bump them together.
 - Zenodo mints a version's DOI only after its tag, so the README's citation and `CITATION.cff` carry the concept DOI. Once the version's DOI exists, add it to `CITATION.cff`'s list of earlier versions (no test checks it).
 
 ## Parallel tree search

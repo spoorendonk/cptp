@@ -78,9 +78,6 @@ Details, and the capacity rows each step uses: [Method](docs/method.md).
 
 ```bash
 pip install git+https://github.com/spoorendonk/cptp    # Python package and cptp command
-git clone https://github.com/spoorendonk/cptp && cd cptp
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
-cmake --build build --parallel 4                       # C++ library and ./build/cptp-solve
 ```
 
 ### Command line
@@ -115,21 +112,7 @@ result = cptp.solve(4, edges, costs, profits, demands, capacity=7.0)
 print(result.objective, result.tour.tolist())  # -11.0 [0, 1, 2, 0]
 ```
 
-### C++
-
-```cmake
-set(CMAKE_CXX_STANDARD 23)                     # cptp's headers need it
-set(CPTP_BUILD_TESTS OFF CACHE BOOL "" FORCE)  # else it fetches Catch2
-include(FetchContent)
-FetchContent_Declare(cptp
-    GIT_REPOSITORY https://github.com/spoorendonk/cptp.git
-    GIT_TAG        v0.2.0)
-FetchContent_MakeAvailable(cptp)
-add_executable(app main.cpp)
-target_link_libraries(app PRIVATE cptp)
-```
-
-More: [quick reference](docs/quickref.md) (portable builds, instance formats), [options](docs/options.md), [C++ reference](docs/cpp.md); working on cptp: [DEVELOPMENT.md](https://github.com/spoorendonk/cptp/blob/main/DEVELOPMENT.md).
+More: [quick reference](docs/quickref.md) (builds, instance formats), [options](docs/options.md), [C++ reference](docs/cpp.md); working on cptp: [DEVELOPMENT.md](https://github.com/spoorendonk/cptp/blob/main/DEVELOPMENT.md).
 
 ## Citing
 
