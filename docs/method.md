@@ -162,15 +162,16 @@ $$ x(E(H)) + \sum_{j=1}^{q} x(e_j) - y(H) \le \frac{q-1}{2}, \qquad e_1, \dots, 
 \begin{algorithm}
 \caption{Comb}
 \begin{algorithmic}
-\For{each level $\lambda$, the distinct values of $y$ over the support nodes, descending}
-  \For{each node $v$ with $y_v = \lambda$ not in a handle found at this level}
-    \State $H \gets$ the component of $v$ over the edges with $0 < x_e < \lambda$
-    \State $D \gets$ the edges of $\delta(H)$ with $x_e \ge \lambda$
+\State $G \gets$ the support graph: edges with $x_e > \varepsilon$, nodes on one with $y_v > \varepsilon$
+\For{each level, the nodes of $G$ by $y$ descending, a new level where $y$ drops by $> 10^{-7}$}
+  \For{each node $v$ of the level not in a component $H$ (before cleanup) found at this level}
+    \State $\lambda \gets y_v$; $H \gets$ the component of $v$ over the edges of $G$ with $x_e < \lambda$
+    \State $D \gets$ the edges of $G$ in $\delta(H)$ with $x_e \ge \lambda$
     \If{$|D| \ge 3$}
       \Repeat
         \State drop from $H$ each node inside $H$ that two teeth of $D$ hit
         \State add to $H$ each node outside $H$ that two teeth of $D$ with a kept inside end hit
-        \State $D \gets$ the edges of $\delta(H)$ with $x_e \ge \lambda$
+        \State $D \gets$ the edges of $G$ in $\delta(H)$ with $x_e \ge \lambda$
       \Until{$H$ is unchanged, or after 10 rounds}
       \If{$H$ is unchanged, $|H| \ge 3$ and $|D| \ge 3$ is odd}
         \State add the comb $(H, D)$ if violated by $> \varepsilon$
@@ -342,7 +343,7 @@ $$ lb_e = \min\{ f(u) + c_e + b(v),\ f(v) + c_e + b(u) \} + p_0\,[\text{tour}] $
         \EndIf
       \EndFor
     \Else
-      \For{each open edge $\{i, j\}$ (and alike $\{k, a\}$)}
+      \For{each open edge $\{i, j\}$ (and alike $\{k, a\}$), skipping on a tour an edge that meets $\{a, i\}$ at the depot (no bound)}
         \If{$\min\{f(a) + b(j),\ f(j) + b(a)\} + c_{ai} - p_i + c_{ij} + p_0\,[\text{tour}] > UB$}
           \State fix $x_{ij} = 0$
         \EndIf
@@ -431,7 +432,7 @@ $$ c^\top x \ge z_{LP} - \bar c^\top x^* + \bar c^\top x \quad \text{for every }
   \State $\quad$ \textit{LP threshold}: in edge order, edges with $\bar x_e > 0.1$ or both ends active ($s$, $t$, $\bar y > 0.5$, or an end of an edge taken before)
   \State $\quad$ \textit{RINS}: the incumbent's edges and edges with $\bar x_e > 0.1$; LP threshold before an incumbent
   \State $\quad$ \textit{neighbourhood}: edges with $\bar x_e > 0.3$ and all edges among their ends, $s$ and $t$
-  \For{$r = 1, \ldots,$ \texttt{heu\_lpg\_deterministic\_restarts} (32), on graph $r \bmod |\mathit{graphs}|$, until \texttt{heu\_lpg\_budget\_ms} have passed (0, the default: no limit, deterministic)}
+  \For{$r = 0, \ldots,$ \texttt{heu\_lpg\_deterministic\_restarts} (32) $- 1$, on graph $r \bmod |\mathit{graphs}|$ (graph 0 first), until \texttt{heu\_lpg\_budget\_ms} have passed (0, the default: no limit, deterministic)}
     \State order $\gets$ customers by $\bar y$ descending (ties by profit/demand) on a graph's first restart, else shuffled
     \State $R \gets$ cheapest insertion in that order, then \Call{LocalSearch}{} (1000 iterations) and 8 kicks as above
   \EndFor

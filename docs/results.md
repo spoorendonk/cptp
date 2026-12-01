@@ -54,8 +54,6 @@ for algo in PWDefault PWBucket; do
   taskset -c 0,1 benchmarks/run_pathwyse_reference.sh --algo $algo --time-limit 600 --out runs/multicap-$algo.csv $targets
 done
 python benchmarks/multicap_table.py --bc runs/multicap-bc.csv --pwdefault runs/multicap-PWDefault.csv --pwbucket runs/multicap-PWBucket.csv
-
-# Preprint table, rerun: the rows of benchmarks/cptp.csv and benchmarks/ablation.csv
-benchmarks/run_benchmarks.sh
-benchmarks/run_ablation.sh
 ```
+
+`benchmarks/cptp.csv` and `benchmarks/ablation.csv` (a row per run) are the archived output of `benchmarks/run_benchmarks.sh` and `benchmarks/run_ablation.sh`.

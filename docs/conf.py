@@ -27,6 +27,7 @@ from pygments.token import (
     Name,
     Operator,
     Punctuation,
+    String,
     Text,
     Whitespace,
     _TokenType,
@@ -249,36 +250,78 @@ def _describe_landing_page(
     context["metatags"] += f'<meta name="description" content="{html.escape(SUMMARY)}" />\n'
 
 
+class _CommandState:
+    """Where CommandBashLexer is in a command line, token by token."""
+
+    STARTS = {"&&", "||", ";", "|", "&", "(", "{", "do", "then", "else", "elif"}
+    STARTS |= {"if", "while", "until", "!"}
+    FLAG = re.compile(r"--?[A-Za-z][\w.-]*")
+    NAME = re.compile(r"[A-Za-z_]\w*")
+
+    def __init__(self) -> None:
+        self.start = True  # the next word is a command
+        self.assigning = False  # in a leading VAR=value, the command after it
+        self.outer: list[bool] = []  # `assigning` outside each open $( or backtick
+        self.backtick = False
+
+    def mark(self, token: _TokenType, value: str) -> _TokenType:
+        """The token to show for BashLexer's `token`."""
+        if is_token_subtype(token, Whitespace) or is_token_subtype(token, Comment):
+            self.start = self.start or "\n" in value
+            self.assigning = False  # a blank ends VAR=value; `start` is still set
+        elif self._nest(token, value):
+            pass
+        elif value in self.STARTS and token in (Operator, Punctuation, Keyword):
+            self.start, self.assigning = True, False
+        elif self.assigning:
+            pass
+        elif self.start and token is Name.Variable and self.NAME.fullmatch(value):
+            self.assigning = True  # VAR=value: still before the command
+        elif self.start:
+            self.start = False
+            return Name.Function if token is Text else token
+        elif token is Text and self.FLAG.fullmatch(value):
+            return Name.Attribute
+        return token
+
+    def _nest(self, token: _TokenType, value: str) -> bool:
+        """Open or close a `$(...)` or backtick substitution, else False."""
+        opens = (token is Keyword and value == "$(") or (
+            token is String.Backtick and not self.backtick
+        )
+        closes = (token is Keyword and value == ")" and bool(self.outer)) or (
+            token is String.Backtick and self.backtick
+        )
+        if token is String.Backtick:
+            self.backtick = not self.backtick
+        if opens:
+            self.outer.append(self.assigning)
+            self.start, self.assigning = True, False
+        elif closes:
+            # A command follows only a substitution inside an assignment.
+            self.start = self.assigning = self.outer.pop() if self.outer else False
+        return opens or closes
+
+
 class CommandBashLexer(BashLexer):
     """Pygments' bash lexer, also marking command names and options.
 
     The command at the start of each command (after a newline, `;`, `|`,
-    `&&`, `||`, `$(`, `do`, `then` ...) becomes Name.Function, and a word
-    such as `--flag` or `-f` Name.Attribute; everything else is BashLexer's.
-    Register it as `bash` in setup(): `app.add_lexer("bash", CommandBashLexer)`.
+    `&&`, `||`, `do`, `then` ..., after leading `VAR=value` assignments, and
+    inside `$(...)` and backticks) becomes Name.Function, and a word such as
+    `--flag` or `-f` Name.Attribute; everything else, text and offsets
+    included, is BashLexer's. Register it as `bash` in setup():
+    `app.add_lexer("bash", CommandBashLexer)`.
     """
 
     name = "Bash (commands)"
-    _STARTS = {"&&", "||", ";", "|", "&", "(", "{", "$(", "`", "do", "then", "else", "elif"}
-    _STARTS |= {"if", "while", "until", "!"}
-    _FLAG = re.compile(r"--?[A-Za-z][\w.-]*")
 
     def get_tokens_unprocessed(
         self, text: str, stack: Iterable[str] = ("root",)
     ) -> Iterator[tuple[int, _TokenType, str]]:
-        start = True
+        state = _CommandState()
         for index, token, value in super().get_tokens_unprocessed(text, stack):
-            if is_token_subtype(token, Whitespace) or is_token_subtype(token, Comment):
-                start = start or "\n" in value
-            elif value in self._STARTS and token in (Operator, Punctuation, Keyword):
-                start = True
-            elif start:
-                start = False
-                if token is Text:
-                    token = Name.Function
-            elif token is Text and self._FLAG.fullmatch(value):
-                token = Name.Attribute
-            yield index, token, value
+            yield index, state.mark(token, value), value
 
 
 def _name_pseudocode(app: Sphinx, doctree: Any) -> None:

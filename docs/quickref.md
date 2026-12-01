@@ -10,9 +10,9 @@ cmake --build build --parallel 4
 # Install for Python: import cptp, and the cptp command (compiles the C++ core: C++23 compiler, CMake 3.25+)
 pip install git+https://github.com/spoorendonk/cptp
 
-# Solve a file
-./build/cptp-solve tests/data/tiny4.txt --time_limit 60 --output_flag false
-cptp tests/data/tiny4.txt --time_limit 60
+# Solve a file (<instance>: your path, e.g. tests/data/tiny4.txt in a clone)
+./build/cptp-solve <instance> --time_limit 60 --output_flag false
+cptp <instance> --time_limit 60
 
 # Options, defaults, output lines, exit status (on stdout; also the Options page)
 ./build/cptp-solve --help
@@ -27,7 +27,7 @@ result = cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity)
 
 # Solve a file in Python, any option
 model = cptp.Model()
-model.set_problem(cptp.load("tests/data/tiny4.txt"))
+model.set_problem(cptp.load("<instance>"))
 result = model.solve([("time_limit", "60")])
 ```
 
