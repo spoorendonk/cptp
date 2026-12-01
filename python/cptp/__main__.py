@@ -1,6 +1,7 @@
 """CLI entry point: python -m cptp <instance> [options]."""
 
 import argparse
+import codecs
 import sys
 from importlib import metadata
 
@@ -43,6 +44,24 @@ def _given_options(args: argparse.Namespace) -> list[tuple[str, str]]:
     if args.verbose:
         options.append(("output_flag", "true"))
     return options
+
+
+def _print_instance(problem: Problem, size: str) -> None:
+    """Print the Instance line, and store the name as the solver's log can write it."""
+    escaped = problem.name.encode("ascii", "backslashreplace").decode("ascii")
+    # Flushed, so that it comes before the solver's log, which the solver writes itself.
+    try:
+        print(f"Instance: {problem.name} {size}", flush=True)
+    except UnicodeEncodeError:  # stdout cannot encode the name
+        print(f"Instance: {escaped} {size}", flush=True)
+    # The solver's log writes the stored name as UTF-8 bytes, past stdout's
+    # encoding and error handler: store it escaped unless stdout is UTF-8.
+    try:
+        utf8 = codecs.lookup(sys.stdout.encoding or "utf-8").name == "utf-8"
+    except LookupError:
+        utf8 = False
+    if not utf8:
+        problem.name = escaped
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -113,12 +132,7 @@ def main(argv: list[str] | None = None) -> int:
 
     mode = "tour" if problem.is_tour else f"path {problem.source} -> {problem.target}"
     size = f"({problem.num_nodes} nodes, {problem.num_edges} edges, {mode})"
-    # Flushed, so that it comes before the solver's log, which the solver writes itself.
-    try:
-        print(f"Instance: {problem.name} {size}", flush=True)
-    except UnicodeEncodeError:  # stdout cannot encode the name
-        problem.name = problem.name.encode("ascii", "backslashreplace").decode("ascii")
-        print(f"Instance: {problem.name} {size}", flush=True)
+    _print_instance(problem, size)
 
     model = Model()
     model.set_problem(problem)

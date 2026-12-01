@@ -481,6 +481,10 @@ def test_cli_prints_name_stdout_encodes(
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith(b"Instance: " + printed + b" (3 nodes, ")
+    # The log, on by default, writes UTF-8 past stdout's encoding: it names the
+    # instance escaped.
+    escaped = name.encode("ascii", "backslashreplace")
+    assert b"Solving " + escaped + b" tour problem with:" in result.stdout
 
 
 def test_cli_log_escapes_name_that_is_not_utf8(named: Callable[[bytes], Path]) -> None:
