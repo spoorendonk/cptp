@@ -448,6 +448,18 @@ def test_cli_name_that_is_not_utf8(named: Callable[[bytes], Path], extra: list[s
     assert result.stdout.startswith(r"Instance: caf\xe9 (3 nodes, ")
 
 
+def test_cli_log_keeps_name_on_utf8_stdout(named: Callable[[bytes], Path]) -> None:
+    """On a UTF-8 stdout, the log names the instance as it is, not escaped."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(named("café".encode()))],
+        capture_output=True,
+        timeout=60,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Solving café tour problem with:" in result.stdout.decode("utf-8")
+
+
 def test_cli_name_on_ascii_stdout(named: Callable[[bytes], Path]) -> None:
     """python -m cptp escapes the characters of a name stdout cannot encode (#211)."""
     result = subprocess.run(

@@ -57,7 +57,8 @@ def _print_instance(problem: Problem, size: str) -> None:
     # The solver's log writes the stored name as UTF-8 bytes, past stdout's
     # encoding and error handler: store it escaped unless stdout is UTF-8.
     try:
-        utf8 = codecs.lookup(sys.stdout.encoding or "utf-8").name == "utf-8"
+        encoding = getattr(sys.stdout, "encoding", None) or "utf-8"  # None: stdout closed
+        utf8 = codecs.lookup(encoding).name == "utf-8"
     except LookupError:
         utf8 = False
     if not utf8:
@@ -77,7 +78,8 @@ def main(argv: list[str] | None = None) -> int:
             "first|all|surrogate|vector, --labeling_join load|min, "
             "--labeling_2cycle true|false; "
             "an unrecognized one goes to HiGHS. "
-            "Output: an Instance line, then 'Tour: 0 -> ... -> 0' ('Path:' for an s-t "
+            "Output: an Instance line, the solver's log (off with --output_flag false), "
+            "then 'Tour: 0 -> ... -> 0' ('Path:' for an s-t "
             "path) and the Objective line (its fields as in cptp-solve --help, two "
             "spaces apart), or 'No feasible solution found (status: ...)'. "
             "Exit status: 0 when the solve ended with a solution (optimal, feasible or "
