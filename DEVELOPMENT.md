@@ -123,8 +123,9 @@ CI. A header added to `CPP_HEADERS` in `docs/conf.py` goes into the workflow's
 The sidebar and `llms.txt` name the version the site was built from, read from
 `git describe` over the release tags: the tag for a build on a tag, or the
 last tag, a `+` and the short commit for a build after it, e.g.
-`v0.2.0+ (ef3532a)`. Without the tags (a shallow clone), `project(VERSION)`
-stands in for the last tag.
+`v0.2.0+ (<hash>)`. Without the tags (a shallow clone), `project(VERSION)`
+stands in for the last tag; outside a cptp checkout (e.g. a source archive
+inside another repository), it is the version.
 
 The version itself has one source, `project(VERSION)` in `CMakeLists.txt`.
 `pyproject.toml`, `CITATION.cff`, the README's software citation and the

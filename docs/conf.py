@@ -28,24 +28,28 @@ def _describe() -> str:
     """The version the site is built from, for the sidebar and llms.txt.
 
     On a release tag, the tag (v0.3.0); after one, the last tag, a "+" and
-    the short commit: v0.2.0+ (ef3532a). The docs workflow checks out the
-    full history, without which git knows no tags: CMakeLists.txt's
-    project(VERSION) then stands in for the tag, and with no git it is the
-    version.
+    the short commit: v0.2.0+ (<hash>). Git is asked only when this checkout
+    is the repository's root, never an enclosing one's. The docs workflow
+    checks out the full history, without which git knows no tags:
+    CMakeLists.txt's project(VERSION) then stands in for the tag, and
+    without git (or outside the cptp repository) it is the version.
     """
     cmake = (ROOT / "CMakeLists.txt").read_text()
     project = re.search(r"project\(cptp VERSION ([0-9.]+)", cmake)
     fallback = f"v{project[1]}" if project else "unknown version"
-    try:
-        described = subprocess.run(
-            ["git", "describe", "--tags", "--match", "v[0-9]*", "--always"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        described = ""
+
+    def git(*args: str) -> str:
+        try:
+            return subprocess.run(
+                ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+            ).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return ""
+
+    top = git("rev-parse", "--show-toplevel")
+    if not top or Path(top).resolve() != ROOT:
+        return fallback
+    described = git("describe", "--tags", "--match", "v[0-9]*", "--always")
     if after := re.fullmatch(r"(.+)-\d+-g([0-9a-f]+)", described):
         return f"{after[1]}+ ({after[2]})"
     if re.fullmatch(r"[0-9a-f]+", described):  # no tag in the history

@@ -44,7 +44,8 @@ test "$> UB$" below is $> UB + 10^{-6}$.
 at the 1st, (1+k)th, (1+2k)th … main-MIP separation callback, k = separation_interval (1):
     T ← Gomory–Hu tree (Gusfield) of the support graph {e : x_e > 1e-6}, rooted at the depot
     run the enabled separators on (x, y, T) in parallel
-    add the max_cuts_per_round (10; 0: all) most violated cuts of them all
+    keep each family's max_cuts_<family> (all) most violated cuts
+    add the max_cuts_per_round (10; 0: all) most violated of those kept
 ```
 
 ## Subtour elimination
@@ -69,8 +70,8 @@ $$ x(\delta(S)) \ge 2k - \frac{2}{r} \sum_{i \in S} d_i (1 - y_i), \qquad k = \l
 C ← the GH-tree cuts on the tree path from each i ∉ {0, t} with y_i > ε to the depot, each without t
 for each S ∈ C and each capacity row, if the cut on S is violated by > ε:
     repeat
-        while dropping a node of S raises the violation by > ε: drop the best one
-        while adding a node adjacent to S (x_e > ε) raises it by > ε: add the best one
+        while dropping some node of S raises the violation by > ε: drop one such node
+        while adding some node ∉ {0, t} adjacent to S (x_e > ε) raises it by > ε: add one
     until S is unchanged
     keep the cut on S
 add the max(5, ⌊n/5⌋) most violated
@@ -154,9 +155,9 @@ bounded rows together (not for each alone), with $z_i = y_i$ in $S$ and
 $z_j = x(\delta(S) \cap \delta(j))$ outside.
 
 ```text
-for S in {minimum-cut and largest sides of each i with y_i > ε} ∪ {V′}:
+for S in {minimum-cut and largest sides of each i ∉ {0, t} with y_i > ε} ∪ {V′}, each without 0 and t:
     K ← nodes j ≠ 0 with z_j > 1e-9
-    for each bounded row k:
+    for each bounded row k with Q_k > 0:
         C ← nodes of K with d^k_i > 0 by (1 − z_i)/d^k_i until d^k(C) > Q_k, made minimal dropping the lowest z first
         α ← sequential lifting of K ∖ C by z descending (exact DP), each α_j = |C| − 1 minus
             the least knapsack value over the bounded rows, i.e. the largest single-row coefficient
@@ -174,17 +175,17 @@ push (s, −p_s, d_s)
 while the queue holds a live label (u, c, q):
     for each edge e = {u, v} (2-cycle: v not the label's predecessor):
         (c′, q′) ← (c + c_e − p_v, q + d_v); skip if q′ > Q
-        if no label at v has cost ≤ c′ and load ≤ q′ (2-cycle: one from u or s, or two from different nodes):
-            kill the labels at v with cost ≥ c′ and load ≥ q′ (2-cycle: from u); push (v, c′, q′)
+        if no label at v has cost ≤ c′ and load ≤ q′ (2-cycle: dominance respects the predecessor):
+            kill the labels at v it dominates; push (v, c′, q′)
 f(v) ← the least cost of a label at v
 ```
 
-Walks may repeat nodes; `labeling_2cycle` forbids $u \to v \to u$, and
-labels then keep their predecessor. $b$ is the same from $t$. If row 1's run
-passes `labeling_max_queue_pops` (10⁶) or the time limit, or finds a
-negative-cost cycle of zero demand, there is no bound and everything that
-needs one is off; a later row's failed run leaves row 1's bound.
-`all_pairs_bounds` runs it from every node, giving $\ell(u, v)$.
+- Walks may repeat nodes; `labeling_2cycle` forbids $u \to v \to u$ (not in the `vector` labeling).
+- $b$ is the same from $t$.
+- If row 1's run passes `labeling_max_queue_pops` (10⁶) or the time limit, or
+  finds a negative-cost cycle of zero demand, there is no bound and everything
+  that needs one is off; a later row whose run fails is left out.
+- `all_pairs_bounds` runs it from every node, giving $\ell(u, v)$; if any run fails, there is no $\ell$.
 
 ## Elimination
 
@@ -209,6 +210,7 @@ best seed's UB only prunes the warm start's own local-search graph.
 at each propagation call:
     if UB improved:                                                            # sweep
         for each open edge e: if lb_e > UB: fix x_e = 0
+        fix y_i = 0 at every node with no open edge
         mark every edge unprocessed
     for each unprocessed edge {a, i} with lower bound ≥ 1: mark it processed  # chain
         with all-pairs bounds, for each open edge {u, v}:
@@ -216,7 +218,7 @@ at each propagation call:
                min ℓ(0, ·) + c_ai + ℓ(·, ·) + c_uv + ℓ(·, 0) + p_0 > UB: fix x_uv = 0
         else, for each open edge {i, j} (and alike {k, a}):
             if f(a) + c_ai − p_i + c_ij + b(j) + p_0 > UB: fix x_ij = 0
-    fix y_i = 0 at every node with no open edge
+    if the chain fixed an edge: fix y_i = 0 at every customer with no open edge
 ```
 
 On an s–t path neither test adds $p_0$, and the all-pairs one uses $s$ at both
@@ -228,10 +230,10 @@ $$ c^\top x \ge z_{LP} - \bar c^\top x^* + \bar c^\top x \quad \text{for every }
 
 ```text
 when the strategy fires and the node LP is optimal:
-    f̄, b̄ ← labelings with edge costs c̄_e and profits −c̄_{y_i}
-    for each open edge e: if z_LP − c̄·x* + lb̄_e > UB: fix x_e = 0
+    f̄, b̄ ← labelings with edge costs c̄_e and profits −c̄_{y_i}, without the 2-cycle rule
+    for each open edge e: if z_LP − c̄·x* + lb̄_e > UB: fix x_e = 0    # lb̄_e from f̄, b̄ without the load join
     if rc_fixing_to_one: for each open customer i:
-        L ← the labeling bound with i forbidden
+        L ← the same labeling bound with i's profit set to −10³⁰
         if L is finite and z_LP − c̄·x* + L > UB: fix y_i = 1
 ```
 
@@ -257,7 +259,7 @@ Kick(R): a deterministic swap kick, or a relocate kick when no swap applies
 ## LP-guided heuristic
 
 ```text
-every heu_lpg_node_interval (200) nodes, with the last LP solution (x̄, ȳ):
+when HiGHS asks for a solution, ≥ heu_lpg_node_interval (200) nodes after the last run, with the last separated LP (x̄, ȳ):
     graphs ← the reduced graphs heu_lpg_strategy (0: all) names:
         LP threshold:  in edge order, edges with x̄_e > 0.1 or both ends active
                        (s, t, ȳ > 0.5, or an end of an edge taken before)
@@ -266,7 +268,7 @@ every heu_lpg_node_interval (200) nodes, with the last LP solution (x̄, ȳ):
     for r = 1 … heu_lpg_deterministic_restarts (32), on graph r mod |graphs|:
         order ← customers by ȳ descending (ties by profit/demand) on a graph's first restart, else shuffled
         R ← cheapest insertion in that order, then LocalSearch (1000 iterations) and 8 kicks as above
-    offer the best R to HiGHS if it beats the incumbent
+    offer the best R to HiGHS if it beats the incumbent and is within the cutoff
 ```
 
 ## Hyperplane branching
@@ -278,11 +280,12 @@ for each hyperplane a_h of the chosen families: add an integer column z_h and th
 HiGHS branches on z_h as on any column: z_h ≤ ⌊z̄_h⌋ or z_h ≥ ⌈z̄_h⌉
 ```
 
-`pairs`: each node $i \ne s$ ($t$ included) with its nearest neighbour
-$j \ne s$, $a = e_i + e_j$, unless $i$ or $j$ is already paired.
-`clusters`: groups of up to 4 nearest customers seeded by descending demand,
-$a_i = d_i$ in the group. `demand`: $a_i = d_i$. `cardinality`: $a_i = 1$.
-`all`: every family. Duplicates and one-term hyperplanes get no column.
+Every family ranges over the nodes other than $s$ ($t$ included).
+
+- `pairs`: each node $i$ with its nearest neighbour $j$, $a = e_i + e_j$, unless $i$ or $j$ is already paired.
+- `clusters`: groups of up to 4 nearest nodes seeded by descending demand, $a_i = d_i$ in the group.
+- `demand`: $a_i = d_i$. `cardinality`: $a_i = 1$. `all`: every family.
+- Duplicates and one-term hyperplanes get no column.
 
 ## Several capacity rows
 
@@ -291,10 +294,10 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 
 | Component | Rows (default, then the options) |
 |---|---|
-| Formulation, heuristics' feasibility | every row |
-| Reachability test, cross-row lifted cover | every bounded row |
-| Rounded capacity, multistar, rounded GLM | every bounded row with $Q_k > 0$; `most_violated`: per set the most violated row's cut; `first`: row 1. `capacity_cut_surrogate` adds the row $\sum_k d^k / Q_k$ to RCI and RGLM |
+| Heuristics' feasibility | every row |
+| Formulation, reachability test, cross-row lifted cover | every bounded row |
+| Rounded capacity, multistar, rounded GLM | every bounded row with $Q_k > 0$; `most_violated`: per set the most violated row's cut; `first`: row 1. `capacity_cut_surrogate` adds the surrogate row $\sum_k d^k / Q_k$ over those rows, when two or more, to RCI and RGLM |
 | Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row |
 | Join of labeling halves, LP-guided tie-break, cluster seeds | row 1 |
-| Demand and cluster hyperplanes | row 1 and each bounded row with $Q_k > 0$, each only when its demands are integer |
+| Demand and cluster hyperplanes | row 1 and each bounded row with $Q_k > 0$, each only when its demands off $s$ are integer |
 | Subtour elimination, comb | none |

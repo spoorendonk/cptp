@@ -18,7 +18,7 @@ How to call cptp, as a command or a library, and what it prints.
 - **Output.** `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path), then `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`; the objective is travel cost minus profit, so negative is a gain.
 - **`cptp-solve` contract.** Exits 0 with a solution (optimal, feasible or at a limit); 1 without one, or on bad arguments or a bad instance file.
 - **`cptp` (`python -m cptp`) contract.** The same, but exits 2 on its own usage errors (argparse, e.g. `--threads abc`) and prints `No feasible solution found (status: ...)` instead of the Tour and Objective lines.
-- **Python result.** `SolveResult` has `status`, `objective`, `bound`, `gap` (a fraction), `tour` (a NumPy array, the depot repeated at its end) and `has_solution()`, false when a limit came before any solution.
+- **Python result.** `SolveResult` has `status`, `objective`, `bound`, `gap` (a fraction), `tour` (a NumPy array: a tour repeats the depot at its end, an s–t path ends at the target) and `has_solution()`, false when a limit came before any solution.
 - **Reproducible runs.** `threads 1` (or `parallel off`) gives the same run every time, for a run that ends before its time limit.
 - **An unknown option** goes to HiGHS, which skips it and prints its own error even with `--output_flag false`; the solve goes on.
 - **Silent: a non-numeric value for a numeric HiGHS option** (`--mip_rel_gap abc`) is skipped without a word under `--output_flag false`.
