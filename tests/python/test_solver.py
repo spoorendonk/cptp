@@ -546,8 +546,45 @@ def test_cli_help() -> None:
     )
     assert result.returncode == 0
     assert "usage: cptp" in result.stdout
-    assert "(default: 600)" in result.stdout
+    # cptp-solve's defaults, not ones of its own (#215).
+    assert "600" not in result.stdout
+    assert "(default: none)" in result.stdout
+    assert "(default: half the hardware threads, rounded up)" in result.stdout
     assert "Exit status" in result.stdout
+
+
+def test_cli_logs_by_default() -> None:
+    """python -m cptp shows the solver's log, as cptp-solve does, after its Instance line."""
+    result = subprocess.run(
+        [*PYTHON, "-m", "cptp", str(DATA_DIR / "tiny4.txt")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("Instance: "), result.stdout
+    log = result.stdout.find(" tour problem with:")
+    assert 0 < log < result.stdout.find("\nTour: "), result.stdout
+
+
+@pytest.mark.parametrize(("verbose", "logged"), [(None, True), (True, True), (False, False)])
+def test_solve_wrapper_logs_as_cptp_solve(
+    capfd: pytest.CaptureFixture[str], verbose: bool | None, logged: bool
+) -> None:
+    """cptp.solve logs by default, as cptp-solve does; verbose=False hides the log (#215)."""
+    edges = np.array([[0, 1], [0, 2], [1, 2]], dtype=np.int32)
+    result = solve(
+        num_nodes=3,
+        edges=edges,
+        edge_costs=np.array([5.0, 3.0, 4.0]),
+        profits=np.array([0.0, 10.0, 8.0]),
+        demands=np.array([0.0, 2.0, 3.0]),
+        capacity=5.0,
+        time_limit=30.0,
+        verbose=verbose,
+    )
+    assert result.has_solution()
+    assert ("Solving instance tour problem with:" in capfd.readouterr().out) == logged
 
 
 def test_cli_version() -> None:

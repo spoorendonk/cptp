@@ -34,7 +34,9 @@ def test_python_quickstart_prints_its_comments() -> None:
         [*PYTHON, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True, timeout=120
     )
     assert result.returncode == 0, result.stderr
-    printed = result.stdout.splitlines()
+    # The solver's log, on by default as in cptp-solve, comes first: the solver
+    # writes it while it runs, and the prints after it.
+    printed = result.stdout.splitlines()[-len(prints) :]
     assert len(printed) == len(prints), result.stdout
     for line, out in zip(prints, printed, strict=True):
         if "  # " in line:

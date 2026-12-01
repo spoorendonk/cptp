@@ -18,9 +18,9 @@ def solve(
     depot: int = 0,
     source: int | None = None,
     target: int | None = None,
-    time_limit: float = 600.0,
+    time_limit: float | None = None,
     num_threads: int | None = None,
-    verbose: bool = False,
+    verbose: bool | None = None,
 ) -> SolveResult:
     """Solve a CPTP instance.
 
@@ -28,7 +28,9 @@ def solve(
     (capacity_cut_rows, capacity_cut_surrogate, labeling_rows, labeling_join,
     labeling_2cycle) are not arguments here: pass them to Model.solve. The
     docs' Method page, under "Several capacity rows", lists them with their
-    defaults.
+    defaults. time_limit, num_threads and verbose left at None take
+    cptp-solve's defaults (cptp-solve --help lists every option with its
+    default).
 
     Args:
         num_nodes: Number of nodes in the graph.
@@ -43,9 +45,12 @@ def solve(
         depot: Depot node index (default 0). Sets source = target = depot (tour).
         source: Source node for s-t path. Overrides depot if set.
         target: Target node for s-t path. Overrides depot if set.
-        time_limit: Time limit in seconds.
-        num_threads: Number of threads.
-        verbose: Print solver output.
+        time_limit: Wall-clock limit in seconds, preprocessing included. None
+            (the default) sets no limit.
+        num_threads: Threads for HiGHS and cptp's own parallel work. None (the
+            default) uses half the hardware threads, rounded up.
+        verbose: Print the solver's log (option output_flag). None (the
+            default) prints it, as cptp-solve does; False hides it.
 
     Returns:
         SolveResult with tour, objective, gap, etc.
@@ -81,10 +86,18 @@ def solve(
         for row, limit in zip(demand_rows, capacities, strict=True):
             model.add_capacity_resource(np.ascontiguousarray(row), float(limit))
 
-    options = [
-        ("time_limit", str(time_limit)),
-        ("output_flag", "true" if verbose else "false"),
-    ]
+    return model.solve(_given_options(time_limit, num_threads, verbose))
+
+
+def _given_options(
+    time_limit: float | None, num_threads: int | None, verbose: bool | None
+) -> list[tuple[str, str]]:
+    """The solver options of the arguments given; the solver's defaults apply to the rest."""
+    options: list[tuple[str, str]] = []
+    if time_limit is not None:
+        options.append(("time_limit", str(time_limit)))
     if num_threads is not None:
         options.append(("threads", str(num_threads)))
-    return model.solve(options)
+    if verbose is not None:
+        options.append(("output_flag", "true" if verbose else "false"))
+    return options

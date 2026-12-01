@@ -33,6 +33,18 @@ def _version() -> str:
         return "unknown (not installed)"
 
 
+def _given_options(args: argparse.Namespace) -> list[tuple[str, str]]:
+    """The solver options of the arguments given; cptp-solve's defaults apply to the rest."""
+    options: list[tuple[str, str]] = []
+    if args.time_limit is not None:
+        options.append(("time_limit", str(args.time_limit)))
+    if args.threads is not None:
+        options.append(("threads", str(args.threads)))
+    if args.verbose:
+        options.append(("output_flag", "true"))
+    return options
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="cptp",
@@ -40,7 +52,8 @@ def main(argv: list[str] | None = None) -> int:
         epilog=(
             "The instance may have m >= 1 capacity rows; a solution satisfies every row. "
             "Any other --key value pair goes to the solver as an option, the same as "
-            "cptp-solve's (cptp-solve --help lists them), e.g. --capacity_cut_rows "
+            "cptp-solve's, with the same defaults (cptp-solve --help lists them), "
+            "e.g. --output_flag false, --capacity_cut_rows "
             "all|most_violated|first, --capacity_cut_surrogate true|false, --labeling_rows "
             "first|all|surrogate|vector, --labeling_join load|min, "
             "--labeling_2cycle true|false; "
@@ -62,16 +75,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", type=int, default=None, help="Override source node")
     parser.add_argument("--target", type=int, default=None, help="Override target node")
     parser.add_argument(
-        "--time_limit", type=float, default=600.0, help="Time limit in seconds (default: 600)"
+        "--time_limit",
+        type=float,
+        default=None,
+        help="Wall-clock limit in seconds, preprocessing included (default: none)",
     )
     parser.add_argument(
         "--threads",
         type=int,
-        default=1,
-        help="Threads for HiGHS and cptp's parallel work (default: 1)",
+        default=None,
+        help="Threads for HiGHS and cptp's own parallel work "
+        "(default: half the hardware threads, rounded up)",
     )
     parser.add_argument(
-        "--verbose", action="store_true", help="Show the solver's log (default: off)"
+        "--verbose",
+        action="store_true",
+        help="Show the solver's log, which is the default; --output_flag false hides it",
     )
 
     args, extra = parser.parse_known_args(argv)
@@ -94,20 +113,17 @@ def main(argv: list[str] | None = None) -> int:
 
     mode = "tour" if problem.is_tour else f"path {problem.source} -> {problem.target}"
     size = f"({problem.num_nodes} nodes, {problem.num_edges} edges, {mode})"
+    # Flushed, so that it comes before the solver's log, which the solver writes itself.
     try:
-        print(f"Instance: {problem.name} {size}")
+        print(f"Instance: {problem.name} {size}", flush=True)
     except UnicodeEncodeError:  # stdout cannot encode the name
         problem.name = problem.name.encode("ascii", "backslashreplace").decode("ascii")
-        print(f"Instance: {problem.name} {size}")
+        print(f"Instance: {problem.name} {size}", flush=True)
 
     model = Model()
     model.set_problem(problem)
 
-    options = [
-        ("time_limit", str(args.time_limit)),
-        ("threads", str(args.threads)),
-        ("output_flag", "true" if args.verbose else "false"),
-    ]
+    options = _given_options(args)
     # Forward extra --key value pairs as solver options (unrecognized ones go to HiGHS)
     i = 0
     while i < len(extra):

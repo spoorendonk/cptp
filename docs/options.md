@@ -1,29 +1,12 @@
 # Solver options
 
-Every option is a `--key value` pair on `cptp-solve`, the same pair on
-`python -m cptp`, and a `("key", "value")` tuple in Python's `Model.solve`
-(where the source and target are set on the problem instead). The ones most
-often set:
-
-| Option | What it does |
-|---|---|
-| `time_limit` | Wall-clock limit in seconds, preprocessing included |
-| `threads` | Threads for HiGHS and for cptp's own parallel work |
-| `random_seed` | Seed for HiGHS and the heuristics |
-| `output_flag` | Log to the console (`true` on `cptp-solve` and in `Model.solve`, `false` in `python -m cptp` and `cptp.solve`) |
-| `cutoff` | Only tours at or below it are accepted (Infeasible if none); set it to a known optimum to prove it optimal |
-| `parallel` | HiGHS's parallel tree search; `off` for a reproducible solve with more than one thread |
-
-A key cptp does not know goes to HiGHS (`cptp-solve --highs_help` lists
-HiGHS's options); presolve stays off. With more than one thread, node counts
-and, among tied optima, the tour can differ between runs with the same seed;
-`parallel off` or `threads 1` gives the same run every time. Which capacity
-rows the row-aware options use is on the [method](method.md#several-capacity-rows)
-page.
-
-The block below is `cptp-solve --help`, word for word: a test fails when the
-two differ, and `cmake --build build --target cptp_options_doc_update` rewrites
-it.
+Every option is a `--key value` pair on `cptp-solve` and `python -m cptp`, and
+a `("key", "value")` tuple in Python's `Model.solve` (which takes the source
+and target from the problem); an option not given has the default below on
+every interface. Which capacity rows the row-aware options use is on the
+[method](method.md#several-capacity-rows) page. The block below is
+`cptp-solve --help`, word for word: a test fails when the two differ, and
+`cmake --build build --target cptp_options_doc_update` rewrites it.
 
 <!-- cptp-solve --help: begin -->
 ```text
@@ -41,9 +24,9 @@ General:
   --source <node>                          Source node (overrides file value)
   --target <node>                          Target node (overrides file value)
                                            If source != target, solves s-t path
-  --cutoff <value>                         Accept only tours at or below value
-                                           (Infeasible if none); a known optimum proves it
-  --time_limit <sec>                       Wall-clock time limit (adjusted for preprocessing)
+  --cutoff <value>                         Accept only tours at or below value (default none)
+                                           (Infeasible if no tour is); a known optimum proves it
+  --time_limit <sec>                       Wall-clock limit, preprocessing included (default none)
   --threads N                              Threads for HiGHS and cptp's own parallel work
                                            (default: half the hardware threads, rounded up)
   --random_seed N                          Random seed for HiGHS and heuristics (default 0)
@@ -71,7 +54,7 @@ Bounds & Preprocessing:
 Propagation:
   --bounds_propagation true/false          Bounds-based domain propagation
                                            (default true, needs bounds)
-  --rc_fixing <strategy>                   Reduced-cost fixing strategy
+  --rc_fixing <strategy>                   Reduced-cost fixing strategy (default adaptive)
                                            off|root_only|on_ub_improvement|periodic|adaptive
   --rc_fixing_interval N                   Interval for periodic strategy (default 100)
   --rc_fixing_to_one true/false            Fix-to-1 for node variables
@@ -81,13 +64,15 @@ Heuristics:
   Warm-start (construction + local search):
   --heu_ws true/false                      Enable warm-start heuristic (default true)
   --heu_ws_ls_max_iter N                   Local search iteration limit (default 1000)
+  --preproc_fast_restarts N                Warm-start construction pool size
+                                           (default 12, raised to the thread count)
 
   LP-guided (B&C callback):
   --heu_lpg true/false                     Enable LP-guided heuristic (default true)
-  --heu_lpg_strategy N                     0=all, 1=LP-threshold, 2=RINS, 3=neighborhood
+  --heu_lpg_strategy N                     0=all (default), 1=LP-threshold, 2=RINS, 3=neighborhood
   --heu_lpg_budget_ms N                    Time budget per callback in ms (default 20)
   --heu_lpg_node_interval N                Callback cadence in B&B nodes (default 200)
-  --heu_lpg_deterministic_restarts N       Fixed restarts per callback
+  --heu_lpg_deterministic_restarts N       Fixed restarts per callback (default 32)
   --heu_lpg_edge_threshold X               LP-threshold edge cutoff (default 0.1)
   --heu_lpg_node_threshold X               LP-threshold node cutoff (default 0.5)
   --heu_lpg_lp_threshold X                 RINS LP edge cutoff (default 0.1)
@@ -101,6 +86,11 @@ Separation (global):
   --separation_tol X                       Fractional separation tolerance (default 0.1)
   --max_cuts_per_round N                   Global cut cap: pool all cuts, sort by
                                            violation, add top N (default 10, 0=unlimited)
+  --max_cuts_<family> N                    One family's cuts per round, most violated first,
+                                           before max_cuts_per_round (default unlimited, as is 0);
+                                           <family>: sec|rci|multistar|comb|rglm|spi. max_cuts_sec
+                                           also caps SEC in HiGHS sub-MIPs, where the default
+                                           is 3 and 0 adds none
   --root_sepa_rounds highs|unlimited|N     Round cap of HiGHS's root cut loop
                                            (default highs: 2*sqrt(log2 tree size); first root pass only)
                                            The loop also ends on a round without cuts, which
@@ -137,14 +127,15 @@ Separation (per cut family):
                                            seed pair (default 40)
 
 Branching:
-  --branch_hyper <mode>                    Hyperplane branching mode
+  --branch_hyper <mode>                    Hyperplane branching mode (default off)
                                            off|pairs|clusters|demand|cardinality|all
                                            One integer column z = a.y per
                                            hyperplane, branched on by HiGHS
 
 HiGHS:
-  Unrecognized --key value pairs are forwarded to HiGHS.
   Presolve is always disabled (cptp requires stable column mapping).
+  --parallel off                           One HiGHS search tree: the same run every time
+                                           (HiGHS's default: parallel when threads > 1)
   --highs_help                             Print all HiGHS options and exit
   --version                                Print cptp-solve and HiGHS versions, then exit
 
@@ -165,55 +156,8 @@ Exit status:
   or a limit or an interrupt came before any solution (the Tour line lists
   no nodes, Gap inf); and on bad arguments or a bad instance file, whose
   message goes to stderr.
+
+Any other --key value pair is passed to HiGHS as a HiGHS option (--highs_help lists
+them); one HiGHS rejects is ignored, with a warning in the log.
 ```
 <!-- cptp-solve --help: end -->
-
-## Defaults the help does not show
-
-- `rc_fixing`: `adaptive`.
-- `heu_lpg_strategy`: `0` (all three neighbourhoods).
-- `heu_lpg_deterministic_restarts`: `32`.
-- `branch_hyper`: `off`.
-- `cutoff`: none.
-- `time_limit`: no limit.
-
-## Options the help does not list
-
-Tuning knobs, accepted like the others:
-
-- `max_cuts_sec`, `max_cuts_rci`, `max_cuts_multistar`, `max_cuts_comb`,
-  `max_cuts_rglm`, `max_cuts_spi`: a cap on one family's cuts per round,
-  most violated first, before `max_cuts_per_round` applies (default: no cap of
-  its own; `0` is no cap too). `max_cuts_sec` also caps the SEC cuts in HiGHS's
-  sub-MIPs, where the default is 3 and `0` adds none.
-- `preproc_fast_restarts`: the size of the warm-start construction pool, at
-  least the thread count (default `12`).
-
-## Options that go to HiGHS
-
-A key cptp does not know goes to HiGHS, and one HiGHS rejects is ignored, with
-a warning in the log. With `output_flag false` there is no log, and a misspelt
-option leaves only HiGHS's own `ERROR: ... Option "<key>" is unknown` line on
-stdout: check for it, or the settings line of a logged run.
-Two HiGHS options that matter here:
-
-- `parallel`: HiGHS's parallel tree search, on (HiGHS's `choose`) whenever a
-  solve has more than one thread. With it, node counts, statistics and, among
-  tied optima, the tour can differ between runs with the same seed;
-  `parallel off` (or `threads 1`) gives a reproducible solve, with cptp's
-  separators and labeling parallel inside one tree instead.
-- `mip_rel_gap`, `mip_abs_gap`: stop at a gap instead of at a proof of
-  optimality.
-
-`presolve` cannot be turned on: cptp needs HiGHS's columns to stay as it built
-them.
-
-## Python
-
-`python -m cptp` sets its own defaults: `time_limit` 600 s, `threads` 1, and
-`output_flag` false (`--verbose` turns it on). It exits 2 on a usage error of
-its own options, and prints a `No feasible solution found (status: ...)` line
-where `cptp-solve` prints an empty `Tour:`. `cptp.solve(...)` takes
-`time_limit` (default 600 s), `num_threads` (default the solver's own, above,
-not 1) and `verbose` (default false) as arguments; any other option goes
-through `Model.solve`.
