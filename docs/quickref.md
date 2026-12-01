@@ -3,21 +3,24 @@
 How to call cptp, as a command or a library, and what it prints.
 
 ```bash
-# Build the CLI, ./build/cptp-solve: tied to this CPU (Release) or portable
+# Build the CLI, ./build/cptp-solve, tied to this CPU
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCPTP_BUILD_TESTS=OFF
-cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPTP_BUILD_TESTS=OFF
+# or, portable:
+#   cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPTP_BUILD_TESTS=OFF
 cmake --build build --parallel 4
 
-# Install for Python: import cptp, and the cptp command; or a portable wheel, from a clone
+# Install for Python: import cptp, and the cptp command
 pip install git+https://github.com/spoorendonk/cptp
-pip install . -C cmake.build-type=RelWithDebInfo
+# or a portable .whl for another machine, from a clone
+pip wheel . -C cmake.build-type=RelWithDebInfo
 
 # Solve a file (path/to/instance.txt: yours, e.g. tests/data/tiny4.txt in a clone)
 ./build/cptp-solve path/to/instance.txt --time_limit 60 --output_flag false
 cptp path/to/instance.txt --time_limit 60
 
-# Options, defaults, output lines, exit status (on stdout; also the Options page)
+# Every option and default, output lines, exit status (on stdout; also the Options page)
 ./build/cptp-solve --help
+# The Python command's own flags
 cptp --help
 ```
 

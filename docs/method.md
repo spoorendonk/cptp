@@ -2,7 +2,9 @@
 
 The formulation and the cuts follow
 [Jepsen et al. (2014)](https://doi.org/10.1016/j.disopt.2014.08.001); the
-model is on the [front page](https://spoorendonk.dk/cptp/#problem).
+model is on the [front page](https://spoorendonk.dk/cptp/#problem). The
+algorithms show each method's core and leave out guards, tolerances, caps and
+bookkeeping, which are in the source.
 
 | Feature | Option | Default | Values |
 |---|---|---|---|
@@ -206,9 +208,10 @@ $N_{seed}$: `spi_max_seeds` (50); $N_{grow}$: `spi_max_grow_candidates` (40); $N
 
 $$ x(\delta(S)) \ge 2 \sum_{i \in S} w_i y_i + 2 \sum_{e \in \delta(S)} w_{o(e)}\, x_e, \qquad w = \alpha / (|C| - 1),\ w_0 = 0 $$
 
-for a lifted cover inequality $\alpha^\top z \le |C| - 1$ valid for all
-bounded rows together (not for each alone), with $z_i = y_i$ in $S$ and
-$z_j = x(\delta(S) \cap \delta(j))$ outside.
+for a lifted cover inequality $\alpha^\top u \le |C| - 1$ over binary node
+indicators $u$: it holds for every set of nodes other than 0 that fits all
+bounded rows together (not for each row alone). The LP point picks the cover and the lifting order
+through $z_i = y_i$ in $S$ and $z_j = x(\delta(S) \cap \delta(j))$ outside.
 
 ```{pcode}
 \begin{algorithm}
@@ -217,7 +220,7 @@ $z_j = x(\delta(S) \cap \delta(j))$ outside.
 \For{each candidate set $S$}
   \State $K \gets$ nodes $j \ne 0$ with $z_j > 10^{-9}$
   \For{each bounded row $k$ with $Q_k > 0$}
-    \State $C \gets$ a minimal cover of row $k$ in $K$; $\alpha_i \gets 1$ on $C$
+    \State $C \gets$ a minimal cover of row $k$ in $K$, skipped unless $|C| \ge 2$; $\alpha_i \gets 1$ on $C$
     \For{$j \in K \setminus C$, by $z_j$ descending}
       \State $\alpha_j \gets$ the largest of its exact single-row lifting coefficients
     \EndFor
@@ -281,7 +284,7 @@ $$ r_k(v) = \mathrm{dist}_k(s, v) + \mathrm{dist}_k(t, v) - d^k_v $$
 Edge elimination: `edge_elimination` (true); node elimination: `edge_elimination_nodes` (true).
 
 - With `labeling_join load`, $lb_e$ is raised to the join of the labels at $u$ and $v$ whose loads together fit $Q$ ($+\,d_0$ for a tour).
-- $\mathrm{dist}_k$ is a least-demand path (Dijkstra), $t = s$ on a tour; that reachability test is always on.
+- $\mathrm{dist}_k(s, v)$ is the least row-$k$ demand of a path from $s$ to $v$, not counting $d^k_s$ (Dijkstra); $t = s$ on a tour; that reachability test is always on.
 - The best seed's UB only prunes the warm start's own local-search graph.
 
 ## Sweep and chain fixing
@@ -302,7 +305,7 @@ except $-\infty$ on a tour where $e$ and $g$ meet at the depot.
 \begin{algorithm}
 \caption{Sweep and chain fixing}
 \begin{algorithmic}
-\For{each propagation call}
+\For{each propagation call, with sweep and chain fixing on}
   \If{$UB$ improved} \Comment{sweep}
     \State fix $x_e = 0$ for every open $e$ with $lb_e > UB$; mark every edge unprocessed
     \State fix $y_i = 0$ at every node with no open edge
@@ -321,11 +324,14 @@ except $-\infty$ on a tour where $e$ and $g$ meet at the depot.
 \end{algorithm}
 ```
 
-On a tour $s = t = 0$.
+Sweep and chain fixing: `bounds_propagation` (true). On a tour $s = t = 0$.
 
 ## Reduced-cost fixing
 
-$$ c^\top x \ge \beta + \bar c^\top x, \quad \beta = z_{LP} - \bar c^\top x^*, \quad \text{for every } x \text{ satisfying the LP rows} $$
+$$ \beta + \bar c^\top x > UB \;\Longrightarrow\; c^\top x > UB, \qquad \beta = z_{LP} - \bar c^\top x^* $$
+
+for every route $x$, with $\bar c$ the node LP's reduced costs as HiGHS passes
+them; each fixing applies a lower bound on $\bar c^\top x$ to this test.
 
 ```{pcode}
 \begin{algorithm}
@@ -333,10 +339,12 @@ $$ c^\top x \ge \beta + \bar c^\top x, \quad \beta = z_{LP} - \bar c^\top x^*, \
 \begin{algorithmic}
 \If{the strategy fires and the node LP is optimal}
   \State $\bar f, \bar b \gets$ labelings with edge costs $\bar c_e$ and profits $-\bar c_{y_i}$, without the 2-cycle rule
-  \State fix $x_e = 0$ for every open edge $e$ with $\beta + \bar{lb}_e > UB$
-  \State fix $y_i = 0$ at every customer with no open edge left
-  \If{fixing to 1 is on}
-    \State fix $y_i = 1$ at every open customer $i$ with $L_i$ finite and $\beta + L_i > UB$
+  \If{the labelings succeed}
+    \State fix $x_e = 0$ for every open edge $e$ with $\beta + \bar{lb}_e > UB$
+    \State fix $y_i = 0$ at every customer with no open edge left
+    \If{fixing to 1 is on}
+      \State fix $y_i = 1$ at every open customer $i$ with $L_i$ finite and $\beta + L_i > UB$
+    \EndIf
   \EndIf
 \EndIf
 \end{algorithmic}
@@ -346,7 +354,7 @@ $$ c^\top x \ge \beta + \bar c^\top x, \quad \beta = z_{LP} - \bar c^\top x^*, \
 Fixing to 1: `rc_fixing_to_one` (false).
 
 - $\bar{lb}_e$: $lb_e$ from $\bar f, \bar b$, without the load join; $L_i$: the same labeling's bound on a whole route, rerun with $i$'s profit set to $-10^{30}$.
-- `adaptive`: fires on each UB improvement; counting from its second run, stops for good after two runs in a row with under 5 fixings.
+- `adaptive`: fires on each UB improvement; counting from its second run, stops for good after two runs in a row that fix under 5 edges to 0 and customers to 1 together.
 - `root_only`: on the first UB; `on_ub_improvement`: on every one; `periodic`: every `rc_fixing_interval` (100) calls.
 - A hyperplane column's reduced cost is folded into the $y_i$ it sums.
 
@@ -362,7 +370,7 @@ Fixing to 1: `rc_fixing_to_one` (false).
   \State $P \gets$ \Call{LocalSearch}{seed} on the edges left after elimination
   \State 8 times, until the time limit: $P' \gets$ \Call{LocalSearch}{Kick($P$)}, and $P \gets P'$ if better
 \EndFor
-\State $UB \gets$ the best of the seeds and every $P$
+\State $UB \gets \min(\text{the best objective of the seeds and every } P,\ \mathit{cutoff})$
 \Function{LocalSearch}{$P$}
   \State up to $I$ times, make the first improving move of 2-opt, or-opt (chains of 1–3), swap (a visited for an unvisited customer), drop, add
 \EndFunction
@@ -395,9 +403,11 @@ $k$: `preproc_fast_restarts` (12); $I$: `heu_ws_ls_max_iter` (1000).
 
 $N$: `heu_lpg_node_interval` (200); strategy: `heu_lpg_strategy` (0: all); $R$: `heu_lpg_deterministic_restarts` (32); $B$: `heu_lpg_budget_ms` (0: no limit, deterministic).
 
-- *LP threshold*: in edge order, edges with $\bar x_e > 0.1$ or both ends active ($s$, $t$, $\bar y > 0.5$, or an end of an edge taken before).
-- *RINS*: the incumbent's edges and edges with $\bar x_e > 0.1$; LP threshold before an incumbent.
-- *Neighbourhood*: edges with $\bar x_e > 0.3$ and all edges among their ends, $s$ and $t$.
+- *LP threshold*: in edge order, edges with $\bar x_e > \theta_e$ or both ends active ($s$, $t$, $\bar y > \theta_n$, or an end of an edge taken before).
+- *RINS*: the incumbent's edges and edges with $\bar x_e > \theta_{lp}$; before an incumbent, LP threshold with $\theta_e = 0.1$, $\theta_n = 0.5$.
+- *Neighbourhood*: edges with $\bar x_e > \theta_s$ and all edges among their ends, $s$ and $t$.
+
+$\theta_e$: `heu_lpg_edge_threshold` (0.1); $\theta_n$: `heu_lpg_node_threshold` (0.5); $\theta_{lp}$: `heu_lpg_lp_threshold` (0.1); $\theta_s$: `heu_lpg_seed_threshold` (0.3).
 
 ## Hyperplane branching
 
