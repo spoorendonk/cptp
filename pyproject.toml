@@ -5,7 +5,7 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "cptp"
 # The same as CMakeLists.txt's project(VERSION); the version_sync test checks.
-version = "0.2.0"
+version = "0.3.0"
 description = "Branch-and-cut solver for the Capacitated Profitable Tour Problem"
 readme = "README.md"
 license = "MIT"
