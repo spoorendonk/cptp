@@ -1,16 +1,14 @@
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/logo-dark.svg">
-  <img src="docs/figures/logo-light.svg" alt="" height="72">
-</picture></p>
-
 # cptp
+
+<!-- docs:start -->
+
+*Capacitated profitable tour problem*
 
 [![Docs](https://img.shields.io/badge/docs-spoorendonk.dk%2Fcptp-0f766e.svg)](https://spoorendonk.dk/cptp/)
 [![arXiv](https://img.shields.io/badge/arXiv-2607.04497-b31b1b.svg)](https://arxiv.org/abs/2607.04497)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20844234.svg)](https://doi.org/10.5281/zenodo.20844234)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/spoorendonk/cptp/blob/main/LICENSE)
 
-<!-- docs:start -->
 cptp solves the Capacitated Profitable Tour Problem, its s–t path variant and
 instances with several capacity rows by branch-and-cut on [HiGHS](https://highs.dev),
 following [Jepsen et al. (2014)](https://doi.org/10.1016/j.disopt.2014.08.001).
