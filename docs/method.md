@@ -330,7 +330,7 @@ Sweep and chain fixing: `bounds_propagation` (true). On a tour $s = t = 0$.
 
 $$ \beta + \bar c^\top x > UB \;\Longrightarrow\; c^\top x > UB, \qquad \beta = z_{LP} - \bar c^\top x^* $$
 
-for every route $x$, with $\bar c$ the node LP's reduced costs as HiGHS passes
+for every route $x$ of the node's subtree, with $\bar c$ the node LP's reduced costs as HiGHS passes
 them; each fixing applies a lower bound on $\bar c^\top x$ to this test.
 
 ```{pcode}
