@@ -86,8 +86,8 @@ That includes the table below, the committed
 [`benchmarks/cptp.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/cptp.csv) and
 [`benchmarks/ablation.csv`](https://github.com/spoorendonk/cptp/blob/main/benchmarks/ablation.csv),
 and the tables of the preprint's first version (arXiv v1, 2026-07-05). They
-have not been rerun. Regenerate any result you rely on with the first
-release after v0.2.0, or later.
+have not been rerun. Regenerate any result you rely on with any release
+after v0.2.0, or with main from 2026-11-18 on.
 
 A third bug, in the same releases and fixed on main on 2026-11-18, left SPI
 without its all-pairs bounds: the
@@ -123,8 +123,10 @@ Its runs: `benchmarks/run_multicap.py` for the branch-and-cut (`--cpus 0` with
 `--configs t1`, `--cpus 0-7` with `--configs p8`). PathWyse's rows come from
 `benchmarks/compare_pathwyse.py` with PathWyse 1.1.0, through
 `benchmarks/run_pathwyse_reference.sh --algo PWDefault` (or `PWBucket`) with
-`--out benchmarks/multicap-<algo>.csv`, on the base and `multicap/` instances;
-each CSV's header comments give the limit and settings its runs used.
+`--time-limit 600 --out benchmarks/multicap-<algo>.csv`, given as targets the
+instance files of the 10 bases above and of their `multicap/` versions (its
+default targets are every SPPRCLIB and Roberti instance); each CSV's header
+comments give the settings its runs used.
 The one-row tables come from
 `run_benchmarks.sh` and `run_ablation.sh`, and the preprint's PathWyse
 comparison from `run_pathwyse_reference.sh` with `compare_pathwyse.sh`.
