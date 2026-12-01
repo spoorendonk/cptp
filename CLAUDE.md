@@ -65,7 +65,7 @@ ctest --test-dir build --output-on-failure -j$(nproc)
   - Any `uv run` (the pre-commit hook's too) re-syncs, and so recompiles, after a change to `pyproject.toml`: run `uv sync` under the build budget before committing one.
   - The editable install snapshots the extension and uv rebuilds only on a `pyproject.toml` change: after changing C++ or `python/bindings.cpp`, run `uv sync --reinstall-package cptp` before the Python suite.
 - Format C++ (every tracked source, as `pre-commit` checks them): `git ls-files -z '*.h' '*.cpp' | xargs -0 clang-format -i`
-- HiGHS is patched with the user-cut and propagator callbacks from `third_party/highs_patch/`. A change there re-patches a pristine HiGHS checkout on the next build; an anchor `apply_patch.cmake` does not find exactly as often as it expects is a configure error. A HiGHS tag bump in `cmake/FetchHiGHS.cmake` needs the `clean` block (FetchContent cannot move the patched tree).
+- HiGHS is patched with the user-cut and propagator callbacks from `third_party/highs_patch/`. A change to a `*.cmake`, `*.h` or `*.cpp` file there re-patches a pristine HiGHS checkout on the next build; an anchor `apply_patch.cmake` does not find exactly as often as it expects is a configure error. A HiGHS tag bump in `cmake/FetchHiGHS.cmake` needs the `clean` block (FetchContent cannot move the patched tree).
 
 ## Development Workflow
 
@@ -90,7 +90,7 @@ Hooks live in `.githooks/` (from [wcp](https://github.com/spoorendonk/wcp), `wcp
   - `clang_format` checks every tracked C++ file; `clang_tidy:<path>` tidies one translation unit as C++23, warnings as errors, one test per source the build compiles (library, CLI, every test program, `python/bindings.cpp` when the bindings are built). `.clang-tidy`'s `HeaderFilterRegex` reports on this repository's headers only.
   - They need clang-format and clang-tidy **22.1.8**, the group's one toolchain version, pinned in `.clang-format-version` and the `dev` group (`uv sync` puts them in `.venv/bin`, which `cmake/Lint.cmake` and the hooks search first). A missing one is a configure warning that drops its tests; one of another major version (or whose `--version` fails) is the same warning, or a configure error when `CI` is set. The version changes only for every repository of the group at once, through the hub.
   - pre-push runs the suite without the `clang_tidy:` tests, then only those the push reaches, through its cached runner. Without Ninja's dependency log, ctest runs them uncached: just the changed units for a push changing only sources, every unit for one changing a header. A `build/` from another generator makes the build block abort ("generator does not match"): run the `clean` block.
-  - A changed header is tidied at push through a one-line stub unit, its includers only when the stub fails, and there is no scheduled full lint: **after a header change, run the whole lint** (`ctest --test-dir build -L lint -j4`).
+  - A changed header is tidied at push through a one-line stub unit, its includers when the stub fails or cannot be made, and there is no scheduled full lint: **after a header change, run the whole lint** (`ctest --test-dir build -L lint -j4`).
 - **No GitHub Actions gate**: the local CI is the gate, and landing never waits on a GitHub run. The one workflow, `docs.yml`, only builds and deploys the docs site: by hand, on a `v[0-9]*` tag, or on a push to `main` that changes the site's sources (shared rule 18's Pages exception). Any other workflow runs at most weekly (`schedule` plus `workflow_dispatch`), never on a push or pull request. Nothing re-checks main after a push, so a `--no-verify` push or one from an ungated clone goes unnoticed unless someone checks `refs/reviews/` by hand: run `wcp init` in every clone.
 - **Shared machine**: pin the local CI to the job budget's CPUs, e.g. `git config hooks.localCiCpus 0-3` (a `taskset -c` list; the blocks' `-j$(nproc)` follows; if `taskset` is missing or cannot pin, the hook warns and runs on every CPU), and push under the machine lock: `xk lock -- git push …`.
 - `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip the one whole-tree reformat.
@@ -101,7 +101,7 @@ The hooks in `.githooks/` are ordinary shell scripts, committed like any file; `
 
 - **Yours to read and edit; keep each one's `# wcp:` line.** It is the digest of the bytes wcp wrote, so `wcp init` refreshes an untouched hook silently and leaves an edited one alone, and `wcp doctor` reports a stale one and one changed on both sides. Edit them when the project needs it, and say so upstream if the default was wrong for everyone.
 - **A clone is not gated until `wcp init` runs in it**: git clones neither hooks nor local config. `wcp doctor` reports an unset `core.hooksPath` as an error.
-- **They call no wcp** (a missing tool would exit 127, which git reads as a refusal, so nobody could commit the fix). They call the project's own toolchain, and fail open there, saying so on stderr.
+- **They call no wcp** (a missing tool would exit 127, which git reads as a refusal, so nobody could commit the fix). They call the project's own toolchain: a missing optional checker is skipped with a note on stderr; a missing build tool (e.g. `cmake`) fails the block and the push.
 - **Never `git push --no-verify` or `git commit --no-verify`** unless explicitly asked. A failing hook is a signal: fix the root cause, or change the hook deliberately and commit that.
 
 ## This Document Carries A Provenance Line
@@ -141,7 +141,7 @@ Without agent teams, implement in the session and review with a fresh subagent; 
 
 **Code you produced gets reviewed before it lands on main.** Run `/code-review` on your own changes (where it is unavailable, a manual review or the group's reviewer stands in) and act on its findings; it is not a formality to report. The pre-push hook is the backstop, not the review.
 
-**Then record the review and push it with the commit**: `pre-push` refuses a trunk update whose tip has no local receipt, unless the push carries it or the remote already holds it (intermediate commits need none):
+**Then record the review and push it with the commit**: `pre-push` refuses a trunk update whose tip has no local receipt, and one whose receipt neither the push carries nor the remote holds (intermediate commits need none):
 
 ```sh
 git update-ref "refs/reviews/$(git rev-parse HEAD)" HEAD
@@ -199,7 +199,7 @@ Data flow: `Problem` → `Model::solve()` → `HiGHSBridge` builds the IP and in
 - Never return raw pointers without an explicit lifetime annotation. Prefer returning by value or `std::shared_ptr`; document ownership on each binding that transfers or shares it.
 - Automatic conversions for standard types (`std::string` ↔ `str`, `std::vector` ↔ `list`); `nb::ndarray` for NumPy.
 - Test bindings from Python with pytest, not from C++.
-- Type stubs `python/cptp/_cptp.pyi` are generated by nanobind's stubgen and committed (mypy and, through `py.typed`, a wheel's users see the real types); `python_stub` fails when the build's copy (`build/python/cptp/`) differs. After changing `python/bindings.cpp`: `cmake --build build --target cptp_python_stub_update`, and commit. Never edit it by hand; ruff skips it, mypy checks it.
+- Type stubs `python/cptp/_cptp.pyi` are generated by nanobind's stubgen and committed (mypy and, through `py.typed`, a wheel's users see the real types); every bindings build regenerates `build/python/cptp/_cptp.pyi`, and `python_stub` fails when the build's copy (`build/python/cptp/`) differs. After changing `python/bindings.cpp`: `cmake --build build --target cptp_python_stub_update`, and commit. Never edit it by hand; ruff skips it, mypy checks it.
 
 ## Reference Correctness
 
@@ -219,7 +219,7 @@ When implementing from papers, pseudocode, or open-source references:
 ### Behavioral
 - **Don't add unrequested features.** Asked for X, deliver X, not X plus "helpful" extras.
 - **Don't refactor surrounding code.** A bug fix doesn't clean up adjacent code.
-- **Don't skip tests to move faster**, even for trivial-seeming changes.
+- **Don't skip tests to move faster**: run the full suite (the `test` block) even for trivial-seeming changes, not only a targeted run.
 - **Don't silently change approach.** If something isn't working, say so.
 
 ### Technical
