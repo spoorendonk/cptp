@@ -44,3 +44,11 @@
   font-weight: 400;
   src: url(../mathjax/output/chtml/fonts/woff-v2/MathJax_Typewriter-Regular.woff) format("woff");
 }
+
+/* Those fonts declare an ascent and a descent of only 0.03em, so a line's
+   baseline falls at its middle and its tall letters rise above its box: keep
+   the caption and the first line of the body clear of the rule above them. */
+.ps-root .ps-algorithm.with-caption > .ps-line:first-child,
+.ps-root .ps-algorithm > .ps-algorithmic {
+  padding-top: 0.3em;
+}
