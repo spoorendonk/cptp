@@ -1,14 +1,14 @@
 """The multi-capacity results table, built from the committed run CSVs.
 
 Each cell gives the instances solved within the time limit and the shifted
-geometric mean time (shift 1 s; an unsolved run counts as the limit), per
+geometric mean time (shift 1 s; an unsolved run counts as its limit), per
 number of capacity rows m and per solver: the branch-and-cut on one thread and
 on eight (benchmarks/multicap-bc.csv, written by run_multicap.py), and
 PathWyse's PWDefault and PWBucket (multicap-PWDefault.csv and
 multicap-PWBucket.csv, written by compare_pathwyse.py).
 
     python benchmarks/multicap_table.py                  # print the table
-    python benchmarks/multicap_table.py --check README.md docs/results.md
+    python benchmarks/multicap_table.py --check docs/results.md
 
 --check compares the table between each file's results markers with the
 generated one and exits 1, naming the file, when they differ. --bc and the
@@ -25,7 +25,7 @@ from collections import defaultdict
 from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
-LIMIT = 600.0  # seconds, the limit every run had
+LIMIT = 600.0  # seconds, PathWyse's limit (its rows do not name one)
 SHIFT = 1.0  # seconds, the shift of the geometric mean
 BC_GAP = 0.01  # percent, HiGHS's default mip_rel_gap
 ROWS = (1, 2, 5, 10)
@@ -52,40 +52,47 @@ def rows_of(set_name: str) -> int:
     return int(match.group(1)) if match else 1
 
 
-def bc_solved(row: dict[str, str]) -> bool:
-    """A branch-and-cut run closed the gap to HiGHS's tolerance within the limit."""
-    return float(row["gap_pct"]) <= BC_GAP and float(row["time_s"]) <= LIMIT
+def bc_time(row: dict[str, str]) -> tuple[float, bool]:
+    """A branch-and-cut run's time and whether it solved: it printed a result,
+    was not stopped or failed, and closed the gap to HiGHS's tolerance within
+    its limit. An unsolved run counts as its limit."""
+    limit = float(row["time_limit"])
+    try:
+        gap, secs = float(row["gap_pct"]), float(row["time_s"])
+    except ValueError:  # no result line
+        return limit, False
+    solved = row["status"] not in ("Killed", "Error") and gap <= BC_GAP and secs <= limit
+    return (secs if solved else limit), solved
 
 
-def pw_solved(row: dict[str, str]) -> bool:
-    """A PathWyse run ended optimal within the limit."""
-    return row["status"] == "Optimal" and float(row["time_s"]) <= LIMIT
+def pw_time(row: dict[str, str]) -> tuple[float, bool]:
+    """A PathWyse run's time and whether it ended optimal within the limit."""
+    solved = row["status"] == "Optimal" and float(row["time_s"]) <= LIMIT
+    return (float(row["time_s"]) if solved else LIMIT), solved
 
 
-def cell(times: list[float | None]) -> str:
-    """'solved, shifted geometric mean' of run times, an unsolved run given as None."""
-    if not times:
+def cell(runs: list[tuple[float, bool]]) -> str:
+    """'solved, shifted geometric mean' of (time, solved) runs."""
+    if not runs:
         return "-"
-    solved = sum(t is not None for t in times)
-    logs = [math.log((t if t is not None else LIMIT) + SHIFT) for t in times]
+    solved = sum(ok for _, ok in runs)
+    logs = [math.log(t + SHIFT) for t, _ in runs]
     mean = math.exp(sum(logs) / len(logs)) - SHIFT
     return f"{solved}, {mean:.1f} s"
 
 
 def table(bc: Path, pw: dict[str, Path]) -> str:
     """The markdown table, one row per m, one column per solver."""
-    times: dict[tuple[str, int], list[float | None]] = defaultdict(list)
+    times: dict[tuple[str, int], list[tuple[float, bool]]] = defaultdict(list)
     by_options = {v: k for k, v in BC_COLUMNS.items()}
     for row in read_rows(bc):
         column = by_options.get(row["options"])
         if column is not None:
-            solved = bc_solved(row)
-            times[column, rows_of(row["set"])].append(float(row["time_s"]) if solved else None)
+            times[column, rows_of(row["set"])].append(bc_time(row))
     for column, algo in PW_COLUMNS.items():
         for row in read_rows(pw[algo]):
             if row["algo"] == algo:
-                solved = pw_solved(row)
-                times[column, rows_of(row["set"])].append(float(row["time_s"]) if solved else None)
+                times[column, rows_of(row["set"])].append(pw_time(row))
 
     columns = [*BC_COLUMNS, *PW_COLUMNS]
     lines = [

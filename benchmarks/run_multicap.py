@@ -13,7 +13,8 @@ result or had to be stopped.
         --time-limit 2 --out /tmp/smoke.csv                 # the benchmark smoke
 
 Every run's wall clock is capped: SIGTERM at the limit plus 10 s, SIGKILL 5 s
-later; a run stopped so is written with status "Killed". The published runs
+later; a run stopped so is written with status "Killed", and one that printed
+no result, or crashed, with "Error". The published runs
 had the machine to themselves, one run at a time, t1 pinned to one physical
 core and p8 to eight (--cpus).
 """
@@ -21,7 +22,9 @@ core and p8 to eight (--cpus).
 import argparse
 import csv
 import io
+import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -71,34 +74,36 @@ def machine() -> str:
                 break
     except OSError:
         pass
-    count = subprocess.run(["nproc"], capture_output=True, text=True).stdout.strip()
-    return f"{model or 'unknown'} {count}T"
+    return f"{model or 'unknown'} {os.cpu_count() or 0}T"
 
 
-def revision() -> str:
-    """The checkout's `git describe`, as the committed rows name the code."""
-    result = subprocess.run(
-        ["git", "-C", str(BENCH), "describe", "--tags", "--always", "--dirty"],
-        capture_output=True,
-        text=True,
-    )
-    return result.stdout.strip() or "unknown"
+def revision(solver: Path) -> str:
+    """The binary's own `git describe`, from `cptp-solve --version`."""
+    result = subprocess.run([str(solver), "--version"], capture_output=True, text=True)
+    match = re.match(r"cptp-solve \S+ \((\S+)\)", result.stdout)
+    return match.group(1) if match else "unknown"
 
 
-def run(command: list[str], limit: float) -> tuple[str, bool]:
-    """A run's stdout, and whether the wall-clock cap stopped it."""
-    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as proc:
+def run(command: list[str], limit: float) -> tuple[str, int | None]:
+    """A run's stdout and exit code, None when the wall-clock cap stopped it.
+
+    The run gets its own process group, which the cap signals whole, so a
+    wrapper's children stop with it.
+    """
+    with subprocess.Popen(
+        command, stdout=subprocess.PIPE, text=True, start_new_session=True
+    ) as proc:
         try:
             out, _ = proc.communicate(timeout=limit + 10)
-            return out, False
+            return out, proc.returncode
         except subprocess.TimeoutExpired:
-            proc.terminate()
+            os.killpg(proc.pid, signal.SIGTERM)
             try:
                 out, _ = proc.communicate(timeout=5)
             except subprocess.TimeoutExpired:
-                proc.kill()
-                out, _ = proc.communicate()
-            return out, True
+                os.killpg(proc.pid, signal.SIGKILL)
+                out, _ = proc.communicate(timeout=5)
+            return out, None
 
 
 def solve(solver: Path, path: Path, options: str, limit: float, cpus: str | None) -> dict[str, str]:
@@ -108,11 +113,17 @@ def solve(solver: Path, path: Path, options: str, limit: float, cpus: str | None
         command = ["taskset", "-c", cpus, *command]
     started = datetime.now().astimezone()
     wall = time.monotonic()
-    out, killed = run(command, limit)
+    out, code = run(command, limit)
     wall = time.monotonic() - wall
     result = RESULT.search(out)
     status = STATUS.findall(out)
     obj, bound, gap, secs, nodes = result.groups() if result else ("", "", "", "", "")
+    if code is None:
+        state = "Killed"
+    elif result is None or not status or code not in (0, 1):
+        state = "Error"  # no result line or report, or a crash: nothing to count
+    else:
+        state = status[-1]
     return {
         "instance": path.stem,
         "set": path.parent.relative_to(INSTANCES).as_posix(),
@@ -122,29 +133,37 @@ def solve(solver: Path, path: Path, options: str, limit: float, cpus: str | None
         "time_s": f"{float(secs) if secs else wall:.3f}",
         "time_limit": f"{limit:g}",
         "bb_nodes": nodes,
-        "status": "Killed" if killed else (status[-1] if status else "Error"),
+        "status": state,
         "timestamp": started.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "options": options,
     }
 
 
 def write_rows(out: Path, rows: list[dict[str, str]]) -> None:
-    """Merge rows into the CSV: same instance, set and options replace, the rest stay."""
+    """Merge rows into the CSV: same instance, set, options and limit replace, the rest stay.
+
+    The file is replaced whole, so a stopped write leaves the old one.
+    """
     comments: list[str] = []
     kept: list[dict[str, str]] = []
     if out.exists():
         lines = out.read_text().splitlines(keepends=True)
         comments = [line for line in lines if line.startswith("#")]
         data = [line for line in lines if not line.startswith("#")]
-        new = {(r["instance"], r["set"], r["options"]) for r in rows}
-        kept = [
-            r for r in csv.DictReader(data) if (r["instance"], r["set"], r["options"]) not in new
-        ]
+        new = {_key(r) for r in rows}
+        kept = [r for r in csv.DictReader(data) if _key(r) not in new]
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=HEADER, lineterminator="\n")
     writer.writeheader()
     writer.writerows([*kept, *rows])
-    out.write_text("".join(comments) + buffer.getvalue())
+    temp = out.with_name(f".{out.name}.tmp")
+    temp.write_text("".join(comments) + buffer.getvalue())
+    os.replace(temp, out)
+
+
+def _key(row: dict[str, str]) -> tuple[str, str, str, str]:
+    """What makes two rows the same run."""
+    return row["instance"], row["set"], row["options"], row["time_limit"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -158,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cpus", help="taskset CPU list to pin each run to, e.g. 0 or 0-7")
     parser.add_argument("--note", default="", help="free text for each row's note column")
     args = parser.parse_args(argv)
+    if "\n" in args.note:
+        parser.error("--note must be one line")
+    args.solve = args.solve.resolve()  # ./cptp-solve runs that file, not one on PATH
 
     if not args.solve.exists():
         print(f"{args.solve}: not found; build cptp-solve first", file=sys.stderr)
@@ -168,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
         print(e, file=sys.stderr)
         return 1
 
-    common = {"machine": machine(), "cptp": revision(), "note": args.note}
+    common = {"machine": machine(), "cptp": revision(args.solve), "note": args.note}
     failed = 0
     for config in args.configs:
         for base, m, path in paths:
