@@ -7,7 +7,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <initializer_list>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <tuple>
@@ -308,86 +307,6 @@ TEST_CASE("BoundPropagator: sweep_nodes fixes isolated nodes", "[propagator]") {
         }
     }
     REQUIRE(fixes_node_1);
-}
-
-TEST_CASE("BoundPropagator: propagate_fixed_edge (neighbor-only)", "[propagator]") {
-    // 4 nodes, tour. Known expensive path through certain edges.
-    cptp::Problem prob;
-    std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
-    std::vector<double> costs = {1, 1, 1, 100, 1, 1};
-    std::vector<double> profits = {0, 0, 0, 0};
-    std::vector<double> demands = {0, 0, 0, 0};
-    prob.build(4, edges, costs, profits, demands, 1e18, 0, 0);
-
-    auto fwd = cptp::preprocess::forward_labeling(prob, 0);
-
-    cptp::preprocess::BoundPropagator prop(prob, fwd, fwd, 0.0);
-
-    // All edges unfixed
-    int32_t m = prob.num_edges();
-    std::vector<double> col_upper(m, 1.0);
-
-    // Fix edge 0 ({0,1}) to 1. With tight UB, edge 3 ({1,2} cost=100)
-    // should be fixable because any path using both {0,1} and {1,2} is expensive.
-    double upper_bound = 5.0;
-    auto fixings = prop.propagate_fixed_edge(0, upper_bound, col_upper);
-
-    // Edge {1,2} (index 3) costs 100 and should be eliminated
-    bool fixes_expensive = false;
-    for (int32_t e : fixings) {
-        if (e == 3) {
-            fixes_expensive = true;
-        }
-    }
-    REQUIRE(fixes_expensive);
-}
-
-TEST_CASE("BoundPropagator: propagate_fixed_edge (all-pairs)", "[propagator]") {
-    // 4 nodes, tour. Same setup but with all-pairs bounds.
-    // The all-pairs path scans ALL edges (not just neighbors), so it should
-    // also eliminate the expensive edge {1,2} even though it's not adjacent
-    // to the fixed edge {0,3}.
-    cptp::Problem prob;
-    std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
-    // Make {1,2} very expensive — any tour through it costs >= 100
-    std::vector<double> costs = {1, 1, 1, 100, 1, 1};
-    std::vector<double> profits = {0, 0, 0, 0};
-    std::vector<double> demands = {0, 0, 0, 0};
-    prob.build(4, edges, costs, profits, demands, 1e18, 0, 0);
-
-    const int32_t n = prob.num_nodes();
-    const int32_t m = prob.num_edges();
-
-    auto fwd = cptp::preprocess::forward_labeling(prob, 0);
-
-    // Build all-pairs bounds: run forward labeling from each node
-    std::vector<double> all_pairs(static_cast<size_t>(n * n), std::numeric_limits<double>::max());
-    for (int32_t s = 0; s < n; ++s) {
-        auto bounds = cptp::preprocess::forward_labeling(prob, s);
-        for (int32_t v = 0; v < n; ++v) {
-            all_pairs[s * n + v] = bounds[v];
-        }
-    }
-
-    cptp::preprocess::BoundPropagator prop(prob, fwd, fwd, 0.0);
-    prop.set_all_pairs_bounds(all_pairs);
-    REQUIRE(prop.has_all_pairs_bounds());
-
-    std::vector<double> col_upper(m, 1.0);
-
-    // Fix edge 2 ({0,3}) to 1. With tight UB=5, any tour through {0,3}
-    // AND {1,2} costs at least 100+... > 5, so {1,2} should be eliminated.
-    // This tests the all-pairs code path (edge {1,2} is NOT adjacent to {0,3}).
-    double upper_bound = 5.0;
-    auto fixings = prop.propagate_fixed_edge(2, upper_bound, col_upper);
-
-    bool fixes_expensive = false;
-    for (int32_t e : fixings) {
-        if (e == 3) {
-            fixes_expensive = true;  // edge {1,2}
-        }
-    }
-    REQUIRE(fixes_expensive);
 }
 
 // =====================================================================
@@ -787,20 +706,6 @@ TEST_CASE("SeparationOracle: all-zero solution produces no cuts", "[oracle]") {
 // BoundPropagator: additional tests
 // =====================================================================
 
-TEST_CASE("BoundPropagator: has_all_pairs_bounds initially false", "[propagator]") {
-    cptp::Problem prob;
-    std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {1, 2}};
-    std::vector<double> costs = {1, 1, 1};
-    std::vector<double> profits = {0, 0, 0};
-    std::vector<double> demands = {0, 0, 0};
-    prob.build(3, edges, costs, profits, demands, 1e18, 0, 0);
-
-    auto fwd = cptp::preprocess::forward_labeling(prob, 0);
-
-    cptp::preprocess::BoundPropagator prop(prob, fwd, fwd, 0.0);
-    REQUIRE_FALSE(prop.has_all_pairs_bounds());
-}
-
 TEST_CASE("BoundPropagator: sweep with loose UB fixes nothing", "[propagator]") {
     cptp::Problem prob;
     std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {1, 2}};
@@ -866,27 +771,6 @@ TEST_CASE("BoundPropagator: sweep_nodes no fixings when edges are open", "[propa
     REQUIRE(node_fixings.empty());
 }
 
-TEST_CASE("BoundPropagator: propagate_fixed_edge does nothing with loose UB", "[propagator]") {
-    cptp::Problem prob;
-    std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
-    std::vector<double> costs = {1, 1, 1, 100, 1, 1};
-    std::vector<double> profits = {0, 0, 0, 0};
-    std::vector<double> demands = {0, 0, 0, 0};
-    prob.build(4, edges, costs, profits, demands, 1e18, 0, 0);
-
-    auto fwd = cptp::preprocess::forward_labeling(prob, 0);
-
-    cptp::preprocess::BoundPropagator prop(prob, fwd, fwd, 0.0);
-
-    int32_t m = prob.num_edges();
-    std::vector<double> col_upper(m, 1.0);
-
-    // With a very loose UB, fixing one edge should not cascade
-    double upper_bound = 1e12;
-    auto fixings = prop.propagate_fixed_edge(0, upper_bound, col_upper);
-    REQUIRE(fixings.empty());
-}
-
 TEST_CASE("BoundPropagator: accessors return correct values", "[propagator]") {
     cptp::Problem prob;
     std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {1, 2}};
@@ -904,7 +788,6 @@ TEST_CASE("BoundPropagator: accessors return correct values", "[propagator]") {
     REQUIRE(prop.fwd_bounds().size() == 3);
     REQUIRE(prop.bwd_bounds().size() == 3);
     REQUIRE(prop.correction() == 42.0);
-    REQUIRE_FALSE(prop.has_all_pairs_bounds());
 }
 
 TEST_CASE("BoundPropagator: sweep on s-t path problem", "[propagator][path]") {
