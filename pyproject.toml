@@ -22,8 +22,6 @@ dev = [
     "clang-format==22.1.8",
     "clang-tidy==22.1.8",
     "mypy>=2.4",
-    # docs/figures/make_tour.py draws the link-preview PNG with it.
-    "pillow>=12.0.0",
     "pytest>=9.1",
     "ruff>=0.17",
 ]

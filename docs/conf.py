@@ -165,7 +165,8 @@ html_baseurl = "https://spoorendonk.dk/cptp/"
 # The site's identity: an accent colour, and a logo and favicon cut from the
 # landing page's figure. figures/make_tour.py draws the figure and the logos
 # in these colours, and the favicon in FAVICON_ACCENT, a teal between them;
-# change them there too.
+# figures/make_card.py paints the link cards' panel in ACCENT_LIGHT. Change
+# them there too.
 ACCENT_LIGHT = "#0f766e"
 ACCENT_DARK = "#2dd4bf"
 # GitHub's mark (Octicons mark-github-16), in the text's colour.
@@ -245,14 +246,17 @@ SUMMARY = (
 )
 
 # Open Graph tags, so that a link to the site shows a card on LinkedIn and
-# elsewhere. The image is a PNG, as they render no SVG; figures/make_tour.py
+# elsewhere. The image is a PNG, as they render no SVG; figures/make_card.py
 # draws it, and its size is read from its PNG header.
 CARD = ROOT / "docs" / "figures" / "tour-card.png"
 CARD_WIDTH, CARD_HEIGHT = struct.unpack(">II", CARD.read_bytes()[16:24])
 ogp_site_url = html_baseurl
 ogp_site_name = "cptp"
 ogp_image = "_static/tour-card.png"
-ogp_image_alt = "The optimal tour of a CPTP instance, its customers sized by profit."
+ogp_image_alt = (
+    "cptp: branch-and-cut for the Capacitated Profitable Tour Problem, "
+    "beside the optimal tour of an instance."
+)
 ogp_custom_meta_tags = (
     f'<meta property="og:image:width" content="{CARD_WIDTH}" />',
     f'<meta property="og:image:height" content="{CARD_HEIGHT}" />',
