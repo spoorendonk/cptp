@@ -686,12 +686,6 @@ void HiGHSBridge::install_propagator() {
         (*edge_costs)[e] = prob_.edge_cost(e);
     }
 
-    // Pre-build profit vector
-    auto profits = std::make_shared<std::vector<double>>(n);
-    for (int32_t i = 0; i < n; ++i) {
-        (*profits)[i] = prob_.profit(i);
-    }
-
     // Capture bounds by value for the propagator lambda (immutable after init)
     auto prop_fwd = fwd_bounds_;
     auto prop_bwd = bwd_bounds_;
@@ -739,7 +733,6 @@ void HiGHSBridge::install_propagator() {
         const int64_t propagator_calls = ++states->propagator_calls;
         const auto propagator_t0 = std::chrono::steady_clock::now();
         const auto& ec = *edge_costs;
-        const auto& pr = *profits;
         const auto& adjacency = *adj;
         auto& proc = *processed_edge;
         int64_t& fixings = stats->propagator_fixings;
@@ -827,7 +820,6 @@ void HiGHSBridge::install_propagator() {
         if (bounds_prop) {
             const auto& apd = *ap;
             const bool have_all_pairs = !apd.empty();
-            const int32_t depot = prob.depot();
             const int64_t chain_before = stats->chain_fixings;
 
             for (int32_t e = 0; e < m; ++e) {
@@ -844,12 +836,6 @@ void HiGHSBridge::install_propagator() {
 
                 if (have_all_pairs) {
                     // All-pairs Trigger B: scan ALL unfixed edges
-                    const double d_depot_a = apd[depot * n + a];
-                    const double d_depot_i = apd[depot * n + i];
-                    const double d_i_depot = apd[i * n + depot];
-                    const double d_a_depot = apd[a * n + depot];
-                    const double cost_ai = ec[e];
-
                     for (int32_t ej = 0; ej < m; ++ej) {
                         if (ej == e) {
                             continue;
@@ -858,32 +844,7 @@ void HiGHSBridge::install_propagator() {
                             continue;
                         }
 
-                        int32_t u = prob.graph().edge_source(ej);
-                        int32_t v = prob.graph().edge_target(ej);
-
-                        // Orientation 1: depot→...→a→i→...→u→v→...→depot
-                        double lb1 = d_depot_a + cost_ai + apd[i * n + u] + ec[ej] +
-                                     apd[v * n + depot] + corr;
-                        // Orientation 2: depot→...→u→v→...→a→i→...→depot
-                        double lb2 = apd[depot * n + u] + ec[ej] + apd[v * n + a] + cost_ai +
-                                     d_i_depot + corr;
-                        // Also try reversed edge orientation (u,v) as (v,u)
-                        double lb3 = d_depot_a + cost_ai + apd[i * n + v] + ec[ej] +
-                                     apd[u * n + depot] + corr;
-                        double lb4 = apd[depot * n + v] + ec[ej] + apd[u * n + a] + cost_ai +
-                                     d_i_depot + corr;
-                        // And reversed fixed edge: depot→...→i→a→...
-                        double lb5 = d_depot_i + cost_ai + apd[a * n + u] + ec[ej] +
-                                     apd[v * n + depot] + corr;
-                        double lb6 = apd[depot * n + u] + ec[ej] + apd[v * n + i] + cost_ai +
-                                     d_a_depot + corr;
-                        double lb7 = d_depot_i + cost_ai + apd[a * n + v] + ec[ej] +
-                                     apd[u * n + depot] + corr;
-                        double lb8 = apd[depot * n + v] + ec[ej] + apd[u * n + i] + cost_ai +
-                                     d_a_depot + corr;
-
-                        double lb = std::min({lb1, lb2, lb3, lb4, lb5, lb6, lb7, lb8});
-
+                        const double lb = preprocess::chain_lower_bound(prob, apd, e, ej, corr);
                         if (lb > ub + 1e-6) {
                             domain.changeBound(HighsBoundType::kUpper, ej, 0.0,
                                                HighsDomain::Reason::unspecified());
@@ -892,42 +853,25 @@ void HiGHSBridge::install_propagator() {
                         }
                     }
                 } else {
-                    // Fallback: neighbor-only scan (original Trigger B)
-                    double cost_a_to_i = f[a] + ec[e] - pr[i];
+                    // Fallback: neighbor-only scan (original Trigger B), the
+                    // edges at either end of the fixed one.
+                    for (const int32_t end : {i, a}) {
+                        for (const auto& [ej, j] : adjacency[end]) {
+                            if (ej == e) {
+                                continue;
+                            }
+                            if (domain.col_upper_[ej] < 0.5) {
+                                continue;
+                            }
 
-                    for (const auto& [ej, j] : adjacency[i]) {
-                        if (ej == e) {
-                            continue;
-                        }
-                        if (domain.col_upper_[ej] < 0.5) {
-                            continue;
-                        }
-
-                        double lb = cost_a_to_i + ec[ej] + b[j] + corr;
-                        if (lb > ub + 1e-6) {
-                            domain.changeBound(HighsBoundType::kUpper, ej, 0.0,
-                                               HighsDomain::Reason::unspecified());
-                            fixings++;
-                            stats->chain_fixings++;
-                        }
-                    }
-
-                    double cost_via_i_return = ec[e] + b[i] - pr[a];
-
-                    for (const auto& [ek, k] : adjacency[a]) {
-                        if (ek == e) {
-                            continue;
-                        }
-                        if (domain.col_upper_[ek] < 0.5) {
-                            continue;
-                        }
-
-                        double lb = f[k] + ec[ek] + cost_via_i_return + corr;
-                        if (lb > ub + 1e-6) {
-                            domain.changeBound(HighsBoundType::kUpper, ek, 0.0,
-                                               HighsDomain::Reason::unspecified());
-                            fixings++;
-                            stats->chain_fixings++;
+                            const double lb =
+                                preprocess::chain_lower_bound_adjacent(prob, f, b, e, ej, corr);
+                            if (lb > ub + 1e-6) {
+                                domain.changeBound(HighsBoundType::kUpper, ej, 0.0,
+                                                   HighsDomain::Reason::unspecified());
+                                fixings++;
+                                stats->chain_fixings++;
+                            }
                         }
                     }
                 }
@@ -1213,12 +1157,13 @@ void HiGHSBridge::install_heuristic_callback() {
     double lpg_node_threshold = heu_lpg_node_threshold_;
     double lpg_lp_threshold = heu_lpg_lp_threshold_;
     double lpg_seed_threshold = heu_lpg_seed_threshold_;
+    double budget_ms = heuristic_budget_ms_;  // 0 = no limit (#217)
     highs_.setCallback(
         [this, heuristic_enabled, cached_x, cached_y, cache_mtx, stats, last_node_count, strategy,
          node_interval, deterministic_restarts, lpg_edge_threshold, lpg_node_threshold,
-         lpg_lp_threshold, lpg_seed_threshold](int callback_type, const std::string& message,
-                                               const HighsCallbackOutput* data_out,
-                                               HighsCallbackInput* data_in, void* /*user_data*/) {
+         lpg_lp_threshold, lpg_seed_threshold, budget_ms](
+            int callback_type, const std::string& message, const HighsCallbackOutput* data_out,
+            HighsCallbackInput* data_in, void* /*user_data*/) {
             if (callback_type == static_cast<int>(HighsCallbackType::kCallbackLogging)) {
                 if (!logger_.enabled()) {
                     return;
@@ -1312,7 +1257,7 @@ void HiGHSBridge::install_heuristic_callback() {
             // budget (#159), less HiGHS's root tasks pending beside a
             // root query (#163).
             heuristic::HeuristicResult result = heuristic::lp_guided_heuristic(
-                prob_, x_lp, y_lp, incumbent, 0.0, strategy, deterministic_restarts,
+                prob_, x_lp, y_lp, incumbent, budget_ms, strategy, deterministic_restarts,
                 static_cast<uint32_t>(current_nodes), lpg_edge_threshold, lpg_node_threshold,
                 lpg_lp_threshold, lpg_seed_threshold,
                 threads_beside_root_tasks(threads_, *pending_root_tasks_));

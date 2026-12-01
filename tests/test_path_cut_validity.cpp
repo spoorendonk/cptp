@@ -17,6 +17,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <random>
 #include <set>
 #include <string>
@@ -298,15 +299,22 @@ EquivalentInstances make_comb_equivalent_instances() {
     return {std::move(tour), std::move(path)};
 }
 
+// The classic comb point (#218), on the tour instance and its depot split:
+// triangles {0,1,2} and {3,4,5} at 1/2, teeth 0-3, 1-4, 2-5 at 1, y = 1 on
+// 0..5 and 0 on customer 6. The depot edges split as
+// x_tour(0,i) = x_path(0,i) + x_path(i,7). Both points satisfy their degree
+// rows, and the comb with handle {0,1,2} (the path's {0,7,1,2}) and those
+// teeth is violated by 1/2.
 EquivalentSample make_comb_equivalent_sample(const EquivalentInstances& inst) {
     EquivalentSample sample;
-    sample.x_tour.assign(inst.tour.num_edges(), 0.02);
-    sample.y_tour.assign(inst.tour.num_nodes(), 0.2);
-    sample.x_path.assign(inst.path.num_edges(), 0.02);
-    sample.y_path.assign(inst.path.num_nodes(), 0.2);
-
-    sample.y_tour[0] = 1.0;
-    sample.y_path[0] = 1.0;
+    sample.x_tour.assign(inst.tour.num_edges(), 0.0);
+    sample.y_tour.assign(inst.tour.num_nodes(), 0.0);
+    sample.x_path.assign(inst.path.num_edges(), 0.0);
+    sample.y_path.assign(inst.path.num_nodes(), 0.0);
+    for (int i = 0; i <= 5; ++i) {
+        sample.y_tour[i] = 1.0;
+        sample.y_path[i] = 1.0;
+    }
     sample.y_path[inst.path.target()] = 1.0;
 
     auto set_tour = [&](int a, int b, double v) {
@@ -320,38 +328,100 @@ EquivalentSample make_comb_equivalent_sample(const EquivalentInstances& inst) {
         sample.x_path[e] = v;
     };
 
-    // Handle H = {terminal, 1,2,3}. Keep depot-split mapping exact:
-    // x_tour(0,i) = x_path(0,i) + x_path(i,7).
-    for (int u : {1, 2, 3}) {
-        set_tour(0, u, 0.9);
-        set_path(0, u, 0.45);
-        set_path(u, 7, 0.45);
+    // Triangle {0,1,2}: the depot edges go to the source and the target copy.
+    set_tour(0, 1, 0.5);
+    set_path(0, 1, 0.5);
+    set_tour(0, 2, 0.5);
+    set_path(2, 7, 0.5);
+    set_tour(1, 2, 0.5);
+    set_path(1, 2, 0.5);
+    // Triangle {3,4,5}.
+    for (auto [a, b] : std::vector<std::pair<int, int>>{{3, 4}, {3, 5}, {4, 5}}) {
+        set_tour(a, b, 0.5);
+        set_path(a, b, 0.5);
     }
-    // Keep outside customers out of the handle while preserving split mapping.
-    for (int u : {4, 5, 6}) {
-        set_tour(0, u, 0.05);
-        set_path(0, u, 0.025);
-        set_path(u, 7, 0.025);
-    }
-    set_path(0, 7, 0.0);
-
-    // Dense inside structure boosts x(E(H)).
-    for (auto [a, b] : std::vector<std::pair<int, int>>{{1, 2}, {1, 3}, {2, 3}}) {
-        set_tour(a, b, 0.85);
-        set_path(a, b, 0.85);
-    }
-
-    // Three disjoint teeth to outside customers.
-    // Keep them below Comb BFS thresholds (0.3/0.5) so outside nodes stay outside
-    // H.
-    set_tour(1, 4, 0.25);
-    set_path(1, 4, 0.25);
-    set_tour(2, 5, 0.25);
-    set_path(2, 5, 0.25);
-    set_tour(3, 6, 0.25);
-    set_path(3, 6, 0.25);
+    // Teeth; the depot tooth 0-3 splits in half over both terminals.
+    set_tour(0, 3, 1.0);
+    set_path(0, 3, 0.5);
+    set_path(3, 7, 0.5);
+    set_tour(1, 4, 1.0);
+    set_path(1, 4, 1.0);
+    set_tour(2, 5, 1.0);
+    set_path(2, 5, 1.0);
 
     return sample;
+}
+
+// x(delta(i)) = 2 y_i, and = y_i at the terminals of a path.
+void require_degree_rows(const cptp::Problem& prob, std::span<const double> x,
+                         std::span<const double> y) {
+    const auto& g = prob.graph();
+    for (int32_t i = 0; i < prob.num_nodes(); ++i) {
+        double degree = 0.0;
+        for (auto e : g.incident_edges(i)) {
+            degree += x[e];
+        }
+        const bool terminal = !prob.is_tour() && (i == prob.source() || i == prob.target());
+        REQUIRE(std::abs(degree - (terminal ? 1.0 : 2.0) * y[i]) <= 1e-12);
+    }
+}
+
+// Every feasible tour through the depot with at least one customer, as
+// incidence vectors; a one-customer tour uses its depot edge twice (x = 2).
+std::vector<IntegerPathSolution> enumerate_feasible_tours(const cptp::Problem& prob) {
+    const auto& g = prob.graph();
+    const int32_t n = prob.num_nodes();
+    const int32_t m = prob.num_edges();
+    const int32_t depot = prob.source();
+
+    std::vector<IntegerPathSolution> out;
+    std::vector<bool> visited(n, false);
+    std::vector<int32_t> path_nodes{depot};
+    std::vector<int32_t> path_edges;
+    visited[depot] = true;
+
+    auto push_tour = [&](int32_t closing_edge) {
+        double demand_sum = 0.0;
+        for (int32_t node : path_nodes) {
+            demand_sum += prob.demand(node);
+        }
+        if (demand_sum > prob.capacity() + 1e-9) {
+            return;
+        }
+        IntegerPathSolution sol;
+        sol.x_values.assign(m, 0.0);
+        sol.y_values.assign(n, 0.0);
+        for (int32_t e : path_edges) {
+            sol.x_values[e] += 1.0;
+        }
+        sol.x_values[closing_edge] += 1.0;
+        for (int32_t node : path_nodes) {
+            sol.y_values[node] = 1.0;
+        }
+        out.push_back(std::move(sol));
+    };
+
+    std::function<void(int32_t)> dfs = [&](int32_t u) {
+        for (int32_t e : g.incident_edges(u)) {
+            const int32_t v = g.other_endpoint(e, u);
+            if (v == depot && u != depot) {
+                push_tour(e);
+                continue;
+            }
+            if (visited[v]) {
+                continue;
+            }
+            visited[v] = true;
+            path_nodes.push_back(v);
+            path_edges.push_back(e);
+            dfs(v);
+            path_edges.pop_back();
+            path_nodes.pop_back();
+            visited[v] = false;
+        }
+    };
+    dfs(depot);
+    return out;
 }
 
 std::vector<EquivalentSample> build_equivalent_samples(const EquivalentInstances& inst,
@@ -561,11 +631,7 @@ double compute_comb_lhs(const cptp::Problem& prob, std::span<const double> x,
         }
     }
     for (const auto& [a, b] : teeth) {
-        const bool a_in = in_handle[a] != 0;
-        const bool b_in = in_handle[b] != 0;
-        REQUIRE(a_in != b_in);
-        const int32_t out = a_in ? b : a;
-        lhs -= y[out];
+        REQUIRE((in_handle[a] != 0) != (in_handle[b] != 0));
     }
     return lhs;
 }
@@ -590,24 +656,27 @@ double compute_comb_lhs_path_split(const cptp::Problem& prob, std::span<const do
         }
         lhs += x[e];
     }
+    // A tooth at the depot is the merged edge: both terminal copies.
     for (const auto& [a, b] : teeth) {
-        const int32_t e = edge_index(prob, a, b);
-        REQUIRE(e >= 0);
-        lhs += x[e];
+        REQUIRE((in_handle[a] != 0) != (in_handle[b] != 0));
+        if (a == source || b == source) {
+            const int32_t other = a == source ? b : a;
+            const int32_t e_s = edge_index(prob, source, other);
+            const int32_t e_t = edge_index(prob, other, target);
+            REQUIRE(e_s >= 0);
+            REQUIRE(e_t >= 0);
+            lhs += x[e_s] + x[e_t];
+        } else {
+            const int32_t e = edge_index(prob, a, b);
+            REQUIRE(e >= 0);
+            lhs += x[e];
+        }
     }
     for (int32_t i = 0; i < n; ++i) {
         if (i == target || !in_handle[i]) {
             continue;
         }
         lhs -= y[i];
-    }
-    for (const auto& [a, b] : teeth) {
-        const bool a_in = in_handle[a] != 0;
-        const bool b_in = in_handle[b] != 0;
-        REQUIRE(a_in != b_in);
-        const int32_t out = a_in ? b : a;
-        REQUIRE(out != target);
-        lhs -= y[out];
     }
     return lhs;
 }
@@ -1028,24 +1097,27 @@ TEST_CASE("Comb expression and separator behavior match across equivalent tour/p
     const auto inst = make_comb_equivalent_instances();
     const auto sample = make_comb_equivalent_sample(inst);
 
+    require_degree_rows(inst.tour, sample.x_tour, sample.y_tour);
+    require_degree_rows(inst.path, sample.x_path, sample.y_path);
+
     // Expression-level equivalence on mapped handle/teeth.
     std::vector<uint8_t> H_tour(inst.tour.num_nodes(), 0);
     std::vector<uint8_t> H_path(inst.path.num_nodes(), 0);
     H_tour[0] = 1;
     H_path[0] = 1;
     H_path[inst.path.target()] = 1;
-    for (int i : {1, 2, 3}) {
+    for (int i : {1, 2}) {
         H_tour[i] = 1;
         H_path[i] = 1;
     }
-    std::vector<std::pair<int32_t, int32_t>> teeth = {{1, 4}, {2, 5}, {3, 6}};
+    std::vector<std::pair<int32_t, int32_t>> teeth = {{0, 3}, {1, 4}, {2, 5}};
     const double lhs_tour =
         compute_comb_lhs(inst.tour, sample.x_tour, sample.y_tour, H_tour, teeth);
     const double lhs_path =
         compute_comb_lhs_path_split(inst.path, sample.x_path, sample.y_path, H_path, teeth);
     const double rhs = 1.0;  // (t-1)/2 with t=3
     REQUIRE(std::abs(lhs_tour - lhs_path) <= 1e-9);
-    REQUIRE(lhs_tour - rhs > 1e-6);
+    REQUIRE(std::abs(lhs_tour - rhs - 0.5) <= 1e-9);
 
     // Separator-level check: both formulations should produce comb cuts, and
     // best violation should agree under the mapped LP sample.
@@ -1097,6 +1169,7 @@ TEST_CASE("Comb expression and separator behavior match across equivalent tour/p
         }
         return best;
     };
+    REQUIRE(std::abs(max_violation(cuts_tour) - 0.5) <= 1e-9);
     REQUIRE(std::abs(max_violation(cuts_tour) - max_violation(cuts_path)) <= 1e-6);
 }
 
@@ -1139,4 +1212,181 @@ TEST_CASE("Comb path ignores split-terminal artifact variables", "[comb][path][i
     st_perturbed.x_path[st_edge] = 0.93;
     const auto sig_st = normalize_cut_signatures(run_comb_path(st_perturbed));
     REQUIRE(sig_st == sig_base);
+}
+
+TEST_CASE("Chain fixing bounds never exceed a feasible s-t path's cost (#219)",
+          "[chain_fixing][path][validity]") {
+    // A line with shuffled indices: source 0 at x=0, target 4 at x=10 and
+    // customers 1, 2, 3 at x=8, 2, 5, so a route may take an edge against its
+    // stored direction (low index first) and runs away from the source.
+    const std::vector<double> x = {0.0, 8.0, 2.0, 5.0, 10.0};
+    const int32_t n = 5;
+    std::vector<cptp::Edge> edges;
+    std::vector<double> costs;
+    for (int32_t i = 0; i < n; ++i) {
+        for (int32_t j = i + 1; j < n; ++j) {
+            edges.push_back({i, j});
+            costs.push_back(std::abs(x[i] - x[j]));
+        }
+    }
+    const std::vector<double> profits = {0, 1, 1, 1, 0};
+    const std::vector<double> demands = {0, 1, 1, 1, 0};
+    cptp::Problem prob;
+    prob.build(n, edges, costs, profits, demands, 3.0, 0, 4);
+    REQUIRE_FALSE(prob.is_tour());
+
+    std::vector<double> all_pairs;
+    for (int32_t r = 0; r < n; ++r) {
+        const auto row = cptp::preprocess::labeling_from(prob, r);
+        REQUIRE(row.size() == static_cast<size_t>(n));
+        all_pairs.insert(all_pairs.end(), row.begin(), row.end());
+    }
+    const auto f = cptp::preprocess::labeling_from(prob, prob.source());
+    const auto b = cptp::preprocess::labeling_from(prob, prob.target());
+    constexpr double kCorrection = 0.0;  // a path, as edge_elimination
+
+    const auto& g = prob.graph();
+    const auto paths = enumerate_feasible_paths(prob);
+    REQUIRE_FALSE(paths.empty());
+    int64_t adjacent_pairs = 0;
+    for (const auto& path : paths) {
+        double cost = 0.0;
+        std::vector<int32_t> used;
+        for (int32_t e = 0; e < prob.num_edges(); ++e) {
+            if (path.x_values[e] > 0.5) {
+                cost += prob.edge_cost(e);
+                used.push_back(e);
+            }
+        }
+        for (int32_t v = 0; v < n; ++v) {
+            cost -= path.y_values[v] * prob.profit(v);
+        }
+        for (const int32_t fixed : used) {
+            for (const int32_t other : used) {
+                if (fixed == other) {
+                    continue;
+                }
+                INFO("fixed " << g.edge_source(fixed) << "-" << g.edge_target(fixed) << ", other "
+                              << g.edge_source(other) << "-" << g.edge_target(other)
+                              << ", path cost " << cost);
+                CHECK(cptp::preprocess::chain_lower_bound(prob, all_pairs, fixed, other,
+                                                          kCorrection) <= cost + 1e-9);
+                const bool adjacent = g.edge_source(other) == g.edge_source(fixed) ||
+                                      g.edge_source(other) == g.edge_target(fixed) ||
+                                      g.edge_target(other) == g.edge_source(fixed) ||
+                                      g.edge_target(other) == g.edge_target(fixed);
+                if (adjacent) {
+                    ++adjacent_pairs;
+                    CHECK(cptp::preprocess::chain_lower_bound_adjacent(prob, f, b, fixed, other,
+                                                                       kCorrection) <= cost + 1e-9);
+                }
+            }
+        }
+    }
+    REQUIRE(adjacent_pairs > 0);
+}
+
+namespace {
+
+// The point with its nodes relabelled by `perm` (old node -> new node), on a
+// complete graph.
+std::pair<std::vector<double>, std::vector<double>> relabel(const cptp::Problem& prob,
+                                                            std::span<const double> x,
+                                                            std::span<const double> y,
+                                                            std::span<const int32_t> perm) {
+    const auto& g = prob.graph();
+    std::vector<double> x_new(x.size(), 0.0);
+    std::vector<double> y_new(y.size(), 0.0);
+    for (auto e : g.edges()) {
+        const int32_t e_new = edge_index(prob, perm[g.edge_source(e)], perm[g.edge_target(e)]);
+        REQUIRE(e_new >= 0);
+        x_new[e_new] = x[e];
+    }
+    for (size_t i = 0; i < y.size(); ++i) {
+        y_new[perm[i]] = y[i];
+    }
+    return {std::move(x_new), std::move(y_new)};
+}
+
+// Runs the comb separator on the classic point, on relabellings of it that
+// move the nodes in `movable`, and on the generic fractional samples. Every
+// cut must hold at every feasible solution, and every relabelled classic
+// point must give a comb violated by 1/2. Returns the number of cuts.
+size_t check_combs_against(const cptp::Problem& prob, const std::vector<double>& x0,
+                           const std::vector<double>& y0, const std::vector<int32_t>& movable,
+                           const std::vector<IntegerPathSolution>& feasible) {
+    std::mt19937 rng(218);
+    std::vector<std::pair<std::vector<double>, std::vector<double>>> classic;
+    classic.emplace_back(x0, y0);
+    for (int k = 0; k < 40; ++k) {
+        std::vector<int32_t> perm(prob.num_nodes());
+        std::ranges::iota(perm, 0);
+        std::vector<int32_t> images = movable;
+        std::ranges::shuffle(images, rng);
+        for (size_t i = 0; i < movable.size(); ++i) {
+            perm[movable[i]] = images[i];
+        }
+        classic.push_back(relabel(prob, x0, y0, perm));
+    }
+    const auto generic = build_fractional_samples(prob);
+
+    size_t produced = 0;
+    auto run = [&](const std::vector<double>& x, const std::vector<double>& y) {
+        auto support = build_support(prob, x);
+        const cptp::sep::SeparationContext ctx{
+            .problem = prob,
+            .x_values = x,
+            .y_values = y,
+            .x_offset = 0,
+            .y_offset = prob.num_edges(),
+            .tol = 1e-6,
+            .flow_tree = support.tree.get(),
+        };
+        cptp::sep::CombSeparator comb;
+        auto cuts = comb.separate(ctx);
+        for (const auto& cut : cuts) {
+            REQUIRE(std::abs(evaluate_cut_lhs(cut, x, y) - cut.rhs - cut.violation) <= 1e-9);
+            REQUIRE(cut.violation > 1e-6);
+            for (const auto& sol : feasible) {
+                REQUIRE(evaluate_cut_lhs(cut, sol.x_values, sol.y_values) <= cut.rhs + 1e-9);
+            }
+        }
+        produced += cuts.size();
+        return cuts;
+    };
+
+    for (const auto& [x, y] : classic) {
+        const auto cuts = run(x, y);
+        REQUIRE_FALSE(cuts.empty());
+        for (const auto& cut : cuts) {
+            REQUIRE(std::abs(cut.violation - 0.5) <= 1e-9);
+        }
+    }
+    for (const auto& [x, y] : generic) {
+        run(x, y);
+    }
+    return produced;
+}
+
+}  // namespace
+
+TEST_CASE("Comb cuts hold at every feasible tour and s-t path", "[comb][path][validity]") {
+    const auto inst = make_comb_equivalent_instances();
+    const auto sample = make_comb_equivalent_sample(inst);
+    require_degree_rows(inst.tour, sample.x_tour, sample.y_tour);
+    require_degree_rows(inst.path, sample.x_path, sample.y_path);
+
+    SECTION("tour") {
+        const auto tours = enumerate_feasible_tours(inst.tour);
+        // 6 one-customer tours plus every cycle through the depot.
+        REQUIRE(tours.size() > 6);
+        const std::vector<int32_t> all_nodes = {0, 1, 2, 3, 4, 5, 6};
+        REQUIRE(check_combs_against(inst.tour, sample.x_tour, sample.y_tour, all_nodes, tours) > 0);
+    }
+    SECTION("path") {
+        const auto paths = enumerate_feasible_paths(inst.path);
+        REQUIRE_FALSE(paths.empty());
+        const std::vector<int32_t> customers = {1, 2, 3, 4, 5, 6};
+        REQUIRE(check_combs_against(inst.path, sample.x_path, sample.y_path, customers, paths) > 0);
+    }
 }

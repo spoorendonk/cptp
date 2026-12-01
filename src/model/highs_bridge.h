@@ -219,7 +219,7 @@ public:
     /// Enable/disable heuristic callback.
     void set_heuristic_callback(bool enable) { heuristic_callback_ = enable; }
 
-    /// Set time budget for each heuristic callback invocation (ms).
+    /// Set time budget for each heuristic callback invocation (ms); 0 = no limit.
     void set_heuristic_budget_ms(double ms) { heuristic_budget_ms_ = ms; }
 
     /// Set heuristic strategy: 0=all, 1=LP-threshold, 2=RINS, 3=neighborhood.
@@ -328,8 +328,8 @@ private:
 
     // Heuristic callback: LP-guided primal heuristic
     bool heuristic_callback_ = true;
-    double heuristic_budget_ms_ = 20.0;
-    int heuristic_strategy_ = 0;  // 0=all, 1=threshold, 2=RINS, 3=neighborhood
+    double heuristic_budget_ms_ = 0.0;  // per call; 0 = no limit (#217)
+    int heuristic_strategy_ = 0;        // 0=all, 1=threshold, 2=RINS, 3=neighborhood
     int64_t heuristic_node_interval_ = 200;
     int32_t heuristic_deterministic_restarts_ = 32;
 

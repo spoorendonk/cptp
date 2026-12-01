@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
 #include <memory>
 
 using Catch::Matchers::WithinAbs;
@@ -640,7 +641,7 @@ TEST_CASE("LP-guided heuristic: reduces graph and finds solution", "[heuristic]"
     std::vector<double> incumbent;
 
     // Strategy 0 (all), should find a feasible solution
-    auto result = cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, incumbent, 50.0, 0);
+    auto result = cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, incumbent, 0.0, 0);
 
     REQUIRE(result.objective < std::numeric_limits<double>::max());
     REQUIRE(result.col_values.size() == static_cast<size_t>(m + n));
@@ -662,10 +663,41 @@ TEST_CASE("LP-guided heuristic: RINS with incumbent", "[heuristic]") {
 
     // RINS strategy (2) with incumbent
     auto result =
-        cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, initial.col_values, 50.0, 2);
+        cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, initial.col_values, 0.0, 2);
 
     REQUIRE(result.objective < std::numeric_limits<double>::max());
     REQUIRE(result.col_values.size() == static_cast<size_t>(m + n));
+}
+
+TEST_CASE("LP-guided heuristic: budget 0 is no limit, a positive one bounds the work (#217)",
+          "[heuristic]") {
+    auto prob = make_small_problem();
+    const int32_t m = prob.num_edges();
+    const int32_t n = prob.num_nodes();
+    const std::vector<double> x_lp(m, 0.3);
+    const std::vector<double> y_lp(n, 0.6);
+    const std::vector<double> incumbent;
+    constexpr int kRestarts = 32;  // as the bridge's default
+    auto run = [&](double budget_ms) {
+        return cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, incumbent, budget_ms, 0,
+                                                    kRestarts, 7);
+    };
+
+    // The default, 0, runs every restart and ILS round: the same result each
+    // time, and the same as a budget too large to run out.
+    const auto unlimited = run(0.0);
+    REQUIRE_FALSE(unlimited.col_values.empty());
+    const auto again = run(0.0);
+    CHECK(again.objective == unlimited.objective);
+    CHECK(again.col_values == unlimited.col_values);
+    const auto generous = run(1e9);
+    CHECK(generous.objective == unlimited.objective);
+    CHECK(generous.col_values == unlimited.col_values);
+
+    // A budget that has run out before the first restart starts none.
+    const auto tiny = run(1e-6);
+    CHECK(tiny.col_values.empty());
+    CHECK_FALSE(std::isfinite(tiny.objective));
 }
 
 TEST_CASE("Reduce strategies produce valid subgraphs", "[heuristic]") {
@@ -834,33 +866,51 @@ TEST_CASE("Multistar largest side leaves out nodes the support does not reach", 
     REQUIRE(with_largest.separate(ctx).size() == 1);
 }
 
-TEST_CASE("Comb separator basic test", "[comb]") {
-    auto prob = make_small_problem();
-    int32_t m = prob.num_edges();
-    int32_t n = prob.num_nodes();
+TEST_CASE("Comb separator finds the violated comb of the two-triangle point", "[comb]") {
+    // Complete graph on depot 0 and customers 1..5. The classic point
+    // (#218): triangles {0,1,2} and {3,4,5} at 1/2, teeth 0-3, 1-4, 2-5 at
+    // 1, every y at 1. It satisfies the degree rows x(delta(i)) = 2 y_i and
+    // every SEC, and violates the comb with handle {0,1,2} (or {3,4,5}) and
+    // those three teeth: x(E(H)) + x(teeth) - y(H) = 3/2 + 3 - 3 > 1.
+    cptp::Problem prob;
+    std::vector<cptp::Edge> edges;
+    std::vector<double> costs;
+    for (int i = 0; i < 6; ++i) {
+        for (int j = i + 1; j < 6; ++j) {
+            edges.push_back({i, j});
+            costs.push_back(1.0);
+        }
+    }
+    std::vector<double> profits = {0, 1, 1, 1, 1, 1};
+    std::vector<double> demands = {0, 1, 1, 1, 1, 1};
+    prob.build(6, edges, costs, profits, demands, 100.0, 0, 0);
+    const int32_t m = prob.num_edges();
+    const int32_t n = prob.num_nodes();
+    const auto& graph = prob.graph();
 
     std::vector<double> x_values(m, 0.0);
-    std::vector<double> y_values(n, 0.0);
-
-    y_values[0] = 1.0;
-    y_values[1] = 0.5;
-    y_values[2] = 0.5;
-    y_values[3] = 0.5;
-
-    const auto& graph = prob.graph();
+    std::vector<double> y_values(n, 1.0);
+    std::vector<int32_t> tooth_edges;
     for (auto e : graph.edges()) {
-        int32_t u = graph.edge_source(e);
-        int32_t v = graph.edge_target(e);
-        if (u == 0 && v == 1) {
+        const int32_t u = graph.edge_source(e);
+        const int32_t v = graph.edge_target(e);
+        const bool same_triangle = (u < 3) == (v < 3);
+        if (same_triangle) {
+            x_values[e] = 0.5;
+        } else if (v == u + 3) {
             x_values[e] = 1.0;
+            tooth_edges.push_back(e);
         }
-        if (u == 2 && v == 3) {
-            x_values[e] = 1.0;
+    }
+    for (int32_t i = 0; i < n; ++i) {
+        double degree = 0.0;
+        for (auto e : graph.incident_edges(i)) {
+            degree += x_values[e];
         }
+        REQUIRE_THAT(degree, WithinAbs(2.0 * y_values[i], 1e-12));
     }
 
     auto support = build_support(prob, x_values);
-
     cptp::sep::SeparationContext ctx{
         .problem = prob,
         .x_values = x_values,
@@ -873,7 +923,37 @@ TEST_CASE("Comb separator basic test", "[comb]") {
 
     cptp::sep::CombSeparator comb;
     auto cuts = comb.separate(ctx);
-    REQUIRE(true);
+    // One comb per triangle as handle.
+    REQUIRE(cuts.size() == 2);
+    for (const auto& cut : cuts) {
+        REQUIRE_THAT(cut.violation, WithinAbs(0.5, 1e-9));
+        REQUIRE_THAT(cut.rhs, WithinAbs(1.0, 1e-12));
+        double lhs = 0.0;
+        std::vector<int32_t> handle_nodes;
+        int32_t edge_terms = 0;
+        for (size_t k = 0; k < cut.indices.size(); ++k) {
+            const int32_t idx = cut.indices[k];
+            if (idx < m) {
+                REQUIRE(cut.values[k] == 1.0);
+                lhs += x_values[idx];
+                ++edge_terms;
+            } else {
+                REQUIRE(cut.values[k] == -1.0);
+                lhs -= y_values[idx - m];
+                handle_nodes.push_back(idx - m);
+            }
+        }
+        REQUIRE_THAT(lhs - cut.rhs, WithinAbs(cut.violation, 1e-12));
+        // Three handle edges and three teeth.
+        REQUIRE(edge_terms == 6);
+        std::ranges::sort(handle_nodes);
+        const bool first = handle_nodes == std::vector<int32_t>{0, 1, 2};
+        const bool second = handle_nodes == std::vector<int32_t>{3, 4, 5};
+        REQUIRE((first || second));
+        for (int32_t e : tooth_edges) {
+            REQUIRE(std::ranges::find(cut.indices, e) != cut.indices.end());
+        }
+    }
 }
 
 TEST_CASE("RGLM separator basic test", "[rglm]") {

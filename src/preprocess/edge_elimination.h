@@ -607,6 +607,60 @@ inline std::vector<bool> edge_elimination(const Problem& prob, const std::vector
     return eliminated;
 }
 
+/// Chain fixing with all-pairs bounds: a lower bound on the net cost of any
+/// tour or s-t path that uses both edge `fixed` and edge `other`, from
+/// all_pairs[u * n + v], a labeling bound on a walk u -> v. Such a route runs
+/// source -> one edge -> the other edge -> target, either edge first and each
+/// either way round, so the bound is the least of those eight routes, plus
+/// correction (as edge_elimination).
+inline double chain_lower_bound(const Problem& prob, std::span<const double> all_pairs,
+                                int32_t fixed, int32_t other, double correction) {
+    const auto& graph = prob.graph();
+    const auto n = static_cast<size_t>(prob.num_nodes());
+    const auto s = static_cast<size_t>(prob.source());
+    const auto t = static_cast<size_t>(prob.target());
+    auto d = [&](int32_t u, int32_t v) {
+        return all_pairs[static_cast<size_t>(u) * n + static_cast<size_t>(v)];
+    };
+    const double c_fixed = prob.edge_cost(fixed);
+    const double c_other = prob.edge_cost(other);
+    const auto start = [&](int32_t v) { return all_pairs[s * n + static_cast<size_t>(v)]; };
+    const auto end = [&](int32_t v) { return all_pairs[static_cast<size_t>(v) * n + t]; };
+    double lb = std::numeric_limits<double>::infinity();
+    for (const auto& [a, i] : {std::pair{graph.edge_source(fixed), graph.edge_target(fixed)},
+                               std::pair{graph.edge_target(fixed), graph.edge_source(fixed)}}) {
+        for (const auto& [u, v] : {std::pair{graph.edge_source(other), graph.edge_target(other)},
+                                   std::pair{graph.edge_target(other), graph.edge_source(other)}}) {
+            // source -> a -> i -> u -> v -> target, then source -> u -> v -> a -> i -> target.
+            lb = std::min(lb, start(a) + c_fixed + d(i, u) + c_other + end(v));
+            lb = std::min(lb, start(u) + c_other + d(v, a) + c_fixed + end(i));
+        }
+    }
+    return lb + correction;
+}
+
+/// Chain fixing without all-pairs bounds: a lower bound on the net cost of
+/// any tour or s-t path that uses edge `fixed` and edge `other`, which share
+/// an end w, from the labeling bounds f (source -> v) and b (v -> target).
+/// With o and j the other ends of `fixed` and `other`, the route passes
+/// o -> w -> j or j -> w -> o, so the bound is the lesser of
+/// f[o] + c_fixed - p_w + c_other + b[j] and f[j] + c_other - p_w + c_fixed + b[o],
+/// plus correction (as edge_elimination).
+inline double chain_lower_bound_adjacent(const Problem& prob, std::span<const double> f,
+                                         std::span<const double> b, int32_t fixed, int32_t other,
+                                         double correction) {
+    const auto& graph = prob.graph();
+    const int32_t a = graph.edge_source(fixed);
+    const int32_t i = graph.edge_target(fixed);
+    const int32_t w = (graph.edge_source(other) == a || graph.edge_target(other) == a) ? a : i;
+    const int32_t o = graph.other_endpoint(fixed, w);
+    const int32_t j = graph.other_endpoint(other, w);
+    const double middle = prob.edge_cost(fixed) - prob.profit(w) + prob.edge_cost(other);
+    // Either direction: on a tour f = b and the two agree, but on a path the
+    // route may run j -> w -> o whichever way `fixed` is stored (#219).
+    return std::min(f[o] + b[j], f[j] + b[o]) + middle + correction;
+}
+
 /// A node's front as a staircase: demand ascending, cost strictly
 /// descending. Each kept label is the cheapest of the front at its demand or
 /// below, so the cheapest label within a demand budget is the last that fits.

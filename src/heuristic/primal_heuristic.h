@@ -320,9 +320,13 @@ inline HeuristicResult build_warm_start(
 /// LP-guided primal heuristic: builds reduced graphs from LP relaxation
 /// values and runs combinatorial construction + local search on them. Its
 /// restarts run on at most `num_threads` threads, the calling one included.
+/// A positive time_budget_ms is a deadline from the call on: no restart and
+/// no ILS round starts past it, so a budget that runs out before the first
+/// restart finds no solution. 0 (or less) is no limit: the work is then fixed
+/// and the result deterministic (#217).
 HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double> x_lp,
                                     std::span<const double> y_lp, std::span<const double> incumbent,
-                                    double time_budget_ms = 20.0, int strategy = 0,
+                                    double time_budget_ms = 0.0, int strategy = 0,
                                     int max_restarts = 0, uint32_t restart_seed = 0,
                                     double lpg_edge_threshold = 0.1,
                                     double lpg_node_threshold = 0.5, double lpg_lp_threshold = 0.1,

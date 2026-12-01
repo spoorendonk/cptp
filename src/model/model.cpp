@@ -225,7 +225,7 @@ SolveResult Model::solve(const SolverOptions& options) {
     // --- Heuristics: LP-guided ---
     bool heu_lpg = true;
     int heu_lpg_strategy = 0;
-    double heu_lpg_budget_ms = 20.0;
+    double heu_lpg_budget_ms = 0.0;  // per callback; 0 = no limit (#217)
     int64_t heu_lpg_node_interval = 200;
     int32_t heu_lpg_deterministic_restarts = 32;
     double heu_lpg_edge_threshold = 0.1;
@@ -696,7 +696,7 @@ SolveResult Model::solve(const SolverOptions& options) {
     if (cutoff < std::numeric_limits<double>::infinity()) {
         nondefault_settings.push_back("cutoff=" + std::to_string(cutoff));
     }
-    if (heu_lpg_budget_ms != 20.0) {
+    if (heu_lpg_budget_ms != 0.0) {
         nondefault_settings.push_back("heu_lpg_budget_ms=" + std::to_string(heu_lpg_budget_ms));
     }
     if (separation_tol != sep::kDefaultFracTol) {

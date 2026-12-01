@@ -115,7 +115,7 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
         << "  --heu_lpg_strategy N                     0=all (default), "
            "1=LP-threshold, 2=RINS, 3=neighborhood\n"
         << "  --heu_lpg_budget_ms N                    Time budget per callback "
-           "in ms (default 20)\n"
+           "in ms (default 0 = no limit)\n"
         << "  --heu_lpg_node_interval N                Callback cadence in B&B "
            "nodes (default 200)\n"
         << "  --heu_lpg_deterministic_restarts N       Fixed restarts per "

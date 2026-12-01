@@ -69,7 +69,7 @@ Heuristics:
   LP-guided (B&C callback):
   --heu_lpg true/false                     Enable LP-guided heuristic (default true)
   --heu_lpg_strategy N                     0=all (default), 1=LP-threshold, 2=RINS, 3=neighborhood
-  --heu_lpg_budget_ms N                    Time budget per callback in ms (default 20)
+  --heu_lpg_budget_ms N                    Time budget per callback in ms (default 0 = no limit)
   --heu_lpg_node_interval N                Callback cadence in B&B nodes (default 200)
   --heu_lpg_deterministic_restarts N       Fixed restarts per callback (default 32)
   --heu_lpg_edge_threshold X               LP-threshold edge cutoff (default 0.1)

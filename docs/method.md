@@ -262,7 +262,8 @@ when HiGHS asks for a solution, ≥ heu_lpg_node_interval (200) nodes after the 
                        (s, t, ȳ > 0.5, or an end of an edge taken before)
         RINS:          the incumbent's edges and edges with x̄_e > 0.1; LP threshold before an incumbent
         neighbourhood: edges with x̄_e > 0.3 and all edges among their ends, s and t
-    for r = 1 … heu_lpg_deterministic_restarts (32), on graph r mod |graphs|:
+    for r = 1 … heu_lpg_deterministic_restarts (32), on graph r mod |graphs|,
+            until heu_lpg_budget_ms have passed (0, the default: no limit, deterministic):
         order ← customers by ȳ descending (ties by profit/demand) on a graph's first restart, else shuffled
         R ← cheapest insertion in that order, then LocalSearch (1000 iterations) and 8 kicks as above
     offer the best R to HiGHS if it beats the incumbent and is within the cutoff
