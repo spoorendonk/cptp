@@ -42,14 +42,16 @@ HiGHS v1.15.0 (rows in `benchmarks/cptp.csv` and `benchmarks/ablation.csv`):
 ## Reproduce
 
 ```bash
-python benchmarks/multicap_table.py
-python benchmarks/run_multicap.py --configs t1 --cpus 0
-python benchmarks/run_multicap.py --configs p8 --cpus 0-7
+mkdir -p runs
+python benchmarks/run_multicap.py --configs t1 --cpus 0 --out runs/multicap-bc.csv
+python benchmarks/run_multicap.py --configs p8 --cpus 0-7 --out runs/multicap-bc.csv
 benchmarks/setup_pathwyse.sh
 bases="B-n45-k6-54 A-n54-k7-149 B-n57-k7-20 P-n76-k4-41 E-n101-k8-291 M-n151-k12-15 E-n76-k10_a P-n101-k4_a E-n101-k14_b M-n151-k12_a"
 targets=$(for b in $bases; do find benchmarks/instances -name "$b.*" -o -name "$b-m*"; done)
-benchmarks/run_pathwyse_reference.sh --algo PWDefault --time-limit 600 --out benchmarks/multicap-PWDefault.csv $targets
-benchmarks/run_pathwyse_reference.sh --algo PWBucket --time-limit 600 --out benchmarks/multicap-PWBucket.csv $targets
-benchmarks/run_benchmarks.sh
-benchmarks/run_ablation.sh
+for algo in PWDefault PWBucket; do
+  taskset -c 0,1 benchmarks/run_pathwyse_reference.sh --algo $algo --time-limit 600 --out runs/multicap-$algo.csv $targets
+done
+python benchmarks/multicap_table.py --bc runs/multicap-bc.csv --pwdefault runs/multicap-PWDefault.csv --pwbucket runs/multicap-PWBucket.csv
+benchmarks/run_benchmarks.sh   # rewrites benchmarks/cptp.csv
+benchmarks/run_ablation.sh     # rewrites benchmarks/ablation.csv
 ```

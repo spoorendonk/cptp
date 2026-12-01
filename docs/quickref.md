@@ -16,15 +16,17 @@ How to call cptp, as a command or a library, and what it prints.
 
 - **Data.** Nodes `0..n-1`, the depot node 0 unless set; undirected edges `(i, j)`; one demand row of `n` values, or `m` rows with one capacity each.
 - **Output.** `Tour: 0 -> 1 -> 2 -> 0` (`Path:` for an s–t path), then `Objective: <obj>  Bound: <bound>  Gap: <percent>%  Time: <sec>s  Nodes: <count>`; the objective is travel cost minus profit, so negative is a gain.
-- **Exit status.** 0 when the solve ends with a solution (optimal, feasible or at a limit); 1 without one, or on bad arguments or a bad instance file.
+- **`cptp-solve` contract.** Exits 0 with a solution (optimal, feasible or at a limit); 1 without one, or on bad arguments or a bad instance file.
+- **`cptp` (`python -m cptp`) contract.** The same, but exits 2 on its own usage errors (argparse, e.g. `--threads abc`) and prints `No feasible solution found (status: ...)` instead of the Tour and Objective lines.
 - **Python result.** `SolveResult` has `status`, `objective`, `bound`, `gap` (a fraction), `tour` (a NumPy array, the depot repeated at its end) and `has_solution()`, false when a limit came before any solution.
 - **Reproducible runs.** `threads 1` (or `parallel off`) gives the same run every time, for a run that ends before its time limit.
-- **Silent: an unknown option** goes to HiGHS, which ignores a key it does not know, and with `--output_flag false` a value it rejects, without a word: check keys against `--help`.
+- **An unknown option** goes to HiGHS, which skips it and prints its own error even with `--output_flag false`; the solve goes on.
+- **Silent: a non-numeric value for a numeric HiGHS option** (`--mip_rel_gap abc`) is skipped without a word under `--output_flag false`.
 - **Silent: an unknown `branch_hyper` mode** becomes `off`, with a warning only in the log.
 - **Silent: `enable_spi true`** without `all_pairs_bounds true` adds no SPI separator.
 - **Silent: a numeric-file arc with tail > head** is dropped; list each edge once with tail < head, or both ways.
 - **Silent: a TSPLIB file without profits**, such as a plain CVRP one, loads with every profit 0.
-- **Silent: a non-integer TSPLIB `CAPACITY`** is cut short: `100.5` reads as 100, and `1e5` as 1.
+- **Silent: a non-integer TSPLIB `CAPACITY`** is cut short: `100.5` reads as 100, and `1e5` as 1 (`1e18`, out of range, is rejected).
 
 ## Instance formats
 
