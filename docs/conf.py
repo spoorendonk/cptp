@@ -34,6 +34,7 @@ from pygments.token import (
     is_token_subtype,
 )
 from sphinx.application import Sphinx
+from sphinx.builders.html import StandaloneHTMLBuilder
 from sphinx.environment import BuildEnvironment
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -130,6 +131,14 @@ extensions = [
 # only those blocks are numbered: see _name_pseudocode and _number_only_pseudocode).
 mathjax_path = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
 numfig = True
+# The extension loads pseudocode.js from jsDelivr's @latest; _use_local_pseudocode
+# swaps in the copy in _static/pseudocode/: pseudocode.js 2.4.1 (build/pseudocode.js,
+# build/pseudocode.min.css and LICENSE from
+# https://registry.npmjs.org/pseudocode/-/pseudocode-2.4.1.tgz, sha1
+# 603be2a345786dd56af3411bd240627dac5f3ac0).
+PSEUDOCODE_CDN = "https://cdn.jsdelivr.net/npm/pseudocode@"
+PSEUDOCODE_JS = "pseudocode/pseudocode.js"
+PSEUDOCODE_CSS = "pseudocode/pseudocode.min.css"
 
 html_theme = "furo"
 # Furo shows it in the sidebar, under the logo.
@@ -197,8 +206,9 @@ html_theme_options = {
     "dark_logo": "logo-dark.svg",
 }
 # The logos and the link-preview card are named one by one, so that _static
-# gets no copy of the script.
+# gets no copy of the script; docs/_static holds the vendored pseudocode.js.
 html_static_path = [
+    "_static",
     "figures/logo-light.svg",
     "figures/logo-dark.svg",
     "figures/tour-card.png",
@@ -343,7 +353,27 @@ def _number_only_pseudocode(app: Sphinx, env: BuildEnvironment) -> list[str]:
     return []
 
 
+def _use_local_pseudocode(app: Sphinx) -> None:
+    """Load pseudocode.js from _static, not the CDN sphinxcontrib-pseudocode names.
+
+    Runs after the extension's builder-inited handler, which registers the CDN
+    files; the HTML builder then rereads the registry.
+    """
+    registry = app.registry
+    js = [f for f in registry.js_files if not (f[0] or "").startswith(PSEUDOCODE_CDN)]
+    css = [f for f in registry.css_files if not f[0].startswith(PSEUDOCODE_CDN)]
+    if len(js) == len(registry.js_files) or len(css) == len(registry.css_files):
+        raise RuntimeError(f"sphinxcontrib-pseudocode no longer loads {PSEUDOCODE_CDN}*")
+    registry.js_files, registry.css_files = js, css
+    app.add_js_file(PSEUDOCODE_JS)
+    app.add_css_file(PSEUDOCODE_CSS)
+    if isinstance(app.builder, StandaloneHTMLBuilder):
+        app.builder.init_js_files()
+        app.builder.init_css_files()
+
+
 def setup(app: Sphinx) -> None:
+    app.connect("builder-inited", _use_local_pseudocode, priority=600)
     app.connect("html-page-context", _describe_landing_page, priority=400)
     app.connect("doctree-read", _name_pseudocode)
     app.connect("env-get-updated", _number_only_pseudocode, priority=900)

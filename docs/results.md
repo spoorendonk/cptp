@@ -40,20 +40,22 @@ fixes and not rerun, reports these instances proven optimal within 3600 s (rows 
 
 ```bash
 # Multi-capacity table, from the committed benchmarks/multicap-*.csv
-python benchmarks/multicap_table.py
+python3 benchmarks/multicap_table.py
 
-# Multi-capacity table, rerun (--cpus and taskset: the published runs' CPU pinning; use CPUs you have)
-cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+# Multi-capacity table, rerun. The rows were made at the CSVs' cptp revision, v0.2.0-216-g63da3a1 (it ignored heu_lpg_budget_ms, #217: no LP-guided time budget, as the default 0 gives now); build that one to rerun the same solver
+git worktree add ../cptp-63da3a1 63da3a1
+cmake -S ../cptp-63da3a1 -B build-63da3a1 -DCMAKE_BUILD_TYPE=Release && cmake --build build-63da3a1 -j
 mkdir -p runs
-python benchmarks/run_multicap.py --configs t1 --cpus 0 --out runs/multicap-bc.csv
-python benchmarks/run_multicap.py --configs p8 --cpus 0-7 --out runs/multicap-bc.csv
+# --cpus and taskset (Linux only): the published runs' CPU pinning; use CPUs you have, or drop them
+python3 benchmarks/run_multicap.py --solve build-63da3a1/cptp-solve --configs t1 --cpus 0 --out runs/multicap-bc.csv
+python3 benchmarks/run_multicap.py --solve build-63da3a1/cptp-solve --configs p8 --cpus 0-7 --out runs/multicap-bc.csv
 benchmarks/setup_pathwyse.sh
 bases="B-n45-k6-54 A-n54-k7-149 B-n57-k7-20 P-n76-k4-41 E-n101-k8-291 M-n151-k12-15 E-n76-k10_a P-n101-k4_a E-n101-k14_b M-n151-k12_a"
 targets=$(for b in $bases; do find benchmarks/instances -name "$b.*" -o -name "$b-m*"; done)
 for algo in PWDefault PWBucket; do
   taskset -c 0,1 benchmarks/run_pathwyse_reference.sh --algo $algo --time-limit 600 --out runs/multicap-$algo.csv $targets
 done
-python benchmarks/multicap_table.py --bc runs/multicap-bc.csv --pwdefault runs/multicap-PWDefault.csv --pwbucket runs/multicap-PWBucket.csv
+python3 benchmarks/multicap_table.py --bc runs/multicap-bc.csv --pwdefault runs/multicap-PWDefault.csv --pwbucket runs/multicap-PWBucket.csv
 ```
 
 `benchmarks/cptp.csv` and `benchmarks/ablation.csv` (a row per run) are the archived output of `benchmarks/run_benchmarks.sh` and `benchmarks/run_ablation.sh`.

@@ -92,7 +92,7 @@ uv run --only-group docs sphinx-build -W -b html docs build/docs/html
 
 - HiGHS's parallel tree search is on by default (`parallel=choose`) whenever a solve has more than one thread; the callbacks are safe under it. `parallel=off` runs one tree, with cptp's separators and labeling parallel inside it.
 - On six SPPRCLIB instances and their two-row multicap versions (three seeds, `threads=4`, Mac mini), it took a median 0.81 of the serial tree's time (IQR 0.62–0.91) and reached the same optima.
-- With more than one thread the result depends on timing: node counts, statistics and, among tied optima, the tour can differ between runs with the same seed; `parallel=off` or `threads=1` is reproducible.
+- With more than one thread the result depends on timing: node counts, statistics and, among tied optima, the tour can differ between runs with the same seed; `parallel=off` or `threads=1` gives the same run every time only with `heu_lpg_budget_ms=0` (the default) and when the solve ends before its time limit.
 - Its acceptance matrix (threads 2/4/8 × three seeds) is hidden from the default run: `./build/cptp_tests "[parallel-matrix]"`.
 
 ## ThreadSanitizer

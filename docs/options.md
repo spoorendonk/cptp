@@ -2,6 +2,7 @@
 
 - Every option is a `--key value` pair on `cptp-solve` and `python -m cptp`, and a `("key", "value")` tuple in Python's `Model.solve` (which takes the source and target from the problem).
 - The defaults below hold on every interface.
+- Only `cptp-solve` has `--highs_help`; only `python -m cptp` has `--verbose`, a flag without a value.
 - Which capacity rows the row-aware options use: [Method](method.md#several-capacity-rows).
 
 The block is `cptp-solve --help`, word for word.

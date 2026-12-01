@@ -10,9 +10,9 @@ cmake --build build --parallel 4
 # Install for Python: import cptp, and the cptp command (compiles the C++ core: C++23 compiler, CMake 3.25+)
 pip install git+https://github.com/spoorendonk/cptp
 
-# Solve a file (<instance>: your path, e.g. tests/data/tiny4.txt in a clone)
-./build/cptp-solve <instance> --time_limit 60 --output_flag false
-cptp <instance> --time_limit 60
+# Solve a file (path/to/instance.txt: yours, e.g. tests/data/tiny4.txt in a clone)
+./build/cptp-solve path/to/instance.txt --time_limit 60 --output_flag false
+cptp path/to/instance.txt --time_limit 60
 
 # Options, defaults, output lines, exit status (on stdout; also the Options page)
 ./build/cptp-solve --help
@@ -27,7 +27,7 @@ result = cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity)
 
 # Solve a file in Python, any option
 model = cptp.Model()
-model.set_problem(cptp.load("<instance>"))
+model.set_problem(cptp.load("path/to/instance.txt"))
 result = model.solve([("time_limit", "60")])
 ```
 
@@ -41,7 +41,7 @@ target_link_libraries(app PRIVATE cptp)
 - **`cptp-solve` contract.** Exits 0 with a solution (optimal, feasible or at a limit); 1 without one, or on bad arguments or a bad instance file.
 - **`cptp` (`python -m cptp`) contract.** The same, but exits 2 on its own usage errors (argparse, e.g. `--threads abc`) and prints `No feasible solution found (status: ...)` instead of the Tour and Objective lines.
 - **Python result.** `SolveResult` has `status`, `objective`, `bound`, `gap` (a fraction), `tour` (a NumPy array: a tour repeats the depot at its end, an s–t path ends at the target) and `has_solution()`, false when a limit came before any solution.
-- **Reproducible runs.** `threads 1` (or `parallel off`) gives the same run every time, for a run that ends before its time limit.
+- **Reproducible runs.** `threads 1` (or `parallel off`) gives the same run every time only with `heu_lpg_budget_ms 0` (the default) and when the solve ends before its time limit.
 - **An unknown option** goes to HiGHS, which skips it and prints its own error even with `--output_flag false`; the solve goes on.
 - **Silent: a non-numeric value for a numeric HiGHS option** (`--mip_rel_gap abc`) is skipped without a word under `--output_flag false`.
 - **Silent: an unknown `branch_hyper` mode** becomes `off`, with a warning only in the log.
