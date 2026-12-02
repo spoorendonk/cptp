@@ -6,6 +6,7 @@ kills the compare_pathwyse.py that runs it, as an interrupted run would end.
 """
 
 import csv
+import gzip
 import hashlib
 import os
 import re
@@ -399,3 +400,71 @@ def test_reference_replaces_only_this_algorithms_rows(
         ("other", "PWDefault", True, "c"),
         ("tiny", "PWDefault", False, pinned_commit()),
     ]
+
+
+# --- run logs (#233) ---
+
+TABLE = BENCH / "multicap_table.py"
+BC_HEADER = (
+    "instance,set,obj,bound,gap_pct,time_s,time_limit,bb_nodes,status,timestamp,machine,cptp,"
+    "options,note\n"
+)
+
+
+def check_logs(tmp_path: Path, pwdefault: Path, logs: Path) -> subprocess.CompletedProcess[str]:
+    """multicap_table.py --check-logs over PWDefault rows alone."""
+    bc, empty = tmp_path / "bc.csv", tmp_path / "empty.csv"
+    bc.write_text(BC_HEADER)
+    empty.write_text(HEADER + "\n")
+    cmd = [sys.executable, str(TABLE), "--bc", str(bc), "--pwbucket", str(empty)]
+    cmd += ["--pwdefault", str(pwdefault), "--check-logs", str(logs)]
+    return run(cmd, dict(os.environ))
+
+
+@pytest.mark.parametrize(
+    "output",
+    [pw_output(-42), pw_output(-42).replace("Time   : 0.5", "Time   : 0"), ""],
+    ids=["optimal", "zero-time", "error"],
+)
+def test_logs_keep_the_report_and_pathwyse_output(
+    tmp_path: Path, checkout: Path, instances: Path, output: str
+) -> None:
+    """Each run's log holds its report and PathWyse's output, and the CSV row matches it."""
+    out, logs = tmp_path / "out.csv", tmp_path / "logs"
+    env = stub_env(tmp_path, checkout, output, exit_code=0 if output else 3)
+    proc = compare(
+        instances / "tiny.sppcc", env, "--csv", str(out), "--logs", str(logs / "PWDefault")
+    )
+    assert proc.returncode == 0, proc.stderr
+    text = gzip.decompress((logs / "PWDefault" / "tiny.log.gz").read_bytes()).decode()
+    assert "PathWyse status: " + ("Optimal" if output else "ERROR: exit 3") in text
+    assert text.endswith("--- PathWyse output ---\n" + output)
+    checked = check_logs(tmp_path, out, logs)
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_logs_catch_a_row_its_log_does_not_back(
+    tmp_path: Path, checkout: Path, instances: Path
+) -> None:
+    out, logs = tmp_path / "out.csv", tmp_path / "logs"
+    env = stub_env(tmp_path, checkout, pw_output(-42))
+    proc = compare(
+        instances / "tiny.sppcc", env, "--csv", str(out), "--logs", str(logs / "PWDefault")
+    )
+    assert proc.returncode == 0, proc.stderr
+    out.write_text(out.read_text().replace(",-42,", ",-41,"))
+    (logs / "PWDefault" / "stray.log.gz").write_bytes(gzip.compress(b""))
+    checked = check_logs(tmp_path, out, logs)
+    assert checked.returncode == 1
+    assert "PWDefault/tiny.log.gz: obj -41, log -42" in checked.stderr
+    assert "PWDefault/stray.log.gz: a log without a row" in checked.stderr
+
+
+def test_reference_passes_logs_on(tmp_path: Path, checkout: Path, instances: Path) -> None:
+    write_stamp(checkout, pinned_commit())
+    logs = tmp_path / "logs"
+    out = tmp_path / "pathwyse-PWDefault.csv"
+    cmd = ["bash", str(REFERENCE), "--time-limit", "5", "--out", str(out), "--logs", str(logs)]
+    proc = run([*cmd, str(instances)], stub_env(tmp_path, checkout, pw_output(-42)))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (logs / "tiny.log.gz").exists()

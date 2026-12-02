@@ -8,7 +8,9 @@ set, options and limit; other rows and the file's comment lines stay. The
 table takes one row per instance, set and options, so a rerun at another limit
 belongs in another file (--out). Each row is
 written as soon as its run ends. The exit status is 1 when a run printed no
-result or had to be stopped.
+result or had to be stopped. --logs DIR keeps each run's output, gzipped, as
+DIR/<config>/<instance>.log.gz, locally (logs are not committed), so that
+multicap_table.py --check-logs DIR can check new rows before they are.
 
     python benchmarks/run_multicap.py                       # every base, m, config
     python benchmarks/run_multicap.py --rows 1 2 --configs t1 --bases B-n45-k6-54 \\
@@ -23,6 +25,7 @@ core and p8 to eight (--cpus).
 
 import argparse
 import csv
+import gzip
 import io
 import os
 import re
@@ -112,8 +115,66 @@ def run(command: list[str], limit: float) -> tuple[str, int | None]:
             return out, None
 
 
-def solve(solver: Path, path: Path, options: str, limit: float, cpus: str | None) -> dict[str, str]:
-    """One run's CSV fields, from cptp-solve's result line and HiGHS's report."""
+TRAILER = re.compile(r"^--- run_multicap: (?:exit (-?\d+)|killed), wall ([0-9.]+) s ---$", re.M)
+
+
+def trailer(code: int | None, wall: float) -> str:
+    """The line a log ends with: how the run ended, which its output does not say."""
+    end = "killed" if code is None else f"exit {code}"
+    return f"--- run_multicap: {end}, wall {wall:.3f} s ---\n"
+
+
+def parse_trailer(text: str) -> tuple[int | None, float] | None:
+    """A log's exit code (None: the wall-clock cap stopped it) and wall time; None without one."""
+    match = TRAILER.search(text)
+    if match is None:
+        return None
+    return (int(match.group(1)) if match.group(1) else None), float(match.group(2))
+
+
+def result_fields(out: str, code: int | None, wall: float) -> dict[str, str]:
+    """A run's result columns, from its output, exit code (None when the cap
+    stopped it) and wall time: obj, bound, gap and nodes from cptp-solve's
+    result line, the time from it or else the wall clock, and the status from
+    HiGHS's last report, or Killed, or Error for no result line or report, or
+    a crash."""
+    result = RESULT.search(out)
+    statuses: list[str] = STATUS.findall(out)
+    obj, bound, gap, secs, nodes = result.groups() if result else ("", "", "", "", "")
+    if code is None:
+        state = "Killed"
+    elif result is None or not statuses or code not in (0, 1):
+        state = "Error"  # nothing to count
+    else:
+        state = statuses[-1]
+    return {
+        "obj": obj,
+        "bound": bound,
+        "gap_pct": gap,
+        "time_s": f"{float(secs) if secs else wall:.3f}",
+        "bb_nodes": nodes,
+        "status": state,
+    }
+
+
+def log_text(out: str, code: int | None, wall: float) -> str:
+    """A run's log: its output, then the trailer line."""
+    return out + ("" if not out or out.endswith("\n") else "\n") + trailer(code, wall)
+
+
+def write_log(log: Path, text: str) -> None:
+    """A log, gzipped without a name or time stamp; replaced whole, so a
+    stopped write leaves the old one."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    temp = log.with_name(f".{log.name}.tmp")
+    temp.write_bytes(gzip.compress(text.encode(), mtime=0))
+    os.replace(temp, log)
+
+
+def solve(
+    solver: Path, path: Path, options: str, limit: float, cpus: str | None
+) -> tuple[dict[str, str], str]:
+    """One run's CSV fields (result_fields), and its log (log_text)."""
     command = [str(solver), str(path), "--time_limit", f"{limit:g}", *options.split()]
     if cpus:
         command = ["taskset", "-c", cpus, *command]
@@ -121,28 +182,14 @@ def solve(solver: Path, path: Path, options: str, limit: float, cpus: str | None
     wall = time.monotonic()
     out, code = run(command, limit)
     wall = time.monotonic() - wall
-    result = RESULT.search(out)
-    status = STATUS.findall(out)
-    obj, bound, gap, secs, nodes = result.groups() if result else ("", "", "", "", "")
-    if code is None:
-        state = "Killed"
-    elif result is None or not status or code not in (0, 1):
-        state = "Error"  # no result line or report, or a crash: nothing to count
-    else:
-        state = status[-1]
     return {
         "instance": path.stem,
         "set": path.parent.relative_to(INSTANCES).as_posix(),
-        "obj": obj,
-        "bound": bound,
-        "gap_pct": gap,
-        "time_s": f"{float(secs) if secs else wall:.3f}",
+        **result_fields(out, code, wall),
         "time_limit": f"{limit:g}",
-        "bb_nodes": nodes,
-        "status": state,
         "timestamp": started.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "options": options,
-    }
+    }, log_text(out, code, wall)
 
 
 def write_rows(out: Path, rows: list[dict[str, str]]) -> None:
@@ -172,6 +219,22 @@ def _key(row: dict[str, str]) -> tuple[str, str, str, str]:
     return row["instance"], row["set"], row["options"], row["time_limit"]
 
 
+def refuse(args: argparse.Namespace) -> str | None:
+    """Why the sweep cannot start, before any run; None when it can."""
+    if not args.solve.exists():
+        return f"{args.solve}: not found; build cptp-solve first"
+    if not args.out.parent.is_dir():
+        return f"{args.out.parent}: no such directory"
+    if args.logs:
+        try:
+            args.logs.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            return f"{args.logs}: cannot keep logs there: {e}"
+    if args.cpus and shutil.which("taskset") is None:
+        return "--cpus needs taskset, which is not on PATH"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--solve", type=Path, default=BENCH.parent / "build" / "cptp-solve")
@@ -182,19 +245,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bases", nargs="+", default=BASES, metavar="BASE")
     parser.add_argument("--cpus", help="taskset CPU list to pin each run to, e.g. 0 or 0-7")
     parser.add_argument("--note", default="", help="free text for each row's note column")
+    parser.add_argument(
+        "--logs",
+        type=Path,
+        metavar="DIR",
+        help="keep each run's output as DIR/<config>/<instance>.log.gz "
+        "(for multicap_table.py --check-logs DIR)",
+    )
     args = parser.parse_args(argv)
     if "\n" in args.note:
         parser.error("--note must be one line")
     args.solve = args.solve.resolve()  # ./cptp-solve runs that file, not one on PATH
 
-    if not args.solve.exists():
-        print(f"{args.solve}: not found; build cptp-solve first", file=sys.stderr)
-        return 1
-    if not args.out.parent.is_dir():
-        print(f"{args.out.parent}: no such directory", file=sys.stderr)
-        return 1
-    if args.cpus and shutil.which("taskset") is None:
-        print("--cpus needs taskset, which is not on PATH", file=sys.stderr)
+    if refusal := refuse(args):
+        print(refusal, file=sys.stderr)
         return 1
     try:
         paths = [(b, m, instance_path(b, m)) for b in args.bases for m in args.rows]
@@ -206,8 +270,11 @@ def main(argv: list[str] | None = None) -> int:
     failed = 0
     for config in args.configs:
         for base, m, path in paths:
-            row = {**solve(args.solve, path, CONFIGS[config], args.time_limit, args.cpus), **common}
+            run_row, log = solve(args.solve, path, CONFIGS[config], args.time_limit, args.cpus)
+            row = {**run_row, **common}
             write_rows(args.out, [row])  # after each run, so a stopped sweep keeps what ran
+            if args.logs:  # after its row: a stopped sweep keeps an old row's old log
+                write_log(args.logs / config / f"{path.stem}.log.gz", log)
             print(f"{config} m={m} {base}: {row['status']}, {row['time_s']} s", flush=True)
             failed += row["status"] in ("Error", "Killed")
     return 1 if failed else 0

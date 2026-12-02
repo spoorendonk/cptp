@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import hashlib
 import math
 import os
@@ -416,8 +417,15 @@ _KEY_VALUE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9_ ]*?)\s*:\s*(.*?)\s*$")
 PROVEN_STATUS = "Optimal"
 
 
-def _no_result(status: str) -> dict[str, Any]:
-    return {"status": status, "obj": None, "tour": [], "time": None}
+def _no_result(status: str, output: str = "") -> dict[str, Any]:
+    return {"status": status, "obj": None, "tour": [], "time": None, "output": output}
+
+
+def _text(data: str | bytes | None) -> str:
+    """Captured output as text: TimeoutExpired holds bytes even under text=True."""
+    if isinstance(data, bytes):
+        return data.decode(errors="replace")
+    return data or ""
 
 
 def parse_output(output: str, algo: str) -> dict[str, Any]:
@@ -466,18 +474,19 @@ def run_pathwyse(
             timeout=time_limit + 10,
             cwd=str(pw_bin.parent.parent),
         )
-    except subprocess.TimeoutExpired:
-        return _no_result("TIMEOUT")
+    except subprocess.TimeoutExpired as e:
+        return _no_result("TIMEOUT", _text(e.stdout) + _text(e.stderr))
     except (OSError, ValueError) as e:
         return _no_result(f"ERROR: {e}")
+    output = proc.stdout + proc.stderr
     if proc.returncode < 0:
-        return _no_result(f"ERROR: signal {-proc.returncode}")
+        return _no_result(f"ERROR: signal {-proc.returncode}", output)
     if proc.returncode != 0:
-        return _no_result(f"ERROR: exit {proc.returncode}")
+        return _no_result(f"ERROR: exit {proc.returncode}", output)
     try:
-        return parse_output(proc.stdout + proc.stderr, algo)
+        return {**parse_output(output, algo), "output": output}
     except ValueError as e:  # an unreadable Obj, Tour or time value
-        return _no_result(f"ERROR: {e}")
+        return _no_result(f"ERROR: {e}", output)
 
 
 def instance_set(instance_path: Path) -> str:
@@ -531,30 +540,48 @@ def classify(result: dict[str, Any]) -> str:
     return "OK" if abs(result["obj"] - result["expected"]) < 0.01 else "FAIL"
 
 
-def print_result(result: dict[str, Any], expected: float | None) -> None:
-    """Print one instance's result, as single-instance mode reports it."""
-    print(f"\nInstance: {result['instance']}")
+def report(result: dict[str, Any], expected: float | None) -> str:
+    """One instance's result, as single-instance mode prints it and a log keeps it."""
     obj_str = f"{result['obj']:.6g}" if result["obj"] is not None else "N/A"
-    time_str = f"{result['time']:.2f}s" if result["time"] else "N/A"
-    print(f"  PathWyse obj:    {obj_str}")
-    print(f"  PathWyse time:   {time_str}")
-    print(f"  PathWyse status: {result['status']}")
+    time_str = f"{result['time']:.2f}s" if result["time"] is not None else "N/A"
+    lines = [
+        "",
+        f"Instance: {result['instance']}",
+        f"  PathWyse obj:    {obj_str}",
+        f"  PathWyse time:   {time_str}",
+        f"  PathWyse status: {result['status']}",
+    ]
     if result["note"]:
-        print(f"  Note:            {result['note']}")
+        lines.append(f"  Note:            {result['note']}")
     if result["tour"]:
         tour_str = " -> ".join(str(n) for n in result["tour"][:10])
         if len(result["tour"]) > 10:
             tour_str += " -> ..."
-        print(f"  Tour ({len(result['tour'])} nodes): {tour_str}")
+        lines.append(f"  Tour ({len(result['tour'])} nodes): {tour_str}")
     if expected is not None:
-        print(f"  Expected:        {expected:.6g}")
+        lines.append(f"  Expected:        {expected:.6g}")
         verdict = classify(result)
         if verdict == "OK":
-            print(f"  MATCH (diff={abs(result['obj'] - expected):.6f})")
+            lines.append(f"  MATCH (diff={abs(result['obj'] - expected):.6f})")
         elif verdict == "FAIL":
-            print(f"  MISMATCH (diff={abs(result['obj'] - expected):.4f})")
+            lines.append(f"  MISMATCH (diff={abs(result['obj'] - expected):.4f})")
         else:
-            print(f"  NOT COMPARED ({verdict}: not proven optimal)")
+            lines.append(f"  NOT COMPARED ({verdict}: not proven optimal)")
+    return "\n".join(lines) + "\n"
+
+
+LOG_OUTPUT = "--- PathWyse output ---"
+
+
+def write_log(logs: Path, result: dict[str, Any]) -> None:
+    """The run's report, then PathWyse's own output, gzipped without a name
+    or time stamp as logs/<instance>.log.gz (multicap_table.py --check-logs)."""
+    text = report(result, result["expected"]) + f"{LOG_OUTPUT}\n" + result.get("output", "")
+    logs.mkdir(parents=True, exist_ok=True)
+    log = logs / f"{result['instance']}.log.gz"
+    temp = log.with_name(f".{log.name}.tmp")  # replaced whole: a stopped write keeps the old
+    temp.write_bytes(gzip.compress(text.encode(), mtime=0))
+    os.replace(temp, log)
 
 
 def run_single(
@@ -603,7 +630,7 @@ def run_single(
     result["expected"] = expected
 
     if verbose:
-        print_result(result, expected)
+        sys.stdout.write(report(result, expected))
 
     return result
 
@@ -730,6 +757,12 @@ def main() -> None:  # noqa: C901 - argument handling and the report loop
     )
     parser.add_argument("--machine", help="Machine description (e.g. 'AMD Ryzen 9 3950X 32T')")
     parser.add_argument(
+        "--logs",
+        metavar="DIR",
+        help="Keep each run's report and PathWyse's output as DIR/<instance>.log.gz "
+        "(with --csv, once its rows are written, so a stopped batch changes neither)",
+    )
+    parser.add_argument(
         "--require-pathwyse",
         metavar="COMMIT",
         help="Refuse to run unless the binary's provenance stamp proves it was built at "
@@ -761,6 +794,13 @@ def main() -> None:  # noqa: C901 - argument handling and the report loop
         sys.exit(2)
 
     instances = find_instances(Path(args.instance))
+    logs = Path(args.logs) if args.logs else None
+    if logs is not None:
+        try:
+            logs.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            print(f"Error: cannot use {logs} for logs: {e}", file=sys.stderr)
+            sys.exit(2)
 
     # Table header for batch mode
     batch = len(instances) > 1
@@ -783,12 +823,14 @@ def main() -> None:  # noqa: C901 - argument handling and the report loop
             pw_bin, inst_path, expected, args.time_limit, verbose=not batch, algo=args.algo
         )
         results.append(r)
+        if logs is not None and not args.csv:
+            write_log(logs, r)  # with a CSV, after its rows: a stopped batch keeps both old
         verdict = classify(r)
         verdicts[verdict] += 1
 
         if batch:
             obj_str = f"{r['obj']:.6g}" if r["obj"] is not None else "N/A"
-            time_str = f"{r['time']:.2f}s" if r["time"] else "N/A"
+            time_str = f"{r['time']:.2f}s" if r["time"] is not None else "N/A"
             exp_str = f"{r['expected']:.6g}" if r["expected"] is not None else "N/A"
             print(f"{inst_path.stem:<30} {obj_str:>12} {time_str:>10} {exp_str:>12} {verdict:>7}")
 
@@ -806,6 +848,9 @@ def main() -> None:  # noqa: C901 - argument handling and the report loop
         write_rows(
             Path(args.csv), [csv_row(r, args.algo, timestamp, machine, revision) for r in results]
         )
+        if logs is not None:
+            for r in results:
+                write_log(logs, r)
 
     if verdicts["FAIL"] > 0:
         sys.exit(1)

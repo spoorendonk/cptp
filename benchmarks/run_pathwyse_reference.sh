@@ -7,13 +7,15 @@
 #
 # Usage:
 #   ./benchmarks/run_pathwyse_reference.sh [--time-limit N] [--algo A] [--out F]
-#                                          [instance_or_dir ...]
+#                                          [--logs DIR] [instance_or_dir ...]
 #
 # Arguments:
 #   --time-limit N       Per-instance time limit in seconds (default: 3600)
 #   --algo A             PWDefault (default) or PWBucket (PathWyse's suggested
 #                        settings for cyclic networks)
 #   --out F              Output CSV (default: benchmarks/pathwyse-<algo>.csv)
+#   --logs DIR           Keep each run's report and PathWyse's output as
+#                        DIR/<instance>.log.gz (compare_pathwyse.py --logs)
 #   instance_or_dir      Instance files or directories of instances, e.g.
 #                        benchmarks/instances/multicap/spprclib/m2 for the
 #                        multi-capacity sets. Default: both
@@ -45,6 +47,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TIME_LIMIT=3600
 ALGO=PWDefault
 OUTFILE=""
+LOGS=()
 TARGETS=()
 
 usage() {
@@ -60,6 +63,8 @@ while [[ $# -gt 0 ]]; do
             ALGO="$2"; shift 2 ;;
         --out)
             OUTFILE="$2"; shift 2 ;;
+        --logs)
+            LOGS=(--logs "$2"); shift 2 ;;
         --help|-h)
             usage 0 ;;
         -*)
@@ -132,7 +137,7 @@ for target in "${TARGETS[@]}"; do
         --algo "$ALGO" \
         --csv "$OUTFILE" \
         --machine "$MACHINE" \
-        --require-pathwyse "$PIN" || rc=$?
+        --require-pathwyse "$PIN" ${LOGS[@]+"${LOGS[@]}"} || rc=$?
     if [[ $rc -eq 2 ]]; then
         echo "Error: compare_pathwyse.py refused $target; $OUTFILE is unchanged by it" >&2
         exit 2

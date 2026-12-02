@@ -28,7 +28,7 @@ ctest --test-dir build -R 'benchmark_smoke|results_table'    # benchmark smoke, 
 uv run python benchmarks/multicap_table.py                   # the results table
 ```
 
-- Results: `benchmarks/*.csv`; the multi-capacity runs in `benchmarks/multicap-*.csv`, from `benchmarks/run_multicap.py` and `benchmarks/compare_pathwyse.py`, described in `docs/results.md`.
+- Results: `benchmarks/*.csv`; the multi-capacity runs in `benchmarks/multicap-*.csv`, from `benchmarks/run_multicap.py` and `benchmarks/compare_pathwyse.py` (`--logs DIR` keeps each run's output locally, for `multicap_table.py --check-logs DIR` on new rows; logs are not committed), described in `docs/results.md`. Numbers from runs in the docs are never typed by hand: `multicap_table.py` builds them between markers from the committed CSV rows.
 - Docs pages (`docs/`): quickref, options, results, method, cpp, and the Python reference (autoapi). Contributor detail (docs site, generated files, releases, parallel tree search, TSan, macOS) is in [DEVELOPMENT.md](DEVELOPMENT.md), not repeated here.
 
 # Project: cptp
@@ -54,7 +54,7 @@ ctest --test-dir build --output-on-failure -j$(nproc)
 - `pre-push` runs these three blocks as the local CI (`## Tooling and Gates`), so they need nothing but the build's own dependencies.
 - ctest runs, beside the C++ tests, these; when configure misses what one needs, it warns and the test is not registered:
   - `python_tests`, `python_stub`: a Python 3.10+ with pytest and numpy, and Python's development headers (`.venv/bin` first, so `uv sync` is enough). The bindings are then built too, and the tests import the freshly built extension, not the venv's editable snapshot.
-  - `results_table` (the table in README.md and `docs/results.md` is what `benchmarks/multicap_table.py` builds from the committed CSVs) and `benchmark_smoke` (a seconds-long `benchmarks/run_multicap.py` slice through that table): any Python 3.10+.
+  - `results_table` (the marked blocks in README.md and `docs/results.md` are what `benchmarks/multicap_table.py` builds from the committed CSVs) and `benchmark_smoke` (a seconds-long `benchmarks/run_multicap.py` slice through that table, its rows checked against its logs): any Python 3.10+.
   - `docs_build` (label `docs`): `sphinx-build -W` of the site; needs `doxygen` and a Python with the `docs` group (sphinxcontrib-pseudocode among it; MathJax and pseudocode.js are vendored in `docs/_static`).
   - `options_doc`: `docs/options.md` carries `cptp-solve --help` verbatim; after changing an option, `cmake --build build --target cptp_options_doc_update`.
   - `version_sync`: `project(VERSION)` matches `pyproject.toml`, `CITATION.cff`, the README citation and `docs/cpp.md`'s `GIT_TAG`.

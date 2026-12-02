@@ -227,9 +227,9 @@ if(CPTP_BUILD_TESTS)
             -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_versions.cmake)
 
-    # The results table in the docs is the one benchmarks/multicap_table.py
+    # The results blocks in the docs are the ones benchmarks/multicap_table.py
     # builds from the committed CSVs, and a seconds-long slice of the benchmark
-    # behind it runs. Any Python 3.10+: the scripts need no package.
+    # behind them runs, its rows checked against its own logs. Any Python 3.10+: the scripts need no package.
     if(CPTP_TEST_PYTHON)
         execute_process(COMMAND ${CPTP_TEST_PYTHON} -c
             "import sys; sys.exit(sys.version_info < (3, 10))"
@@ -239,7 +239,7 @@ if(CPTP_BUILD_TESTS)
         add_test(NAME results_table
             COMMAND ${CPTP_TEST_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/multicap_table.py
                 --check ${CMAKE_CURRENT_SOURCE_DIR}/README.md
-                    ${CMAKE_CURRENT_SOURCE_DIR}/docs/results.md)
+                    ${CMAKE_CURRENT_SOURCE_DIR}/docs/results.md=results,findings,arxiv)
         add_test(NAME benchmark_smoke
             COMMAND ${CMAKE_COMMAND}
                 -DPYTHON=${CPTP_TEST_PYTHON}

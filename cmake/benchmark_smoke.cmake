@@ -3,18 +3,22 @@
 # working. run_multicap.py runs this build's cptp-solve on one base at m = 1
 # and 2, one thread, a 2 s limit, into a scratch CSV, and multicap_table.py
 # builds the table from it. Whether the runs solve does not matter; that each
-# writes a row with a result and the table counts both does.
+# writes a row with a result and the table counts both does. Each run keeps
+# its output (--logs), and multicap_table.py --check-logs finds every row's
+# result in its log, as it does for the committed runs.
 #
 # Usage: cmake -DPYTHON=<exe> -DSOURCE_DIR=<root> -DSOLVE=<cptp-solve>
 #              -DWORK_DIR=<dir> -P benchmark_smoke.cmake
 
 set(csv "${WORK_DIR}/benchmark_smoke.csv")
+set(logs "${WORK_DIR}/benchmark_smoke_logs")
 file(REMOVE "${csv}")
+file(REMOVE_RECURSE "${logs}")
 
 execute_process(
     COMMAND "${PYTHON}" "${SOURCE_DIR}/benchmarks/run_multicap.py"
         --solve "${SOLVE}" --out "${csv}" --time-limit 2
-        --rows 1 2 --configs t1 --bases B-n45-k6-54
+        --rows 1 2 --configs t1 --bases B-n45-k6-54 --logs "${logs}"
     RESULT_VARIABLE rc)
 if(NOT rc EQUAL 0)
     message(FATAL_ERROR "run_multicap.py failed (exit ${rc})")
@@ -37,4 +41,20 @@ foreach(m 1 2)
 endforeach()
 if(NOT table MATCHES "\n\\| 5 \\| - \\|")
     message(FATAL_ERROR "the table has a one-thread run at m = 5, which the smoke did not run")
+endif()
+
+# Every row against its log, with no PathWyse rows (header-only CSVs).
+set(no_pw "${WORK_DIR}/benchmark_smoke_pw.csv")
+file(WRITE "${no_pw}" "instance,set,algo,obj,time_s,status,timestamp,machine,pathwyse,note\n")
+execute_process(
+    COMMAND "${PYTHON}" "${SOURCE_DIR}/benchmarks/multicap_table.py" --bc "${csv}"
+        --pwdefault "${no_pw}" --pwbucket "${no_pw}" --check-logs "${logs}"
+    RESULT_VARIABLE rc)
+if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "multicap_table.py --check-logs failed (exit ${rc})")
+endif()
+file(GLOB smoke_logs "${logs}/t1/*.log.gz")
+list(LENGTH smoke_logs n)
+if(NOT n EQUAL 2)
+    message(FATAL_ERROR "expected 2 run logs in ${logs}/t1, found ${n}")
 endif()
