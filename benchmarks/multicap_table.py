@@ -219,11 +219,13 @@ def unconfirmed(runs: dict[tuple[str, int], dict[str, Run]]) -> str | None:
     )
     pairs = {(base, m) for base, ms in by_base.items() for m in ms}
     rechecked = len(pairs & RECHECKED)
+    head = f"- {len(pairs)} branch-and-cut objectives no PathWyse run confirms: {listed}"
+    if rechecked == 0:
+        return f"{head}; none was rechecked."
     which = f"all {rechecked}" if rechecked == len(pairs) else f"{rechecked} of them"
     return (
-        f"- {len(pairs)} branch-and-cut objectives no PathWyse run confirms: {listed}; "
-        f"{which} were rechecked on main with the chain fixing fix (one thread, untimed) "
-        "and hold, proven optimal."
+        f"{head}; {which} were rechecked on main with the chain fixing fix (one thread, "
+        "untimed) and hold, proven optimal."
     )
 
 

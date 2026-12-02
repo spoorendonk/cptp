@@ -5,7 +5,7 @@
 # builds the table from it. Whether the runs solve does not matter; that each
 # writes a row with a result and the table counts both does. Each run keeps
 # its output (--logs), and multicap_table.py --check-logs finds every row's
-# result in its log, as it does for the committed runs.
+# result in its log, as a new run's rows are checked before they are committed.
 #
 # Usage: cmake -DPYTHON=<exe> -DSOURCE_DIR=<root> -DSOLVE=<cptp-solve>
 #              -DWORK_DIR=<dir> -P benchmark_smoke.cmake
