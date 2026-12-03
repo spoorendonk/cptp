@@ -183,15 +183,29 @@ GITHUB_ICON = (
     'A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>'
 )
 GITHUB_URL = "https://github.com/spoorendonk/cptp"
-# The link back to the repository, at the top of the sidebar on every page.
-# The list is Furo's own (`sidebars` in its theme.conf), with sidebar/github.html
-# added under the logo.
+# The author's other projects, the Code page of spoorendonk.dk, behind an
+# outward arrow: the link leaves this site.
+RELATED_URL = "https://spoorendonk.dk/code/"
+RELATED_ICON = (
+    '<svg fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"'
+    ' stroke-linejoin="round" viewBox="0 0 16 16"><path d="M5 3h8v8M13 3 3 13"></path></svg>'
+)
+# The links back to the repository and to the other projects, at the top of
+# the sidebar on every page. The list is Furo's own (`sidebars` in its
+# theme.conf), with sidebar/github.html and sidebar/related-work.html added
+# under the logo.
 templates_path = ["_templates"]
-html_context = {"github_url": GITHUB_URL, "github_icon": GITHUB_ICON}
+html_context = {
+    "github_url": GITHUB_URL,
+    "github_icon": GITHUB_ICON,
+    "related_url": RELATED_URL,
+    "related_icon": RELATED_ICON,
+}
 html_sidebars = {
     "**": [
         "sidebar/brand.html",
         "sidebar/github.html",
+        "sidebar/related-work.html",
         "sidebar/search.html",
         "sidebar/scroll-start.html",
         "sidebar/navigation.html",
@@ -201,7 +215,7 @@ html_sidebars = {
     ]
 }
 html_theme_options = {
-    # The same link in the footer: a phone shows the sidebar only once it is
+    # The same links in the footer: a phone shows the sidebar only once it is
     # opened. Not Furo's source_repository: that adds edit links, which the
     # generated API pages have no source file for.
     "footer_icons": [
@@ -209,6 +223,12 @@ html_theme_options = {
             "name": "GitHub",
             "url": GITHUB_URL,
             "html": GITHUB_ICON,
+            "class": "",
+        },
+        {
+            "name": "Related work",
+            "url": RELATED_URL,
+            "html": RELATED_ICON,
             "class": "",
         },
     ],
