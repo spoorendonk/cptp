@@ -86,6 +86,7 @@ set(_cptp_patched_sources
   HighsSeparation.cpp HighsMipSolverData.cpp HighsSearch.cpp
   HighsMipSolver.cpp HighsMipWorker.cpp HighsPrimalHeuristics.cpp HighsCutPool.cpp)
 list(TRANSFORM _cptp_patched_sources PREPEND "${SRC_PREFIX}/")
+list(APPEND _cptp_patched_sources lp_data/HighsSolve.cpp)
 list(JOIN _cptp_patched_sources " " _cptp_patched_sources)
 string(APPEND SOURCES_CONTENT
   "\n# cptp patch: keep the sources it adds or edits out of the unity build\n"
@@ -168,23 +169,19 @@ cptp_replace(CONTENT2 1
 #            const bool execute_mip_solution_callback =
 cptp_replace(CONTENT2 1
   "  const bool execute_mip_solution_callback ="
-  "  // Reject solutions that violate user lazy constraints (e.g. SEC/GSEC)\n  if (!HighsUserSeparator::isFeasible(mipsolver, sol)) {\n    HighsUserSeparator::markIncumbentRejected();\n    return false;\n  }\n  const bool execute_mip_solution_callback =")
+  "  // Reject solutions that violate user lazy constraints (e.g. SEC/GSEC)\n  if (!HighsUserSeparator::isFeasible(mipsolver, sol)) return false;\n  const bool execute_mip_solution_callback =")
 
-# Patch runSetup(): also check user feasibility for MIP start solutions.
-# HiGHS accepts warm-start solutions directly without calling addIncumbent(),
-# bypassing our feasibility check. Add isFeasible() to the feasibility condition.
-# Original: if (feasible && solobj < upper_bound) {
-# New:      if (feasible && !mipsolver.submip) feasible = HighsUserSeparator::isFeasible(mipsolver, incumbent);
-#           if (feasible && solobj < upper_bound) {
-# The reassigned flag also gates the MIP-solution callback further down.
-# From v1.16 checkAddSolution() declares it const: drop that so it can be
-# reassigned.
+# Patch checkAddSolution() (from runSetup() and cleanupSolve()): also check
+# user feasibility for MIP start solutions. HiGHS accepts warm-start solutions
+# directly without calling addIncumbent(), bypassing our feasibility check. A
+# start solution the check rejects returns before it sets the upper bound and
+# before the MIP-solution callback, as one failing HiGHS's own check does.
+# Original: if (!saved_solution_feasible) return;
+# New:      if (!saved_solution_feasible) return;
+#           if (!mipsolver.submip && !HighsUserSeparator::isFeasible(mipsolver, incumbent)) return;
 cptp_replace(CONTENT2 1
-  "    const bool feasible =\n        mipsolver.bound_violation_ <="
-  "    bool feasible =\n        mipsolver.bound_violation_ <=")
-cptp_replace(CONTENT2 1
-  "    if (feasible && solobj < upper_bound) {\n      double prev_upper_bound = upper_bound;"
-  "    if (feasible && !mipsolver.submip) feasible = HighsUserSeparator::isFeasible(mipsolver, incumbent);\n    if (feasible && solobj < upper_bound) {\n      double prev_upper_bound = upper_bound;")
+  "  if (!saved_solution_feasible) return;\n  if (solobj < upper_bound) {\n    double prev_upper_bound = upper_bound;"
+  "  if (!saved_solution_feasible) return;\n  if (!mipsolver.submip && !HighsUserSeparator::isFeasible(mipsolver, incumbent)) return;\n  if (solobj < upper_bound) {\n    double prev_upper_bound = upper_bound;")
 
 # Root tasks (#163): evaluateRootNode spawns the analytic-centre IPM and
 # symmetry detection as tasks and joins them only later, so the root's
@@ -217,8 +214,8 @@ cptp_replace(CONTENT2 2
 # passes the incumbent's objective (solution_objective_, kHighsInf without one)
 # and does not clear data_out, so the field is set, or cleared, every query.
 cptp_replace(CONTENT2 1
-  "    setCallbackDataOut(mipsolver_objective_value);\n    callback->data_out.external_solution_query_origin =\n        external_solution_query_origin;\n"
-  "    setCallbackDataOut(mipsolver_objective_value);\n    callback->data_out.external_solution_query_origin =\n        external_solution_query_origin;\n    // cptp patch: the incumbent, in the original space, as kCallbackMipSolution has it\n    if (mipsolver_objective_value < kHighsInf)\n      callback->data_out.mip_solution = mipsolver.solution_;\n    else\n      callback->data_out.mip_solution.clear();\n")
+  "    setCallbackDataOut(original_space_objective_value);\n    callback->data_out.external_solution_query_origin =\n        external_solution_query_origin;\n"
+  "    setCallbackDataOut(original_space_objective_value);\n    callback->data_out.external_solution_query_origin =\n        external_solution_query_origin;\n    // cptp patch: the incumbent, in the original space, as kCallbackMipSolution has it\n    if (original_space_objective_value < kHighsInf)\n      callback->data_out.mip_solution = mipsolver.solution_;\n    else\n      callback->data_out.mip_solution.clear();\n")
 
 file(WRITE "${MIP_DIR}/HighsMipSolverData.cpp" "${CONTENT2}")
 message(STATUS "Applied lazy constraint + incumbent feasibility patch to HighsMipSolverData.cpp")
@@ -241,25 +238,13 @@ cptp_replace(CONTENT3 1
 file(WRITE "${MIP_DIR}/HighsSearch.cpp" "${CONTENT3}")
 message(STATUS "Applied HighsUserPropagator patch to HighsSearch.cpp")
 
-# ── 4c. Patch HighsSearch.cpp: keep integral nodes the lazy constraints reject ──
-# evaluateNode() hands an integral LP solution to addIncumbent() and then prunes
-# the node as bound exceeding. With lazy SECs the solution may contain subtours:
-# section 3 rejects it, the upper limit does not move, and the pruned node can
-# hold the optimum (M-n101-k10-97 proved -30918 instead of -32628 on v1.16).
-# A rejected node stays open: branch() then branches on an unfixed integer
-# column, and a node taken from the queue is separated (section 2).
-file(READ "${MIP_DIR}/HighsSearch.cpp" CONTENT3C)
-
-cptp_replace(CONTENT3C 1
-  "#include \"mip/HighsSearch.h\""
-  "#include \"mip/HighsSearch.h\"\n#include \"mip/HighsUserSeparator.h\"")
-
-cptp_replace(CONTENT3C 1
-  "          double cutoffbnd = getCutoffBound();\n          addIncumbent(lp->getLpSolver().getSolution().col_value,\n                       lp->getObjective(),\n                       inheuristic ? kSolutionSourceHeuristic\n                                   : kSolutionSourceEvaluateNode);\n          if (getUpperLimit() < cutoffbnd)\n            lp->setObjectiveLimit(getUpperLimit());\n\n          if (lp->unscaledDualFeasible(status)) {"
-  "          double cutoffbnd = getCutoffBound();\n          HighsUserSeparator::takeIncumbentRejected();\n          addIncumbent(lp->getLpSolver().getSolution().col_value,\n                       lp->getObjective(),\n                       inheuristic ? kSolutionSourceHeuristic\n                                   : kSolutionSourceEvaluateNode);\n          const bool user_rejected =\n              HighsUserSeparator::takeIncumbentRejected();\n          if (getUpperLimit() < cutoffbnd)\n            lp->setObjectiveLimit(getUpperLimit());\n\n          if (!user_rejected && lp->unscaledDualFeasible(status)) {")
-
-file(WRITE "${MIP_DIR}/HighsSearch.cpp" "${CONTENT3C}")
-message(STATUS "Applied lazy-rejection node patch to HighsSearch.cpp")
+# Integral nodes the lazy constraints reject need no patch from v1.16.1: there
+# evaluateNode() no longer prunes a node as bound exceeding right after handing
+# its integral LP solution to addIncumbent() (HiGHS 04a87b0). A solution with
+# subtours, which section 3 or 6 rejects, leaves the upper limit where it was,
+# so the node stays open: branch() then branches on an unfixed integer column,
+# and a node taken from the queue is separated (section 2). v1.16.0 pruned it,
+# and cptp patched that (M-n101-k10-97 proved -30918 instead of -32628).
 
 # ── 5. Hooks per MIP solve, so the parallel tree search's workers see them ──
 # The setters fill a thread_local pending set on the Highs::run() caller.
@@ -299,14 +284,14 @@ message(STATUS "Applied per-solve user hooks patch to HighsMipSolver and HighsPr
 # bound and limit and buffers the solution; HighsMipSolverData::addIncumbent
 # (section 3) sees it only later, at syncSolutions. Check it here first, so a
 # solution with subtours neither tightens the worker's limits nor lets
-# evaluateNode prune its node (section 4c reads the rejection mark).
+# evaluateNode prune its node.
 file(READ "${MIP_DIR}/HighsMipWorker.cpp" CONTENT6)
 cptp_replace(CONTENT6 1
   "#include \"mip/HighsMipWorker.h\""
   "#include \"mip/HighsMipWorker.h\"\n#include \"mip/HighsUserSeparator.h\"")
 cptp_replace(CONTENT6 1
   "                                  int solution_source) {\n  if (solobj < upper_bound) {"
-  "                                  int solution_source) {\n  // Reject solutions that violate user lazy constraints (e.g. SEC/GSEC)\n  if (!HighsUserSeparator::isFeasible(mipsolver_, sol)) {\n    HighsUserSeparator::markIncumbentRejected();\n    return false;\n  }\n  if (solobj < upper_bound) {")
+  "                                  int solution_source) {\n  // Reject solutions that violate user lazy constraints (e.g. SEC/GSEC)\n  if (!HighsUserSeparator::isFeasible(mipsolver_, sol)) return false;\n  if (solobj < upper_bound) {")
 file(WRITE "${MIP_DIR}/HighsMipWorker.cpp" "${CONTENT6}")
 message(STATUS "Applied worker incumbent feasibility patch to HighsMipWorker.cpp")
 
@@ -432,5 +417,36 @@ cptp_replace(CONTENT8 1
   "  size_t numReductions() const { return reductions.size(); }\n${_cptp_image_method}")
 file(WRITE "${SOURCE_DIR}/highs/presolve/HighsPostsolveStack.h" "${CONTENT8}")
 message(STATUS "Applied column image patch to HighsPostsolveStack.h")
+
+# ── 9. Patch HighsSolve.cpp: keep objective_bound as the MIP's cutoff ──
+# cptp's `cutoff` option reaches HiGHS as objective_bound, which the MIP solver
+# takes as its initial upper limit, so it prunes every node whose bound is
+# above the cutoff and reports Infeasible when no solution is at or below it.
+# v1.16.1 resets objective_bound to inf for the duration of a MIP solve (HiGHS
+# ed307db, issue 3726: on a maximization MIP, a bound beyond the optimum made
+# it infeasible), which would leave the cutoff to cptp's own checks alone and
+# the tree unpruned by it. cptp solves only minimization MIPs, where that is
+# the cutoff it asks for, so the reset is dropped.
+file(READ "${SOURCE_DIR}/highs/lp_data/HighsSolve.cpp" CONTENT9)
+cptp_replace(CONTENT9 1
+[=[
+  if (options.objective_bound < kHighsInf) {
+    highsLogUser(
+        options.log_options, HighsLogType::kWarning,
+        "The objective_bound option is for the dual simplex solver, and is "
+        "currently interpreted incorrectly in the MIP solver\n");
+    highsLogUser(options.log_options, HighsLogType::kWarning,
+                 "Resetting the objective_bound value of %g to the default of "
+                 "%g for the duration of the MIP solve\n",
+                 options.objective_bound, kHighsInf);
+    options.objective_bound = kHighsInf;
+  }
+]=]
+[=[
+  // cptp patch: objective_bound stays the MIP's cutoff (apply_patch.cmake, 9)
+  (void)objective_bound;
+]=])
+file(WRITE "${SOURCE_DIR}/highs/lp_data/HighsSolve.cpp" "${CONTENT9}")
+message(STATUS "Applied objective_bound cutoff patch to HighsSolve.cpp")
 
 file(WRITE "${_stamp}" "${PATCH_HASH}")

@@ -32,7 +32,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_cptp_highs_pat
 
 FetchContent_Declare(highs
     GIT_REPOSITORY https://github.com/ERGO-Code/HiGHS.git
-    GIT_TAG        v1.16.0
+    GIT_TAG        v1.16.1
     PATCH_COMMAND ${CMAKE_COMMAND}
         -DPATCH_DIR=${_cptp_highs_patch_dir}
         -DPATCH_HASH=${_cptp_highs_patch_hash}

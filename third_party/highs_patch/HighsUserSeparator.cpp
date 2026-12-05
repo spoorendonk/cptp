@@ -11,7 +11,6 @@ namespace {
 // The calling thread's pending hooks, captured by the next top-level
 // HighsMipSolver::run() on this thread.
 thread_local HighsUserHooks pending_hooks_;
-thread_local bool incumbent_rejected_ = false;
 }  // namespace
 
 HighsUserHooks& HighsUserHooks::pending() {
@@ -293,14 +292,4 @@ bool HighsUserSeparator::toSolveSpace(const std::vector<ColumnImage>& images,
     idx.resize(kept);
     val.resize(kept);
     return true;
-}
-
-void HighsUserSeparator::markIncumbentRejected() {
-    incumbent_rejected_ = true;
-}
-
-bool HighsUserSeparator::takeIncumbentRejected() {
-    const bool rejected = incumbent_rejected_;
-    incumbent_rejected_ = false;
-    return rejected;
 }

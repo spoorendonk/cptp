@@ -158,15 +158,6 @@ public:
     /// image: the cut cannot be stated exactly in the solve's columns.
     static bool toSolveSpace(const std::vector<ColumnImage>& images, std::vector<HighsInt>& idx,
                              std::vector<double>& val, double& rhs);
-
-    /// Record that addIncumbent() rejected a solution because it violates the
-    /// user lazy constraints. thread_local: the mark and its take happen in one
-    /// synchronous call on one thread (HighsSearch::evaluateNode), on the main
-    /// solver or on a tree worker.
-    static void markIncumbentRejected();
-
-    /// Return whether a rejection was recorded since the last call, and clear it.
-    static bool takeIncumbentRejected();
 };
 
 #endif  // MIP_HIGHS_USER_SEPARATOR_H_
