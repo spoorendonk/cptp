@@ -165,7 +165,7 @@ cptp_replace(CONTENT2 1
 # the same check to HighsMipWorker::addIncumbent, the path every incumbent of
 # the parallel tree search takes while the parallel lock is active.
 # Original:  const bool execute_mip_solution_callback =
-# New:       if (!isFeasible(mipsolver, sol)) { mark rejected; return false; }
+# New:       if (!isFeasible(mipsolver, sol)) return false;
 #            const bool execute_mip_solution_callback =
 cptp_replace(CONTENT2 1
   "  const bool execute_mip_solution_callback ="
@@ -175,7 +175,8 @@ cptp_replace(CONTENT2 1
 # user feasibility for MIP start solutions. HiGHS accepts warm-start solutions
 # directly without calling addIncumbent(), bypassing our feasibility check. A
 # start solution the check rejects returns before it sets the upper bound and
-# before the MIP-solution callback, as one failing HiGHS's own check does.
+# before the MIP-solution callback. Unlike one failing HiGHS's own check, it
+# stays the saved solution (solution_), as on v1.16.0.
 # Original: if (!saved_solution_feasible) return;
 # New:      if (!saved_solution_feasible) return;
 #           if (!mipsolver.submip && !HighsUserSeparator::isFeasible(mipsolver, incumbent)) return;
@@ -425,11 +426,16 @@ message(STATUS "Applied column image patch to HighsPostsolveStack.h")
 # v1.16.1 resets objective_bound to inf for the duration of a MIP solve (HiGHS
 # ed307db, issue 3726: on a maximization MIP, a bound beyond the optimum made
 # it infeasible), which would leave the cutoff to cptp's own checks alone and
-# the tree unpruned by it. cptp solves only minimization MIPs, where that is
-# the cutoff it asks for, so the reset is dropped.
+# the tree unpruned by it. cptp's Model builds only minimization MIPs, where
+# that is the cutoff it asks for, so the reset (and the comment above it) is
+# dropped.
 file(READ "${SOURCE_DIR}/highs/lp_data/HighsSolve.cpp" CONTENT9)
 cptp_replace(CONTENT9 1
 [=[
+  // For issue-3726-mip unit test, the following lines ensure that
+  // solving the MIP yields HighsModelStatus::kOptimal with objective
+  // of 13, but without them it yields HighsModelStatus::kInfeasible
+  const double objective_bound = options.objective_bound;
   if (options.objective_bound < kHighsInf) {
     highsLogUser(
         options.log_options, HighsLogType::kWarning,
@@ -444,9 +450,18 @@ cptp_replace(CONTENT9 1
 ]=]
 [=[
   // cptp patch: objective_bound stays the MIP's cutoff (apply_patch.cmake, 9)
-  (void)objective_bound;
 ]=])
 file(WRITE "${SOURCE_DIR}/highs/lp_data/HighsSolve.cpp" "${CONTENT9}")
-message(STATUS "Applied objective_bound cutoff patch to HighsSolve.cpp")
+
+# checkAddSolution() asserts, for a start solution failing HiGHS's own check,
+# that the upper and optimality limits are still inf; with the cutoff they hold
+# it (minus the model's offset) from init(), so a Debug build would abort
+# there instead of discarding the start. Those two asserts go.
+file(READ "${MIP_DIR}/HighsMipSolverData.cpp" CONTENT9M)
+cptp_replace(CONTENT9M 1
+  "      assert(upper_limit == kHighsInf);\n      assert(optimality_limit == kHighsInf);\n"
+  "      // cptp patch: the limits may hold the cutoff (objective_bound)\n")
+file(WRITE "${MIP_DIR}/HighsMipSolverData.cpp" "${CONTENT9M}")
+message(STATUS "Applied objective_bound cutoff patch to HighsSolve.cpp and HighsMipSolverData.cpp")
 
 file(WRITE "${_stamp}" "${PATCH_HASH}")
