@@ -133,7 +133,7 @@ Cite the paper for the method and the archived release for the code:
   title     = {cptp: a branch-and-cut solver for the Capacitated Profitable Tour Problem},
   author    = {Spoorendonk, Simon},
   year      = {2026},
-  version   = {0.3.0},
+  version   = {0.3.1},
   doi       = {10.5281/zenodo.20844234},
   url       = {https://doi.org/10.5281/zenodo.20844234}
 }

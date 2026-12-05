@@ -22,7 +22,7 @@ set(CPTP_BUILD_TESTS OFF CACHE BOOL "" FORCE)  # else it fetches Catch2
 include(FetchContent)
 FetchContent_Declare(cptp
     GIT_REPOSITORY https://github.com/spoorendonk/cptp.git
-    GIT_TAG        v0.3.0)
+    GIT_TAG        v0.3.1)
 FetchContent_MakeAvailable(cptp)
 
 add_executable(app main.cpp)
