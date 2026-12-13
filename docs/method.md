@@ -15,7 +15,6 @@ bookkeeping, which are in the source.
 | [Rounded GLM](#rounded-glm) | `enable_rglm` | `false` | bool |
 | [Comb](#comb) | `enable_comb` | `false` | bool |
 | [Shortest-path inequalities](#shortest-path-inequalities) | `enable_spi` | `false` | bool |
-| [Cross-row lifted cover](#cross-row-lifted-cover) | `enable_xcover` | `false` | bool |
 | [Labeling bounds](#labeling-bounds) | `labeling_elim_bounds` | `true` | bool |
 | [All-pairs bounds](#labeling-bounds) | `all_pairs_bounds` | `false` | bool |
 | [2-cycle elimination](#labeling-bounds) | `labeling_2cycle` | `false` | bool |
@@ -203,37 +202,6 @@ $N_{seed}$: `spi_max_seeds` (50); $N_{grow}$: `spi_max_grow_candidates` (40); $N
 - LB is exact Held–Karp dynamic programming, $O(2^{|S|} |S|^2)$.
 - SPI need `all_pairs_bounds true`.
 - A variant of García's (2009) node-incompatibility inequalities, rooted in the shortest-path bounds of Aneja et al. (1983); the Held–Karp bound is cptp's own.
-
-## Cross-row lifted cover
-
-$$ x(\delta(S)) \ge 2 \sum_{i \in S} w_i y_i + 2 \sum_{e \in \delta(S)} w_{o(e)}\, x_e, \qquad w = \alpha / (|C| - 1),\ w_0 = 0 $$
-
-for a lifted cover inequality $\alpha^\top u \le |C| - 1$ over binary node
-indicators $u$: it holds for every set of nodes other than 0 that fits all
-bounded rows together (not for each row alone). The LP point picks the cover and the lifting order
-through $z_i = y_i$ in $S$ and $z_j = x(\delta(S) \cap \delta(j))$ outside.
-
-```{pcode}
-\begin{algorithm}
-\caption{Cross-row lifted cover}
-\begin{algorithmic}
-\For{each candidate set $S$}
-  \State $K \gets$ nodes $j \ne 0$ with $z_j > 10^{-9}$
-  \For{each bounded row $k$ with $Q_k > 0$}
-    \State $C \gets$ a minimal cover of row $k$ in $K$, skipped unless $|C| \ge 2$; $\alpha_i \gets 1$ on $C$
-    \For{$j \in K \setminus C$, by $z_j$ descending}
-      \State $\alpha_j \gets$ the largest of its exact single-row lifting coefficients
-    \EndFor
-    \State add the cut if violated by $> \varepsilon$
-  \EndFor
-\EndFor
-\end{algorithmic}
-\end{algorithm}
-```
-
-- Candidate sets, each without 0 and $t$: the minimum-cut and largest sides of each $i \notin \{0, t\}$ with $y_i > \varepsilon$, and $V'$.
-- Cover: the nodes of $K$ with $d^k_i > 0$ by $(1 - z_i)/d^k_i$ ascending until $d^k(C) > Q_k$, made minimal dropping the lowest $z$ first (Crowder, Johnson and Padberg).
-- Row $k'$'s coefficient for $j$: $|C| - 1$ minus the largest $\alpha$-value of a subset of $C$ and the nodes lifted before $j$ that fits in $Q_{k'} - d^{k'}_j$, an exact knapsack DP.
 
 ## Labeling bounds
 
@@ -440,7 +408,7 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 | Component | Rows (default, then the options) |
 |---|---|
 | Heuristics' feasibility | every row |
-| Formulation, reachability test, cross-row lifted cover | every bounded row |
+| Formulation, reachability test | every bounded row |
 | Rounded capacity, multistar, rounded GLM | every bounded row with $Q_k > 0$; `most_violated`: per set the most violated row's cut; `first`: row 1. `capacity_cut_surrogate` adds the surrogate row $\sum_k d^k / Q_k$ over those rows, when two or more, to RCI and RGLM |
 | Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row |
 | Join of labeling halves, LP-guided tie-break, cluster seeds | row 1 |

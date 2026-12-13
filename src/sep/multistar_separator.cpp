@@ -4,11 +4,9 @@
 #include "core/gomory_hu.h"
 #include "core/problem.h"
 #include "sep/capacity_rows.h"
-#include "sep/largest_side_cache.h"
 
 #include <cmath>
 #include <map>
-#include <optional>
 #include <utility>
 #include <vector>
 
@@ -158,11 +156,6 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
 
     const bool try_largest =
         largest_side_ && ctx.support_graph != nullptr && ctx.support_capacity != nullptr;
-    std::optional<LargestSideCache> own_sides;
-    LargestSideCache* largest_sides = ctx.largest_sides;
-    if (try_largest && largest_sides == nullptr) {
-        largest_sides = &own_sides.emplace(*ctx.support_graph, *ctx.support_capacity, depot);
-    }
 
     for (int32_t target = 0; target < n; ++target) {
         if (target == depot || (!is_tour && target == path_target) || ctx.y_values[target] <= tol) {
@@ -176,7 +169,9 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
         }
         cut_set(effective(smallest), !try_largest);
         if (try_largest) {
-            cut_set(effective(largest_sides->get(target).on_sink_side), false);
+            const auto largest =
+                largest_min_cut_sink_side(*ctx.support_graph, *ctx.support_capacity, depot, target);
+            cut_set(effective(largest.on_sink_side), false);
         }
     }
 

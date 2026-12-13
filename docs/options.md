@@ -114,8 +114,6 @@ Separation (per cut family):
                                            sum_k d^k/Q_k of the bounded rows (default false)
   --multistar_largest_side true/false      Multistar also cuts on each target's largest
                                            depot-target min-cut side (default true)
-  --enable_xcover true/false               Cross-row lifted cover w-GLMs, covers lifted
-                                           against every bounded row (default false)
 
   SPI (requires --all_pairs_bounds true):
   --enable_spi true/false                  SPI (default false)

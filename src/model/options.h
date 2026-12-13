@@ -92,9 +92,6 @@ struct CutFamilyFlags {
     // side, not only the Gomory-Hu tree's smallest (#168). On since #167's
     // measurement: solves took about 6% less time.
     bool multistar_largest_side = true;
-    // Cross-row lifted cover w-GLMs (#166): covers lifted against every
-    // bounded row. Off until measured (#167).
-    bool enable_xcover = false;
 
     /// Parse `value` into the switch `key` names and return true, or return
     /// false when `key` names none. Throws as parse_bool_option does.
@@ -122,7 +119,7 @@ struct CutFamilyFlags {
 private:
     using Flag = bool CutFamilyFlags::*;
     using Entry = std::pair<std::string_view, Flag>;
-    static std::array<Entry, 9> flags() {
+    static std::array<Entry, 8> flags() {
         return std::to_array<Entry>({
             {"enable_sec", &CutFamilyFlags::enable_sec},
             {"enable_rci", &CutFamilyFlags::enable_rci},
@@ -132,7 +129,6 @@ private:
             {"enable_spi", &CutFamilyFlags::enable_spi},
             {"capacity_cut_surrogate", &CutFamilyFlags::capacity_cut_surrogate},
             {"multistar_largest_side", &CutFamilyFlags::multistar_largest_side},
-            {"enable_xcover", &CutFamilyFlags::enable_xcover},
         });
     }
 };
