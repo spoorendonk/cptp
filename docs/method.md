@@ -11,7 +11,7 @@ bookkeeping, which are in the source.
 | [Subtour elimination](#subtour-elimination) | `enable_sec` | `true` | bool |
 | [Rounded capacity](#rounded-capacity) | `enable_rci` | `true` | bool |
 | [Multistar / GLM](#multistar-glm) | `enable_multistar` | `true` | bool |
-| [Multistar on largest sides](#multistar-glm) | `multistar_largest_side` | `false` | bool |
+| [Multistar on largest sides](#multistar-glm) | `multistar_largest_side` | `true` | bool |
 | [Rounded GLM](#rounded-glm) | `enable_rglm` | `false` | bool |
 | [Comb](#comb) | `enable_comb` | `false` | bool |
 | [Shortest-path inequalities](#shortest-path-inequalities) | `enable_spi` | `false` | bool |
@@ -114,7 +114,7 @@ $$ x(\delta(S)) \ge \frac{2}{Q'} \Big( \sum_{i \in S} d_i y_i + \sum_{e \in \del
 ```
 
 - The sides of $i$, each without $t$: the $i$-side of the depot–$i$ minimum cut in $T$.
-- With `multistar_largest_side` (off), also the largest $i$-side, connected to $i$, of any depot–$i$ minimum cut.
+- With `multistar_largest_side` (on), also the largest $i$-side, connected to $i$, of any depot–$i$ minimum cut.
 
 ## Rounded GLM
 

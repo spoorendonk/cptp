@@ -780,16 +780,18 @@ TEST_CASE("Multicap: multistar_largest_side keeps every row's optimum", "[multic
         double objective;
     };
     for (const auto& c : {Case{1, -29.0}, Case{2, -20.0}, Case{3, -18.0}}) {
-        INFO("m = " << c.rows);
-        cptp::Model model;
-        fill_model(model, c.rows);
-        model.set_depot(0);
-        auto options = kQuiet;
-        options.emplace_back("multistar_largest_side", "true");
-        const auto result = model.solve(options);
-        REQUIRE(result.is_optimal());
-        REQUIRE_THAT(result.objective, WithinAbs(c.objective, 1e-6));
-        require_tour_fits(model.problem(), result.tour);
+        for (const char* largest : {"true", "false"}) {
+            INFO("m = " << c.rows << ", multistar_largest_side = " << largest);
+            cptp::Model model;
+            fill_model(model, c.rows);
+            model.set_depot(0);
+            auto options = kQuiet;
+            options.emplace_back("multistar_largest_side", largest);
+            const auto result = model.solve(options);
+            REQUIRE(result.is_optimal());
+            REQUIRE_THAT(result.objective, WithinAbs(c.objective, 1e-6));
+            require_tour_fits(model.problem(), result.tour);
+        }
     }
 }
 

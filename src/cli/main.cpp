@@ -186,7 +186,7 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
         << "  --multistar_largest_side true/false      Multistar also cuts on each "
            "target's largest\n"
            "                                           depot-target min-cut side "
-           "(default false)\n"
+           "(default true)\n"
         << "  --enable_xcover true/false               Cross-row lifted cover "
            "w-GLMs, covers lifted\n"
            "                                           against every bounded row "

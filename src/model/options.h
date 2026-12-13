@@ -89,8 +89,9 @@ struct CutFamilyFlags {
     // (#112), next to the capacity rows. Off until measured (#113).
     bool capacity_cut_surrogate = false;
     // Multistar also separates on each target's largest depot-target min-cut
-    // side, not only the Gomory-Hu tree's smallest (#168). Off until measured.
-    bool multistar_largest_side = false;
+    // side, not only the Gomory-Hu tree's smallest (#168). On since #167's
+    // measurement: solves took about 6% less time.
+    bool multistar_largest_side = true;
     // Cross-row lifted cover w-GLMs (#166): covers lifted against every
     // bounded row. Off until measured (#167).
     bool enable_xcover = false;
