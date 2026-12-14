@@ -14,7 +14,19 @@ git config core.hooksPath .githooks
 - **`commit-msg`**: Conventional Commits.
 - **`pre-commit`**: checks the C++ format (clang-format) and the Python format, lint and types (ruff and mypy, over the whole tree); refuses the commit on a failure. It skips clang-format when it is not installed, and the Python checks when `uv` is not. With `uv` but no `.venv`, `uv run` first makes one, compiling the extension (HiGHS included) inside the hook: run `uv sync` beforehand.
 - **`pre-push`**: runs the local gate, the three blocks under `## Build & Test` in [CLAUDE.md](CLAUDE.md) (clean, build, with Ninja when installed, and the full ctest suite), in a fresh worktree of the pushed commit. The Python tests and the docs build are skipped, saying so, when configure does not find what they need.
-- CLAUDE.md also covers formatting, the lint tests (label `lint`) and the Python venv (`uv sync`).
+- CLAUDE.md also covers formatting, the pinned clang tools, the Python venv (`uv sync`) and what a commit subject looks like.
+- **Where the gate runs**: `git config hooks.localCiCpus 0-3` pins it to those CPUs (a `taskset -c` list; the blocks' `-j$(nproc)` follows). `git config hooks.localCiWorktree <path>` keeps one worktree between pushes: `clean` is skipped and the build is incremental.
+- `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip the one whole-tree reformat.
+
+### Lint tests
+
+`cmake/Lint.cmake` registers them with the label `lint`:
+
+- `clang_format` checks every tracked C++ file; `clang_tidy:<path>` tidies one translation unit, warnings as errors, one test per source the build compiles (`python/bindings.cpp` when the bindings are built). `.clang-tidy`'s `HeaderFilterRegex` reports on this repository's headers only.
+- A missing clang-format or clang-tidy, or one of another major version than `.clang-format-version`, is a configure warning that drops its tests; the wrong version is an error when `CI` is set.
+- `pre-push` runs the suite without the `clang_tidy:` tests, then only those the push reaches, through its cached runner: a changed source's own unit, and for a changed header a one-line stub unit (its includers when the stub fails or cannot be made). Without Ninja's dependency log, ctest runs them uncached: the changed units, or every unit when a header changed. No scheduled run lints the rest, so run `ctest --test-dir build -L lint` after changing a header.
+
+### Review receipts
 
 `pre-push` refuses a push without a *review receipt* for its commit, a git ref
 recording that somebody reviewed it. An outside contributor leaves the hooks
@@ -23,8 +35,9 @@ the hooks on, after reviewing your own commit, write the receipt and push it
 with the commit (required for a branch named `main` or `master`):
 
 ```bash
-git update-ref "refs/reviews/$(git rev-parse HEAD)" HEAD
-git push --atomic origin HEAD "refs/reviews/$(git rev-parse HEAD)"
+sha=$(git rev-parse HEAD)
+git update-ref "refs/reviews/$sha" "$sha"
+git push --atomic origin "$sha:refs/heads/main" "refs/reviews/$sha"
 ```
 
 The `wcp` commands in CLAUDE.md are the maintainer's own tooling, not needed to
