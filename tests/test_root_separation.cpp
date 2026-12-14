@@ -168,35 +168,41 @@ TEST_CASE("Root separation: the stall limit ends HiGHS's root cut loop",
 
 // The options reach HiGHS through Model::solve: on a root-only solve
 // (mip_max_nodes 1, optimum -74998 as the cutoff), a round cap of 1 leaves a
-// weaker root bound than HiGHS's cap, and no cap closes the root (Mac mini:
-// -219062, -88009 and -74998, each in under a second).
+// weaker root bound than HiGHS's cap, and that a weaker one than no cap; with
+// no cap, a stall limit of 1 leaves a weaker one than no stall limit. An option
+// that is not handed over makes the solves it tells apart the same. One round
+// is weaker than one stalled round, which tells the two options from each other.
+//
+// The test does not ask for a closed root. The uncapped loop ends when a round
+// finds no cut, and which LP solution that is depends on the path there: over
+// random seeds 0-9 the root closed for 5 with HiGHS v1.16.0, for 2 after the
+// bump to v1.16.1 and for 3 once multistar_largest_side was on by default, for
+// seed 0 only with v1.16.0 (#240). The order of the bounds held for all ten
+// seeds with v1.16.1, under either default.
 TEST_CASE("Root separation: Model::solve hands the options to HiGHS (#150)",
           "[model][root_separation]") {
-    auto root_bound = [](const char* rounds) {
+    auto root_bound = [](const char* rounds, const char* stall) {
         cptp::Model model;
         model.set_problem(cptp::io::load("benchmarks/instances/spprclib/B-n52-k7-15.sppcc"));
         const cptp::SolverOptions opts = {
-            {"output_flag", "false"},
-            {"time_limit", "60"},
-            {"threads", "1"},
-            {"mip_max_nodes", "1"},
-            {"heu_ws", "false"},
-            {"heu_lpg", "false"},
-            {"cutoff", "-74997.9"},
-            {"root_sepa_rounds", rounds},
-            {"root_sepa_stall", "unlimited"},
+            {"output_flag", "false"}, {"time_limit", "60"},         {"threads", "1"},
+            {"mip_max_nodes", "1"},   {"heu_ws", "false"},          {"heu_lpg", "false"},
+            {"cutoff", "-74997.9"},   {"root_sepa_rounds", rounds}, {"root_sepa_stall", stall},
         };
         const auto r = model.solve(opts);
         REQUIRE(r.nodes <= 1);
         return r.bound;
     };
-    const double one = root_bound("1");
-    const double highs = root_bound("highs");
-    const double unlimited = root_bound("unlimited");
-    INFO("bounds: 1 " << one << ", highs " << highs << ", unlimited " << unlimited);
+    const double one = root_bound("1", "unlimited");
+    const double highs = root_bound("highs", "unlimited");
+    const double stall_one = root_bound("unlimited", "1");
+    const double unlimited = root_bound("unlimited", "unlimited");
+    INFO("bounds: rounds 1 " << one << ", rounds highs " << highs << ", stall 1 " << stall_one
+                             << ", unlimited " << unlimited);
     CHECK(one < highs - 1.0);
     CHECK(highs < unlimited - 1.0);
-    CHECK(unlimited > -74998.5);
+    CHECK(stall_one < unlimited - 1.0);
+    CHECK(one < stall_one - 1.0);  // fails if the two limits are swapped
 }
 
 TEST_CASE("Root separation: root_sepa_rounds and root_sepa_stall parse (#150)",
