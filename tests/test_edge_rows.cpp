@@ -197,7 +197,8 @@ TEST_CASE("Edge rows: Problem keeps them and fills empty node amounts", "[edge_r
     REQUIRE(plain.satisfies_edge_rows(x_012, y_012));
 }
 
-TEST_CASE("Edge rows: build rejects bad sizes and negative or NaN amounts", "[edge_rows]") {
+TEST_CASE("Edge rows: build rejects bad sizes and negative, NaN or infinite amounts",
+          "[edge_rows]") {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const std::vector<double> ok_edges(6, 1.0);
     const auto build = [&](cptp::EdgeResourceRow row) {
@@ -213,6 +214,11 @@ TEST_CASE("Edge rows: build rejects bad sizes and negative or NaN amounts", "[ed
     REQUIRE_THROWS_AS(build({{1, 1, nan, 1, 1, 1}, {}, 3.0}), std::invalid_argument);
     REQUIRE_THROWS_AS(build({ok_edges, {0, -1, 0, 0}, 3.0}), std::invalid_argument);
     REQUIRE_THROWS_AS(build({ok_edges, {0, nan, 0, 0}, 3.0}), std::invalid_argument);
+    // An infinite amount, a natural way to forbid an edge, would be a row
+    // HiGHS refuses (#242).
+    REQUIRE_THROWS_AS(build({{1, 1, kInf, 1, 1, 1}, {}, 3.0}), std::invalid_argument);
+    REQUIRE_THROWS_AS(build({ok_edges, {0, kInf, 0, 0}, 3.0}), std::invalid_argument);
+    REQUIRE_NOTHROW(build({ok_edges, {}, kInf}));  // an unlimited row
     REQUIRE_THROWS_AS(build({ok_edges, {}, -1.0}), std::invalid_argument);
     REQUIRE_THROWS_AS(build({ok_edges, {}, nan}), std::invalid_argument);
 
@@ -241,6 +247,9 @@ TEST_CASE("Edge rows: one model row each, an unlimited or empty one left out", "
     REQUIRE(num_rows({{kForbid12, {}, 0.0}, {{1, 1, 1, 1, 1, 1}, {0, 1, 0, 0}, 9.0}}) == base + 2);
     REQUIRE(num_rows({{kForbid12, {}, 1e17}}) == base);
     REQUIRE(num_rows({{std::vector<double>(6, 0.0), {}, 0.0}}) == base);
+    // A finite amount HiGHS refuses (>= its large_matrix_value, 1e15) is an
+    // error, not a row left out.
+    REQUIRE_THROWS_AS(num_rows({{{1, 1, 1e16, 1, 1, 1}, {}, 3.0}}), std::invalid_argument);
 }
 
 TEST_CASE("Edge rows: the optimum equals brute force on random graphs", "[edge_rows][model]") {

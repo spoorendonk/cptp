@@ -289,9 +289,12 @@ void HiGHSBridge::build_formulation() {
                 values.push_back(row.node_amounts[i]);
             }
         }
-        if (!indices.empty()) {
+        // A row HiGHS refuses (an amount at or above its large_matrix_value)
+        // would be left out of the model silently, so it is an error.
+        if (!indices.empty() &&
             highs_.addRow(-kHighsInf, row.limit, static_cast<int>(indices.size()), indices.data(),
-                          values.data());
+                          values.data()) == HighsStatus::kError) {
+            throw std::invalid_argument("HiGHS refused an edge resource row: amounts too large");
         }
     }
 

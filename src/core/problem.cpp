@@ -1,6 +1,7 @@
 #include "core/problem.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -63,8 +64,9 @@ void Problem::build(int32_t num_nodes, std::span<const Edge> edges, std::vector<
     if (edge_costs.size() != edges.size()) {
         throw std::invalid_argument("edge_costs size must equal edges size");
     }
-    const auto non_negative = [](const std::vector<double>& values) {
-        return std::ranges::all_of(values, [](double v) { return v >= 0.0; });  // NaN fails
+    // Finite too: HiGHS refuses a row with an infinite coefficient (#242).
+    const auto finite_non_negative = [](const std::vector<double>& values) {
+        return std::ranges::all_of(values, [](double v) { return v >= 0.0 && std::isfinite(v); });
     };
     for (auto& row : edge_rows) {
         if (row.edge_amounts.size() != edges.size()) {
@@ -76,8 +78,8 @@ void Problem::build(int32_t num_nodes, std::span<const Edge> edges, std::vector<
         if (row.node_amounts.size() != static_cast<size_t>(num_nodes)) {
             throw std::invalid_argument("edge row node_amounts size must equal num_nodes");
         }
-        if (!non_negative(row.edge_amounts) || !non_negative(row.node_amounts)) {
-            throw std::invalid_argument("edge row amounts must be non-negative");
+        if (!finite_non_negative(row.edge_amounts) || !finite_non_negative(row.node_amounts)) {
+            throw std::invalid_argument("edge row amounts must be finite and non-negative");
         }
         if (!(row.limit >= 0.0)) {  // also rejects NaN
             throw std::invalid_argument("edge row limits must be non-negative");
