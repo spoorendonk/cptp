@@ -26,7 +26,11 @@ With one drone, each converted instance is a profitable tour:
 
 Everything is taken from the files: the distance matrix (flying energy,
 200 J/m) and the hovering energy (700 J/s over 9 MB/s) as stored; nothing is
-recomputed from coordinates.
+recomputed from coordinates. The units are those of the original's inputs.py,
+which writes the files: the matrix is the distance times ``ALFA = 200`` J/m,
+the hovering energy the data size over ``GAMMA = 9`` MB/s times ``BETA = 700``
+J/s, and its limits are ``E = [2500000, 5000000, 10000000]`` J and
+``S = [2000, 4000, 8000, 16000]`` MB, as its ILP.py compares them.
 
 **Rounding** (once, here, so that every solver reads the same integers): every
 energy amount is rounded up to a whole joule. Rewards, data sizes, E and S are

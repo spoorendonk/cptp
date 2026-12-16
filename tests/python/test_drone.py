@@ -172,14 +172,24 @@ def test_converted_file_loads_and_solves(cd: ModuleType, tmp_path: Path) -> None
     assert result.objective == pytest.approx(-7)
 
 
-def _compact_mip(highspy: Any, inst: Any, energy_j: int, storage_mb: int) -> int:
-    """The largest reward by an MTZ model on the original's floats.
+# The original's limits, in the units of its files (JCSS inputs.py: E in J,
+# S in MB), by the article's E in MJ and S in GB.
+ORIGINAL_E_J = {"2.5": 2_500_000, "5": 5_000_000, "10": 10_000_000}
+ORIGINAL_S_MB = {"2": 2000, "4": 4000, "8": 8000, "16": 16000}
 
-    The original's model (its ILP.py) for one drone and no hover points:
-    arcs y_ij, visits z_i, Miller-Tucker-Zemlin orders u_i; 0 -> i -> 0 is a
-    tour, and so is none.
+
+def _compact_mip(highspy: Any, raw: list[Any], energy_j: int, storage_mb: int) -> int:
+    """The largest reward of one pickled instance with no hover points.
+
+    A compact MTZ model, written apart from the converter: arcs y_ij, visits
+    z_i, Miller-Tucker-Zemlin orders u_i; 0 -> i -> 0 is a tour, and so is
+    none. It reads the pickle's own arrays, as the original's ILP.py does:
+    rewards, data sizes (MB), the distance matrix (J, inputs.py's distance
+    times 200 J/m) and the hovering energy (J), all floats as stored.
     """
-    n = inst.n
+    _, sensors, hover, rewards, data_mb, flying_j, hovering_j = raw
+    assert hover == []
+    n = len(sensors)
     nodes = range(n + 1)
     h = highspy.Highs()
     h.setOptionValue("output_flag", False)
@@ -193,31 +203,33 @@ def _compact_mip(highspy: Any, inst: Any, energy_j: int, storage_mb: int) -> int
             if j != i:
                 h.addConstr(u[j] >= u[i] + 1 - n * (1 - y[i, j]))
     h.addConstr(sum(y[0, j] for j in range(1, n + 1)) <= 1)
-    flying = sum(inst.flying_j[i][j] * y[i, j] for i, j in y)
-    hovering = sum(inst.hovering_j[i] * z[i] for i in range(1, n + 1))
+    flying = sum(float(flying_j[i, j]) * y[i, j] for i, j in y)
+    hovering = sum(float(hovering_j[i]) * z[i] for i in range(1, n + 1))
     h.addConstr(flying + hovering <= energy_j)
-    h.addConstr(sum(inst.data_mb[i] * z[i] for i in range(1, n + 1)) <= storage_mb)
-    h.maximize(sum(inst.rewards[i] * z[i] for i in range(1, n + 1)))
+    h.addConstr(sum(int(data_mb[i]) * z[i] for i in range(1, n + 1)) <= storage_mb)
+    h.maximize(sum(int(rewards[i]) * z[i] for i in range(1, n + 1)))
     assert h.getModelStatus() == highspy.HighsModelStatus.kOptimal
     reward: float = h.getInfo().objective_function_value
     return round(reward)
 
 
 @pytest.fixture(scope="module")
-def n10(cd: ModuleType) -> list[Any]:
-    insts: list[Any] = cd.parse_file(10, cd.download(10))
-    return insts
+def n10(cd: ModuleType) -> bytes:
+    data: bytes = cd.download(10)
+    return data
 
 
 @download
 @pytest.mark.parametrize("energy", ["2.5", "5", "10"])
 @pytest.mark.parametrize("storage", ["2", "4", "8", "16"])
 def test_n10_optimum_matches_compact_mip(
-    cd: ModuleType, n10: list[Any], tmp_path: Path, energy: str, storage: str
+    cd: ModuleType, n10: bytes, tmp_path: Path, energy: str, storage: str
 ) -> None:
     highspy = pytest.importorskip("highspy")
-    files = cd.convert({10: n10}, energy, storage)
-    for k, inst in enumerate(n10, start=1):
+    insts = cd.parse_file(10, n10)
+    raws = cd.unpickle(n10)  # the restricted unpickler: never pickle.load it
+    files = cd.convert({10: insts}, energy, storage)
+    for k, (inst, raw) in enumerate(zip(insts, raws, strict=True), start=1):
         assert inst.exact
         path = tmp_path / f"jcss-n10-{k:02d}.vrp"
         path.write_bytes(files[f"E{energy}-S{storage}/{path.name}"])
@@ -225,7 +237,7 @@ def test_n10_optimum_matches_compact_mip(
         model.set_problem(load(str(path)))
         result = model.solve(OPTS)
         assert result.status == Status.Optimal
-        want = _compact_mip(highspy, inst, round(float(energy) * 1e6), int(storage) * 1000)
+        want = _compact_mip(highspy, raw, ORIGINAL_E_J[energy], ORIGINAL_S_MB[storage])
         assert -result.objective == pytest.approx(want), path.name
 
 
@@ -250,10 +262,13 @@ def test_cli_writes_every_instance_the_same_each_run(tmp_path: Path) -> None:
 
     rows = list(csv.DictReader((outs[0] / "E5-S4" / "manifest.csv").read_text().splitlines()))
     assert len(rows) == 8 * 13
-    # The issue's count of the instances with no hover point.
-    exact = {n: sum(r["kind"] == "exact" for r in rows if r["n"] == n) for n in ("10", "50")}
-    assert exact == {"10": 13, "50": 8}
+    ns = dict.fromkeys(r["n"] for r in rows)
+    # The instances with no hover point, per n: those of n = 10, 15, 20, 50,
+    # 100 and 200 as #245 counted them.
+    exact = {int(n): sum(r["kind"] == "exact" for r in rows if r["n"] == n) for n in ns}
+    assert exact == {10: 13, 15: 13, 20: 13, 25: 12, 50: 8, 100: 5, 150: 1, 200: 0}
     for r in rows:
+        assert (r["kind"] == "exact") == (r["hover_points_dropped"] == "0")
         prob = load(str(outs[0] / "E5-S4" / r["file"]))
         assert prob.num_edge_rows == 1
         assert prob.num_nodes == int(r["n"]) + 1
