@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -163,6 +164,15 @@ public:
     /// prove-only mode) accepts the optimal tour.
     [[nodiscard]] bool within_cutoff(double objective) const {
         return objective <= cutoff_ + (1e-6 * std::max(1.0, std::abs(cutoff_)));
+    }
+
+    /// Whether a solution, x then y as in the model's columns, satisfies every
+    /// edge resource row (Problem::satisfies_edge_rows). The heuristics ignore
+    /// those rows, so a tour of theirs is offered only when it does (#242).
+    [[nodiscard]] bool satisfies_edge_rows(std::span<const double> sol) const {
+        return prob_.satisfies_edge_rows(
+            sol.subspan(0, static_cast<size_t>(num_edges_)),
+            sol.subspan(static_cast<size_t>(num_edges_), static_cast<size_t>(num_nodes_)));
     }
 
     /// The warm start, a feasible tour as a full HiGHS solution

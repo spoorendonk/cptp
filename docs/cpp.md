@@ -74,6 +74,9 @@ int main() {
 ```{doxygenstruct} cptp::Edge
 ```
 
+```{doxygenstruct} cptp::EdgeResourceRow
+```
+
 ## Results
 
 ```{doxygenstruct} cptp::SolveResult

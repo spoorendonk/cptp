@@ -30,6 +30,12 @@ public:
 
     void add_capacity_resource(std::span<const double> demands, double limit);
 
+    /// Adds an edge resource row sum_e edge_amounts[e] x_e + sum_i
+    /// node_amounts[i] y_i <= limit (EdgeResourceRow), one amount per edge and,
+    /// unless empty (all 0), one per node. Every row added is enforced.
+    void add_edge_resource(std::span<const double> edge_amounts, double limit,
+                           std::span<const double> node_amounts = {});
+
     SolveResult solve(const SolverOptions& options = {});
 
     [[nodiscard]] const Problem& problem() const { return problem_; }

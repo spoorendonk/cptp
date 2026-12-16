@@ -22,10 +22,23 @@ struct AdjEntry {
     int32_t neighbor;
 };
 
-/// CPTP instance: undirected graph with profits, costs, and m >= 1 capacity
-/// rows sum_i d^k_i y_i <= Q_k (k = 0..m-1), all of which a solution must
-/// satisfy. The single-row accessors (demand(v), demands(), capacity()) are
-/// row 0.
+/// The limit at or above which an edge resource row is no limit and is left
+/// out of the model, as sep::kInfiniteCapacity is for a capacity row.
+constexpr double kNoEdgeRowLimit = 1e17;
+
+/// Edge resource row sum_e l_e x_e + sum_i a_i y_i <= L: amounts counted along
+/// the tour's edges and at its nodes (battery, time, exposure), separate from
+/// the travel cost. A tour's depot edge used twice (x_e = 2) counts twice.
+struct EdgeResourceRow {
+    std::vector<double> edge_amounts;  ///< l_e, one per edge, >= 0
+    std::vector<double> node_amounts;  ///< a_i, one per node, >= 0; empty in build means all 0
+    double limit = 0.0;                ///< L >= 0; L >= kNoEdgeRowLimit is no limit
+};
+
+/// CPTP instance: undirected graph with profits, costs, m >= 1 capacity rows
+/// sum_i d^k_i y_i <= Q_k (k = 0..m-1) and R >= 0 edge resource rows
+/// (EdgeResourceRow), all of which a solution must satisfy. The single-row
+/// accessors (demand(v), demands(), capacity()) are capacity row 0.
 class Problem {
 public:
     Problem() = default;
@@ -43,10 +56,12 @@ public:
                int32_t source = 0, int32_t target = 0);
 
     /// Build with m = demand_rows.size() >= 1 capacity rows: demand_rows[k] has
-    /// one entry per node and capacities[k] is its limit.
+    /// one entry per node and capacities[k] is its limit. edge_rows are the R
+    /// edge resource rows, none by default.
     void build(int32_t num_nodes, std::span<const Edge> edges, std::vector<double> edge_costs,
                std::vector<double> profits, std::vector<std::vector<double>> demand_rows,
-               std::vector<double> capacities, int32_t source = 0, int32_t target = 0);
+               std::vector<double> capacities, int32_t source = 0, int32_t target = 0,
+               std::vector<EdgeResourceRow> edge_rows = {});
 
     // --- Accessors ---
     [[nodiscard]] const Graph& graph() const { return graph_; }
@@ -75,8 +90,20 @@ public:
     [[nodiscard]] const std::vector<double>& demands(int32_t k) const { return demands_[k]; }
     [[nodiscard]] const std::vector<std::vector<double>>& demand_rows() const { return demands_; }
 
-    /// True when node v fits alone under every row: d^k_v <= Q_k for all k.
+    /// Number of edge resource rows R (0 unless build was given some).
+    [[nodiscard]] int32_t num_edge_rows() const { return static_cast<int32_t>(edge_rows_.size()); }
+    /// Edge resource row r, its node_amounts filled (zeros when build had none).
+    [[nodiscard]] const EdgeResourceRow& edge_row(int32_t r) const { return edge_rows_[r]; }
+    [[nodiscard]] const std::vector<EdgeResourceRow>& edge_rows() const { return edge_rows_; }
+
+    /// True when node v fits alone under every capacity row: d^k_v <= Q_k for all k.
     [[nodiscard]] bool fits_alone(int32_t v) const;
+
+    /// True when x (one value per edge) and y (one per node) satisfy every
+    /// limited edge resource row within tol: sum_e l_e x_e + sum_i a_i y_i <=
+    /// L + tol. Always true for R = 0.
+    [[nodiscard]] bool satisfies_edge_rows(std::span<const double> x, std::span<const double> y,
+                                           double tol = 1e-6) const;
 
     std::string name;
 
@@ -90,6 +117,7 @@ private:
     std::vector<double> edge_costs_;
     std::vector<double> profits_;
     std::vector<std::vector<double>> demands_ = {{}};
+    std::vector<EdgeResourceRow> edge_rows_;
 };
 
 }  // namespace cptp

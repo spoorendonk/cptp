@@ -283,6 +283,109 @@ def test_solve_wrapper_path() -> None:
     assert result.tour[-1] == 3
 
 
+# ---------- Edge resource rows (#242) ----------
+
+# tiny4, whose optimum is the tour 0-1-2-0 (-11) over edge 3, (1, 2). An edge
+# row that forbids that edge leaves 0-1-3-0 at -1.
+TINY4_EDGES = np.array([[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]], dtype=np.int32)
+TINY4_COSTS = np.array([10.0, 8.0, 12.0, 6.0, 7.0, 5.0])
+TINY4_PROFITS = np.array([0.0, 20.0, 15.0, 10.0])
+TINY4_DEMANDS = np.array([0.0, 3.0, 4.0, 2.0])
+FORBID_12 = np.array([0.0, 0.0, 0.0, 1.0, 0.0, 0.0])
+
+
+def tiny4_model() -> Model:
+    model = Model()
+    model.set_graph(4, TINY4_EDGES, TINY4_COSTS)
+    model.set_depot(0)
+    model.set_profits(TINY4_PROFITS)
+    model.add_capacity_resource(TINY4_DEMANDS, 7.0)
+    return model
+
+
+def test_model_edge_resource() -> None:
+    """An edge row is enforced, and Problem shows it with its node amounts."""
+    model = tiny4_model()
+    model.add_edge_resource(FORBID_12, 0.0)
+    result = model.solve(OPTS)
+    assert result.is_optimal()
+    assert result.objective == pytest.approx(-1.0)
+    assert list(result.tour) == [0, 1, 3, 0]
+
+    prob = model.problem()
+    assert prob.num_edge_rows == 1
+    np.testing.assert_array_equal(prob.edge_amounts, [FORBID_12])
+    np.testing.assert_array_equal(prob.edge_node_amounts, np.zeros((1, 4)))
+    np.testing.assert_array_equal(prob.edge_limits, [0.0])
+
+
+def test_model_edge_resource_node_amounts() -> None:
+    """Node amounts count in the row: a battery of 30 for flying and hovering."""
+    model = tiny4_model()
+    # 0-1-2-0 flies 24 and hovers 4 + 3 = 7 > 30 - 24; 0-1-3-0 flies 29 and
+    # hovers 4 + 1; 0-1-0 flies 20 and hovers 4, at 20 - 20 = 0; 0-2-0 flies
+    # 16 and hovers 3, at 16 - 15 = 1.
+    model.add_edge_resource(TINY4_COSTS, 30.0, np.array([0.0, 4.0, 3.0, 1.0]))
+    result = model.solve(OPTS)
+    assert result.is_optimal()
+    assert result.objective == pytest.approx(0.0)
+    assert list(result.tour) == [0, 1, 0]
+    np.testing.assert_array_equal(model.problem().edge_node_amounts, [[0.0, 4.0, 3.0, 1.0]])
+
+
+def test_model_without_edge_rows_has_none() -> None:
+    model = tiny4_model()
+    assert model.solve(OPTS).objective == pytest.approx(-11.0)
+    prob = model.problem()
+    assert prob.num_edge_rows == 0
+    assert prob.edge_amounts.shape == (0, 6)
+    assert prob.edge_limits.shape == (0,)
+
+
+def test_model_edge_resource_rejects_negative_amounts() -> None:
+    model = tiny4_model()
+    model.add_edge_resource(-FORBID_12, 0.0)
+    with pytest.raises(ValueError, match="non-negative"):
+        model.solve(OPTS)
+
+
+def test_solve_wrapper_edge_rows() -> None:
+    """solve() takes the R edge rows as arrays."""
+    common = {
+        "num_nodes": 4,
+        "edges": TINY4_EDGES,
+        "edge_costs": TINY4_COSTS,
+        "profits": TINY4_PROFITS,
+        "demands": TINY4_DEMANDS,
+        "capacity": 7.0,
+        "time_limit": 30.0,
+        "verbose": False,
+    }
+    result = solve(**common, edge_amounts=np.array([FORBID_12]), edge_limits=[0.0])  # type: ignore[arg-type]
+    assert result.objective == pytest.approx(-1.0)
+    result = solve(
+        **common,  # type: ignore[arg-type]
+        edge_amounts=np.array([TINY4_COSTS, FORBID_12]),
+        edge_limits=np.array([30.0, 1.0]),
+        edge_node_amounts=np.array([[0.0, 4.0, 3.0, 1.0], [0.0, 0.0, 0.0, 0.0]]),
+    )
+    assert result.objective == pytest.approx(0.0)
+
+    with pytest.raises(ValueError, match="needs edge_limits"):
+        solve(**common, edge_amounts=np.array([FORBID_12]))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="need edge_amounts"):
+        solve(**common, edge_limits=[1.0])  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="one edge limit per row"):
+        solve(**common, edge_amounts=np.array([FORBID_12]), edge_limits=[1.0, 2.0])  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="one row per edge row"):
+        solve(
+            **common,  # type: ignore[arg-type]
+            edge_amounts=np.array([FORBID_12]),
+            edge_limits=[1.0],
+            edge_node_amounts=np.zeros((2, 4)),
+        )
+
+
 # ---------- CLI (__main__) ----------
 
 

@@ -43,11 +43,19 @@ result = cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity)
 model = cptp.Model()
 model.set_problem(cptp.load("path/to/instance.txt"))
 result = model.solve([("time_limit", "60")])
+
+# Edge resource rows: sum_e l_e x_e + sum_i a_i y_i <= L, one call per row
+model.add_edge_resource(edge_amounts, limit, node_amounts)  # node_amounts optional
+# or in solve: l (R, edges), lim (R,), a (R, n)
+rows = dict(edge_amounts=l, edge_limits=lim, edge_node_amounts=a)
+result = cptp.solve(num_nodes, edges, edge_costs, profits, demands, capacity, **rows)
 ```
+
+`Problem` gives them back as `num_edge_rows`, `edge_amounts`, `edge_node_amounts` and `edge_limits`; the model is in [edge resource rows](method.md#edge-resource-rows).
 
 ## C++
 
-Link the target `cptp`: the [C++ reference](cpp.md#using-it-from-cmake) has the CMake file and an example.
+Link the target `cptp`: the [C++ reference](cpp.md#using-it-from-cmake) has the CMake file and an example. Edge resource rows: `Model::add_edge_resource(edge_amounts, limit, node_amounts = {})`, or `EdgeResourceRow`s in `Problem::build`.
 
 Reference: [C++](cpp.md), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/index.html); all the docs as text: <https://spoorendonk.dk/cptp/llms.txt>, <https://spoorendonk.dk/cptp/llms-full.txt>.
 

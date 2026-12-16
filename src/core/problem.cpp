@@ -1,5 +1,6 @@
 #include "core/problem.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -27,7 +28,8 @@ void Problem::build(int32_t num_nodes, std::span<const Edge> edges, std::vector<
 
 void Problem::build(int32_t num_nodes, std::span<const Edge> edges, std::vector<double> edge_costs,
                     std::vector<double> profits, std::vector<std::vector<double>> demand_rows,
-                    std::vector<double> capacities, int32_t source, int32_t target) {
+                    std::vector<double> capacities, int32_t source, int32_t target,
+                    std::vector<EdgeResourceRow> edge_rows) {
     if (profits.size() != static_cast<size_t>(num_nodes)) {
         throw std::invalid_argument("profits size must equal num_nodes");
     }
@@ -61,6 +63,26 @@ void Problem::build(int32_t num_nodes, std::span<const Edge> edges, std::vector<
     if (edge_costs.size() != edges.size()) {
         throw std::invalid_argument("edge_costs size must equal edges size");
     }
+    const auto non_negative = [](const std::vector<double>& values) {
+        return std::ranges::all_of(values, [](double v) { return v >= 0.0; });  // NaN fails
+    };
+    for (auto& row : edge_rows) {
+        if (row.edge_amounts.size() != edges.size()) {
+            throw std::invalid_argument("edge row edge_amounts size must equal edges size");
+        }
+        if (row.node_amounts.empty()) {
+            row.node_amounts.assign(static_cast<size_t>(num_nodes), 0.0);
+        }
+        if (row.node_amounts.size() != static_cast<size_t>(num_nodes)) {
+            throw std::invalid_argument("edge row node_amounts size must equal num_nodes");
+        }
+        if (!non_negative(row.edge_amounts) || !non_negative(row.node_amounts)) {
+            throw std::invalid_argument("edge row amounts must be non-negative");
+        }
+        if (!(row.limit >= 0.0)) {  // also rejects NaN
+            throw std::invalid_argument("edge row limits must be non-negative");
+        }
+    }
 
     std::vector<static_graph::Edge> graph_edges(edges.size());
     for (size_t i = 0; i < edges.size(); ++i) {
@@ -88,6 +110,27 @@ void Problem::build(int32_t num_nodes, std::span<const Edge> edges, std::vector<
     num_edges_ = static_cast<int32_t>(edges.size());
     profits_ = std::move(profits);
     demands_ = std::move(demand_rows);
+    edge_rows_ = std::move(edge_rows);
+}
+
+bool Problem::satisfies_edge_rows(std::span<const double> x, std::span<const double> y,
+                                  double tol) const {
+    for (const auto& row : edge_rows_) {
+        if (row.limit >= kNoEdgeRowLimit) {
+            continue;
+        }
+        double activity = 0.0;
+        for (size_t e = 0; e < row.edge_amounts.size(); ++e) {
+            activity += row.edge_amounts[e] * x[e];
+        }
+        for (size_t i = 0; i < row.node_amounts.size(); ++i) {
+            activity += row.node_amounts[i] * y[i];
+        }
+        if (!(activity <= row.limit + tol)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool Problem::fits_alone(int32_t v) const {

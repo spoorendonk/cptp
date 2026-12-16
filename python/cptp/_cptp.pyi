@@ -128,6 +128,22 @@ class Problem:
     def demand_rows(self) -> Annotated[NDArray[numpy.float64], dict(shape=(None, None))]:
         """(m, n) demands d^k_i of every row, a copy"""
 
+    @property
+    def num_edge_rows(self) -> int:
+        """Number of edge resource rows R; a solution satisfies all of them"""
+
+    @property
+    def edge_amounts(self) -> Annotated[NDArray[numpy.float64], dict(shape=(None, None))]:
+        """(R, num_edges) edge amounts l^r_e of every edge row, a copy"""
+
+    @property
+    def edge_node_amounts(self) -> Annotated[NDArray[numpy.float64], dict(shape=(None, None))]:
+        """(R, n) node amounts a^r_i of every edge row, a copy"""
+
+    @property
+    def edge_limits(self) -> Annotated[NDArray[numpy.float64], dict(shape=(None,))]:
+        """(R,) limits L_r of the edge rows, a copy"""
+
     def graph_edges(self) -> Annotated[NDArray[numpy.int32], dict(shape=(None, 2))]:
         """Return a (num_edges, 2) numpy array of (tail, head) pairs"""
 
@@ -151,6 +167,13 @@ class Model:
     def add_capacity_resource(self, demands: Annotated[NDArray[numpy.float64], dict(shape=(None,), order='C')], limit: float) -> None:
         """
         Add a capacity row sum_i demands[i] * y_i <= limit; every row added is enforced
+        """
+
+    def add_edge_resource(self, edge_amounts: Annotated[NDArray[numpy.float64], dict(shape=(None,), order='C')], limit: float, node_amounts: Annotated[NDArray[numpy.float64], dict(shape=(None,), order='C')] | None = None) -> None:
+        """
+        Add an edge resource row sum_e edge_amounts[e] * x_e + sum_i node_amounts[i] * y_i
+        <= limit, one amount per edge and per node (None: all 0); every row added is
+        enforced. A tour's depot edge used twice counts twice
         """
 
     def solve(self, options: Sequence[tuple[str, str]] = []) -> SolveResult:

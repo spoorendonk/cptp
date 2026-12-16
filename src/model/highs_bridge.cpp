@@ -267,7 +267,35 @@ void HiGHSBridge::build_formulation() {
         }
     }
 
-    // 3. Hyperplane columns: z_h = sum(a_j * y_j), integer in [0, sum a_j],
+    // 3. Edge resource rows: sum(l^r_e * x_e) + sum(a^r_i * y_i) <= L_r, one per
+    // limited row r. The cuts, labeling bounds and fixing ignore them, so
+    // they act on a relaxation.
+    for (const auto& row : prob_.edge_rows()) {
+        if (row.limit >= kNoEdgeRowLimit) {
+            continue;
+        }
+        std::vector<int> indices;
+        std::vector<double> values;
+        for (auto e : graph.edges()) {
+            // Problem::build rejects amounts < 0, so this only drops zeros.
+            if (row.edge_amounts[e] > 0) {
+                indices.push_back(e);
+                values.push_back(row.edge_amounts[e]);
+            }
+        }
+        for (int32_t i = 0; i < n; ++i) {
+            if (row.node_amounts[i] > 0) {
+                indices.push_back(m + i);
+                values.push_back(row.node_amounts[i]);
+            }
+        }
+        if (!indices.empty()) {
+            highs_.addRow(-kHighsInf, row.limit, static_cast<int>(indices.size()), indices.data(),
+                          values.data());
+        }
+    }
+
+    // 4. Hyperplane columns: z_h = sum(a_j * y_j), integer in [0, sum a_j],
     // cost 0, so branching on z_h branches on the hyperplane (#137). Every a_j
     // is integer (HyperplaneCandidates drops non-integer demand rows), so z_h
     // is integer at every integer y.
@@ -1262,10 +1290,12 @@ void HiGHSBridge::install_heuristic_callback() {
             // which is capped at the cutoff and so would turn away a tour at
             // it; and at or below the cutoff, since HiGHS takes a tour above
             // it all the same (addIncumbent compares with its upper_bound,
-            // which starts at infinity, not with the cutoff) (#196).
+            // which starts at infinity, not with the cutoff) (#196). The
+            // heuristic ignores the edge resource rows, so a tour that breaks
+            // one is not offered (#242).
             if (!result.col_values.empty() &&
                 result.objective < data_out->objective_function_value - 1e-6 &&
-                within_cutoff(result.objective)) {
+                within_cutoff(result.objective) && satisfies_edge_rows(result.col_values)) {
                 data_in->user_has_solution = true;
                 complete_solution(result.col_values);
                 data_in->user_solution = std::move(result.col_values);
@@ -1433,11 +1463,12 @@ SolveResult HiGHSBridge::extract_result() const {
     }
     // Without one, the warm start is still a feasible tour, which HiGHS lost
     // by stopping before it took it (#195): report it, at its objective in
-    // HiGHS's model. Only one HiGHS would take within its column bounds, though
-    // (edge elimination against a cutoff below the warm start can fix one of
-    // its edges to 0), and at or below the cutoff (#196). Without either, the
-    // tour stays empty, and has_solution() reads that as no incumbent (one
-    // always visits the source, whose y is fixed to 1).
+    // HiGHS's model. Only one HiGHS would take within its column bounds and
+    // rows, though (edge elimination against a cutoff below the warm start can
+    // fix one of its edges to 0, and a warm start can break an edge resource
+    // row, #242), and at or below the cutoff (#196). Without either, the tour
+    // stays empty, and has_solution() reads that as no incumbent (one always
+    // visits the source, whose y is fixed to 1).
     const std::vector<double>* incumbent_values = have_incumbent ? &sol.col_value : nullptr;
     bool from_warm_start = false;
     if (!have_incumbent && warm_start_solution_.size() >= xy_columns) {
@@ -1451,6 +1482,15 @@ SolveResult HiGHSBridge::extract_result() const {
             objective += lp.col_cost_[j] * v;
             within_bounds = within_bounds && v >= lp.col_lower_[j] - feasibility_tol &&
                             v <= lp.col_upper_[j] + feasibility_tol;
+        }
+        // The rows' activities, a column the warm start lacks at 0.
+        std::vector<double> start = warm_start_solution_;
+        start.resize(static_cast<size_t>(lp.num_col_), 0.0);
+        std::vector<double> activity;
+        lp.a_matrix_.product(activity, start);
+        for (size_t i = 0; i < activity.size(); ++i) {
+            within_bounds = within_bounds && activity[i] >= lp.row_lower_[i] - feasibility_tol &&
+                            activity[i] <= lp.row_upper_[i] + feasibility_tol;
         }
         if (within_bounds && within_cutoff(objective)) {
             from_warm_start = true;

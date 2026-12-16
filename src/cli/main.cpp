@@ -348,8 +348,10 @@ int main(int argc, char* argv[]) try {
             auto profits = problem.profits();
             auto demand_rows = problem.demand_rows();
             auto capacities = problem.capacities();
+            auto edge_rows = problem.edge_rows();
             problem.build(problem.num_nodes(), edges, std::move(edge_costs), std::move(profits),
-                          std::move(demand_rows), std::move(capacities), src, tgt);
+                          std::move(demand_rows), std::move(capacities), src, tgt,
+                          std::move(edge_rows));
         }
 
         std::cout << "Instance: " << problem.name << " (" << problem.num_nodes() << " nodes, "

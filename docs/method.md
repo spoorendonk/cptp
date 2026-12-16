@@ -414,3 +414,12 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 | Join of labeling halves, LP-guided tie-break, cluster seeds | row 1 |
 | Demand and cluster hyperplanes | row 1 and each bounded row with $Q_k > 0$, each only when its demands off $s$ are integer |
 | Subtour elimination, comb | none |
+
+## Edge resource rows
+
+$$ \sum_{e \in E} l^r_e x_e + \sum_{i \in V} a^r_i y_i \le L_r, \qquad r = 1, \dots, R $$
+
+- **Formulation:** one row each with $L_r < 10^{17}$ and an amount above 0. A tour's depot edge, $x_e = 2$, counts twice; $y_0 = 1$, so $a^r_0$ always counts.
+- **Nothing else uses them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid.
+- **Heuristics:** the warm-start and LP-guided heuristics ignore the rows too, and a tour of theirs that breaks one is dropped, never offered to HiGHS ([#244](https://github.com/spoorendonk/cptp/issues/244) is to make them respect the rows).
+- **R = 0** (the default) gives the model without them.

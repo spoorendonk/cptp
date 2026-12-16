@@ -46,6 +46,22 @@ bool has_feasible_heuristic(const heuristic::HeuristicResult& r) {
            r.objective < std::numeric_limits<double>::max() / 2.0;
 }
 
+/// Drops a heuristic tour that breaks an edge resource row, which the
+/// heuristics ignore (#242): it is no warm start, and its objective is no
+/// upper bound for edge elimination.
+void drop_if_breaks_edge_rows(const Problem& prob, heuristic::HeuristicResult& r, Logger& logger) {
+    if (!has_feasible_heuristic(r)) {
+        return;
+    }
+    const std::span<const double> values(r.col_values);
+    const auto m = static_cast<size_t>(prob.num_edges());
+    if (!prob.satisfies_edge_rows(values.subspan(0, m),
+                                  values.subspan(m, static_cast<size_t>(prob.num_nodes())))) {
+        logger.log("  heuristic tour ({}) breaks an edge resource row: dropped", r.objective);
+        r = {{}, std::numeric_limits<double>::infinity()};
+    }
+}
+
 unsigned detect_physical_cores() {
 #ifdef __linux__
     long n = sysconf(_SC_NPROCESSORS_ONLN);
@@ -150,6 +166,17 @@ void Model::add_capacity_resource(std::span<const double> demands, double limit)
     built_ = false;
 }
 
+void Model::add_edge_resource(std::span<const double> edge_amounts, double limit,
+                              std::span<const double> node_amounts) {
+    Resource res;
+    res.type = Resource::Type::Edge;
+    res.edge_consumption.assign(edge_amounts.begin(), edge_amounts.end());
+    res.node_consumption.assign(node_amounts.begin(), node_amounts.end());
+    res.limit = limit;
+    resources_.push_back(std::move(res));
+    built_ = false;
+}
+
 void Model::build_problem() {
     if (built_) {
         return;
@@ -157,12 +184,19 @@ void Model::build_problem() {
 
     // One capacity row per capacity resource, in the order added; with none,
     // a single unbounded row.
+    // Edge resource rows likewise, in the order added.
     std::vector<std::vector<double>> demand_rows;
     std::vector<double> capacities;
+    std::vector<EdgeResourceRow> edge_rows;
     for (const auto& res : resources_) {
-        if (res.type == Resource::Type::Capacity) {
-            demand_rows.push_back(res.node_consumption);
-            capacities.push_back(res.limit);
+        switch (res.type) {
+            case Resource::Type::Capacity:
+                demand_rows.push_back(res.node_consumption);
+                capacities.push_back(res.limit);
+                break;
+            case Resource::Type::Edge:
+                edge_rows.push_back({res.edge_consumption, res.node_consumption, res.limit});
+                break;
         }
     }
     if (demand_rows.empty()) {
@@ -178,7 +212,7 @@ void Model::build_problem() {
     }
 
     problem_.build(num_nodes_, edges_, edge_costs_, std::move(profits), std::move(demand_rows),
-                   std::move(capacities), source_, target_);
+                   std::move(capacities), source_, target_, std::move(edge_rows));
     built_ = true;
 }
 
@@ -904,6 +938,7 @@ SolveResult Model::solve(const SolverOptions& options) {
                 std::max<int32_t>(preproc_fast_restarts, preproc_thread_limit);
             construction_pool = heuristic::build_construction_pool(problem_, candidate_cap);
             construction_start = heuristic::best_construction_solution(problem_, construction_pool);
+            drop_if_breaks_edge_rows(problem_, construction_start, logger_);
             if (has_feasible_heuristic(construction_start)) {
                 construction_ub = construction_start.objective;
                 warm_start = construction_start;
@@ -1029,6 +1064,7 @@ SolveResult Model::solve(const SolverOptions& options) {
                 problem_, construction_pool, requested_starts, heu_ws_ls_max_iter,
                 preproc_thread_limit, stage3_edge_active, &progress_opts, progress_cb, true,
                 labeling_deadline);
+            drop_if_breaks_edge_rows(problem_, ls_stage4, logger_);
         } else {
             logger_.log("  skipped (heu_ws=false or candidates=0)  time={:.3f}s",
                         stage4_timer.elapsed_seconds());

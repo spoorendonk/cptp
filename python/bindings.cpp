@@ -12,6 +12,7 @@
 #include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 
@@ -25,6 +26,22 @@ static nb::ndarray<nb::numpy, const T, nb::shape<-1>> vec_view_numpy(const std::
                                                                      nb::handle parent) {
     return nb::ndarray<nb::numpy, const T, nb::shape<-1>>(const_cast<T*>(v.data()), {v.size()},
                                                           parent);
+}
+
+// Helper: an (rows, cols) numpy array that owns its copy of row(k)[0..cols)
+// for k < rows; return it with rv_policy::move.
+template <typename Row>
+static nb::ndarray<nb::numpy, double, nb::shape<-1, -1>> rows_numpy(size_t rows, size_t cols,
+                                                                    Row row) {
+    auto data = std::make_unique<std::vector<double>>(rows * cols);
+    for (size_t k = 0; k < rows; ++k) {
+        const std::vector<double>& values = row(k);
+        std::ranges::copy(values, data->begin() + static_cast<std::ptrdiff_t>(k * cols));
+    }
+    auto* raw = data.release();
+    nb::capsule owner(raw, [](void* p) noexcept { delete static_cast<std::vector<double>*>(p); });
+    return nb::ndarray<nb::numpy, double, nb::shape<-1, -1>>(raw->data(), {rows, cols},
+                                                             std::move(owner));
 }
 
 // Helper: text that may come from a file as a str, its bytes that are not UTF-8
@@ -127,21 +144,47 @@ NB_MODULE(_cptp, m) {
             "demand_rows",
             [](const cptp::Problem& self) {
                 // A copy the returned array owns: the rows are separate vectors.
-                const auto rows = static_cast<size_t>(self.num_capacities());
-                const auto n = static_cast<size_t>(self.num_nodes());
-                auto data = std::make_unique<std::vector<double>>(rows * n);
-                for (size_t k = 0; k < rows; ++k) {
-                    const auto& row = self.demands(static_cast<int32_t>(k));
-                    std::ranges::copy(row, data->begin() + static_cast<std::ptrdiff_t>(k * n));
+                return rows_numpy(static_cast<size_t>(self.num_capacities()),
+                                  static_cast<size_t>(self.num_nodes()), [&](size_t k) -> auto& {
+                                      return self.demands(static_cast<int32_t>(k));
+                                  });
+            },
+            // The array owns its copy, so not def_prop_ro's default reference_internal.
+            nb::rv_policy::move, "(m, n) demands d^k_i of every row, a copy")
+        .def_prop_ro("num_edge_rows", &cptp::Problem::num_edge_rows,
+                     "Number of edge resource rows R; a solution satisfies all of them")
+        .def_prop_ro(
+            "edge_amounts",
+            [](const cptp::Problem& self) {
+                return rows_numpy(static_cast<size_t>(self.num_edge_rows()),
+                                  static_cast<size_t>(self.num_edges()), [&](size_t r) -> auto& {
+                                      return self.edge_row(static_cast<int32_t>(r)).edge_amounts;
+                                  });
+            },
+            nb::rv_policy::move, "(R, num_edges) edge amounts l^r_e of every edge row, a copy")
+        .def_prop_ro(
+            "edge_node_amounts",
+            [](const cptp::Problem& self) {
+                return rows_numpy(static_cast<size_t>(self.num_edge_rows()),
+                                  static_cast<size_t>(self.num_nodes()), [&](size_t r) -> auto& {
+                                      return self.edge_row(static_cast<int32_t>(r)).node_amounts;
+                                  });
+            },
+            nb::rv_policy::move, "(R, n) node amounts a^r_i of every edge row, a copy")
+        .def_prop_ro(
+            "edge_limits",
+            [](const cptp::Problem& self) {
+                auto data = std::make_unique<std::vector<double>>();
+                for (const auto& row : self.edge_rows()) {
+                    data->push_back(row.limit);
                 }
                 auto* raw = data.release();
                 nb::capsule owner(
                     raw, [](void* p) noexcept { delete static_cast<std::vector<double>*>(p); });
-                return nb::ndarray<nb::numpy, double, nb::shape<-1, -1>>(raw->data(), {rows, n},
-                                                                         std::move(owner));
+                return nb::ndarray<nb::numpy, double, nb::shape<-1>>(raw->data(), {raw->size()},
+                                                                     std::move(owner));
             },
-            // The array owns its copy, so not def_prop_ro's default reference_internal.
-            nb::rv_policy::move, "(m, n) demands d^k_i of every row, a copy")
+            nb::rv_policy::move, "(R,) limits L_r of the edge rows, a copy")
         .def(
             "graph_edges",
             [](const cptp::Problem& self) {
@@ -271,6 +314,23 @@ NB_MODULE(_cptp, m) {
             },
             "demands"_a, "limit"_a,
             "Add a capacity row sum_i demands[i] * y_i <= limit; every row added is enforced")
+        .def(
+            "add_edge_resource",
+            [](cptp::Model& self,
+               const nb::ndarray<double, nb::shape<-1>, nb::c_contig>& edge_amounts, double limit,
+               const nb::ndarray<double, nb::shape<-1>, nb::c_contig>& node_amounts) {
+                auto edge_view = edge_amounts.view();
+                std::span<const double> nodes;
+                if (node_amounts.is_valid()) {
+                    auto node_view = node_amounts.view();
+                    nodes = {node_view.data(), node_amounts.shape(0)};
+                }
+                self.add_edge_resource({edge_view.data(), edge_amounts.shape(0)}, limit, nodes);
+            },
+            "edge_amounts"_a, "limit"_a, "node_amounts"_a.none() = nb::none(),
+            "Add an edge resource row sum_e edge_amounts[e] * x_e + sum_i node_amounts[i] * y_i\n"
+            "<= limit, one amount per edge and per node (None: all 0); every row added is\n"
+            "enforced. A tour's depot edge used twice counts twice")
         .def(
             "solve",
             [](cptp::Model& self, const cptp::SolverOptions& options) {

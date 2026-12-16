@@ -137,6 +137,7 @@ if(CPTP_BUILD_TESTS)
 
     # HiGHS integration tests (only solver-dependent tests)
     add_executable(cptp_tests
+        tests/test_edge_rows.cpp
         tests/test_hyperplane.cpp
         tests/test_model.cpp
         tests/test_multicap.cpp

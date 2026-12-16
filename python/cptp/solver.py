@@ -21,6 +21,9 @@ def solve(
     time_limit: float | None = None,
     num_threads: int | None = None,
     verbose: bool | None = None,
+    edge_amounts: np.ndarray | None = None,
+    edge_limits: float | Sequence[float] | np.ndarray | None = None,
+    edge_node_amounts: np.ndarray | None = None,
 ) -> SolveResult:
     """Solve a CPTP instance.
 
@@ -51,6 +54,14 @@ def solve(
             default) uses half the hardware threads, rounded up.
         verbose: Print the solver's log (option output_flag). None (the
             default) prints it, as cptp-solve does; False hides it.
+        edge_amounts: (R, num_edges) array of edge amounts l^r_e, one row per
+            edge resource row, or None (the default) for none. A solution
+            satisfies every row: sum_e edge_amounts[r, e] x_e +
+            sum_i edge_node_amounts[r, i] y_i <= edge_limits[r], a tour's
+            depot edge used twice counting twice.
+        edge_limits: The R limits L_r, given exactly when edge_amounts is.
+        edge_node_amounts: (R, n) array of node amounts a^r_i of the edge rows,
+            or None (the default) for all 0.
 
     Returns:
         SolveResult with tour, objective, gap, etc.
@@ -86,7 +97,38 @@ def solve(
         for row, limit in zip(demand_rows, capacities, strict=True):
             model.add_capacity_resource(np.ascontiguousarray(row), float(limit))
 
+    _add_edge_rows(model, num_nodes, edge_amounts, edge_limits, edge_node_amounts)
     return model.solve(_given_options(time_limit, num_threads, verbose))
+
+
+def _add_edge_rows(
+    model: _Model,
+    num_nodes: int,
+    edge_amounts: np.ndarray | None,
+    edge_limits: float | Sequence[float] | np.ndarray | None,
+    edge_node_amounts: np.ndarray | None,
+) -> None:
+    """Add solve()'s edge resource rows to the model."""
+    if edge_amounts is None:
+        if edge_limits is not None or edge_node_amounts is not None:
+            raise ValueError("edge_limits and edge_node_amounts need edge_amounts")
+        return
+    if edge_limits is None:
+        raise ValueError("edge_amounts needs edge_limits")
+    amounts = np.asarray(edge_amounts, dtype=np.float64)
+    limits = np.atleast_1d(np.asarray(edge_limits, dtype=np.float64))
+    if amounts.ndim != 2 or limits.shape != (amounts.shape[0],):
+        raise ValueError("edge_amounts must be (R, num_edges) with one edge limit per row")
+    if edge_node_amounts is None:
+        node_amounts = np.zeros((amounts.shape[0], num_nodes))
+    else:
+        node_amounts = np.asarray(edge_node_amounts, dtype=np.float64)
+        if node_amounts.ndim != 2 or node_amounts.shape[0] != amounts.shape[0]:
+            raise ValueError("edge_node_amounts must be (R, n), one row per edge row")
+    for row, limit, nodes in zip(amounts, limits, node_amounts, strict=True):
+        model.add_edge_resource(
+            np.ascontiguousarray(row), float(limit), np.ascontiguousarray(nodes)
+        )
 
 
 def _given_options(

@@ -34,6 +34,7 @@ $$
 & \sum_{e \in \delta(i)} x_e = 2 y_i && \forall i \in V \\
 & y_0 = 1 \\
 & \sum_{i \in V} d^k_i y_i \le Q_k && k = 1, \dots, m \\
+& \sum_{e \in E} l^r_e x_e + \sum_{i \in V} a^r_i y_i \le L_r && r = 1, \dots, R \\
 & \sum_{e \in \delta(S)} x_e \ge 2 y_i && \forall S \subset V \setminus \{0\}, \ \forall i \in S \\
 & x_e \in \{0,1\} && \forall e \in E \setminus \delta(0) \\
 & x_e \in \{0,1,2\} && \forall e \in \delta(0) \\
@@ -43,6 +44,7 @@ $$
 
 - `x_e`: edge `e` used (a depot edge twice: out to one customer and back); `y_i`: node `i` visited.
 - `c_e`: edge cost; `p_i`: node profit; `d^k_i`: demand of `i` on capacity row `k`; `Q_k`: its capacity; `δ(S)`: the edges with one end in `S`.
+- `l^r_e`, `a^r_i` ≥ 0: the amounts of edge `e` and node `i` on edge resource row `r` (node amounts 0 unless given); `L_r`: its limit. R = 0 unless rows are added ([edge resource rows](docs/method.md#edge-resource-rows)).
 - The classical CPTP has m = 1. The s–t path variant gives source and target degree 1 and uses no edge twice.
 
 ## Method
