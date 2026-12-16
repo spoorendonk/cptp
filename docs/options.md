@@ -116,6 +116,8 @@ Separation (per cut family):
                                            row with the most violated cut; first: row 0)
   --capacity_cut_surrogate true/false      RCI and RGLM also cut on the surrogate row
                                            sum_k d^k/Q_k of the bounded rows (default false)
+  --capacity_cut_edge_rows true/false      RCI, multistar and RGLM also cut on a node row
+                                           derived from each edge resource row (default false)
   --multistar_largest_side true/false      Multistar also cuts on each target's largest
                                            depot-target min-cut side (default true)
 

@@ -12,16 +12,20 @@ namespace cptp::sep {
 /// With `surrogate`, one more row next to them: the surrogate row of all
 /// bounded rows (surrogate_row, #112). Under kMostViolated it competes with
 /// the others; under kAll and kFirst its cuts are added to theirs.
+/// With `edge_rows`, also the node row of each edge resource row
+/// (edge_node_rows, #250), in the same way.
 class RGLMSeparator : public Separator {
 public:
-    explicit RGLMSeparator(CapacityRows rows = CapacityRows::kAll, bool surrogate = false)
-        : rows_(rows), surrogate_(surrogate) {}
+    explicit RGLMSeparator(CapacityRows rows = CapacityRows::kAll, bool surrogate = false,
+                           bool edge_rows = false)
+        : rows_(rows), surrogate_(surrogate), edge_rows_(edge_rows) {}
     [[nodiscard]] std::string name() const override { return "RGLM"; }
     std::vector<Cut> separate(const SeparationContext& ctx) override;
 
 private:
     CapacityRows rows_;
     bool surrogate_;
+    bool edge_rows_;
 };
 
 }  // namespace cptp::sep

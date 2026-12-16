@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <map>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -22,21 +23,20 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
     const int32_t path_target = prob.target();
 
     // Rows that can give a cut: 0 < Q_k < kInfiniteCapacity, as row 0 alone
-    // was before, with capacity left after the terminals' demand (#170).
+    // was before, and the edge rows' node rows when they are on (#250), with
+    // capacity left after the terminals' demand (#170).
     struct Row {
-        int32_t index;
+        std::span<const double> demand;
         double residual;
     };
+    const SurrogateRow no_surrogate;
+    const std::vector<EdgeNodeRow> edge_rows =
+        edge_rows_ ? edge_node_rows(prob) : std::vector<EdgeNodeRow>{};
     std::vector<Row> rows;
-    const int32_t num_rows = rows_ == CapacityRows::kFirst ? 1 : prob.num_capacities();
-    for (int32_t k = 0; k < num_rows; ++k) {
-        const double Q = prob.capacity(k);
-        if (Q <= 0 || Q >= kInfiniteCapacity) {
-            continue;
-        }
-        const double residual = residual_capacity(prob, {prob.demands(k), Q});
+    for (const auto& view : capacity_row_views(prob, rows_, no_surrogate, edge_rows)) {
+        const double residual = residual_capacity(prob, view);
         if (residual > 0.0) {
-            rows.push_back({k, residual});
+            rows.push_back({view.demand, residual});
         }
     }
     if (rows.empty()) {
@@ -75,13 +75,12 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
         Cut best;
         bool have_best = false;
 
-        for (const auto [row, Q] : rows) {
+        for (const auto [demand, Q] : rows) {
             double lhs = 0.0;
             Cut cut;
 
             for (const auto [e, outside] : boundary) {
-                const double q_outside =
-                    is_terminal(prob, outside) ? 0.0 : prob.demand(row, outside);
+                const double q_outside = is_terminal(prob, outside) ? 0.0 : demand[outside];
                 const double coeff = 1.0 - 2.0 * q_outside / Q;
                 lhs -= coeff * ctx.x_values[e];
                 cut.indices.push_back(ctx.x_offset + e);
@@ -92,7 +91,7 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
                 if (!in_S[i]) {
                     continue;
                 }
-                const double q_i = prob.demand(row, i);
+                const double q_i = demand[i];
                 if (q_i <= 0) {
                     continue;
                 }

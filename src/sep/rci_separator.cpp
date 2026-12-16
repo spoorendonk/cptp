@@ -317,9 +317,12 @@ std::vector<Cut> RCISeparator::separate(const SeparationContext& ctx) {
 
     // Rows that can give a cut: Q_k > 0 (as row 0 alone was before) and
     // bounded (an unbounded row has ceil(d(S)/Q_k) <= 1, so no RCI), plus
-    // the surrogate row when it is on (#112).
+    // the surrogate row when it is on (#112), and the edge rows' node rows
+    // when that is (#250).
     const SurrogateRow surrogate = surrogate_ ? surrogate_row(prob) : SurrogateRow{};
-    const std::vector<CapacityRowView> rows = capacity_row_views(prob, rows_, surrogate);
+    const std::vector<EdgeNodeRow> edge_rows =
+        edge_rows_ ? edge_node_rows(prob) : std::vector<EdgeNodeRow>{};
+    const std::vector<CapacityRowView> rows = capacity_row_views(prob, rows_, surrogate, edge_rows);
 
     if (rows.empty() || !ctx.flow_tree) {
         return {};

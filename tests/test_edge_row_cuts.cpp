@@ -1,9 +1,16 @@
-// Cycle cover and path inequalities of the edge resource rows (#249).
+// Cuts of the edge resource rows: cycle cover and path inequalities (#249),
+// and capacity cuts on the node row each implies (#250).
 
+#include "core/digraph.h"
+#include "core/gomory_hu.h"
 #include "core/problem.h"
 #include "model/model.h"
+#include "sep/capacity_rows.h"
 #include "sep/cut.h"
 #include "sep/edge_row_cuts.h"
+#include "sep/multistar_separator.h"
+#include "sep/rci_separator.h"
+#include "sep/rglm_separator.h"
 #include "sep/separation_context.h"
 
 #include <algorithm>
@@ -13,6 +20,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <random>
 #include <span>
@@ -458,9 +466,18 @@ TEST_CASE("Edge row cuts: a path inequality cuts off a fractional point", "[edge
     REQUIRE(has_cut(cuts, {{1, 1.0}, {2, 1.0}, {6 + 2, -1.0}, {3, -1.0}}, 0.0, 0.5));
 }
 
-// With both families on, the solve still finds the optimum: brute force on
-// random graphs, tours and paths, zero and positive travel cost.
+// With both families on, or with the capacity cuts on the node rows (RGLM
+// on too), the solve still finds the optimum: brute force on random graphs,
+// tours and paths, zero and positive travel cost.
 TEST_CASE("Edge row cuts: the optimum with them equals brute force", "[edge_row_cuts][model]") {
+    const bool node_rows = GENERATE(false, true);
+    CAPTURE(node_rows);
+    const std::vector<std::pair<std::string, std::string>> cut_options =
+        node_rows
+            ? std::vector<std::pair<std::string, std::string>>{{"capacity_cut_edge_rows", "true"},
+                                                               {"enable_rglm", "true"}}
+            : std::vector<std::pair<std::string, std::string>>{{"enable_cycle_cover", "true"},
+                                                               {"enable_path_ineq", "true"}};
     uint32_t seed = 2000;
     for (const bool tour : {true, false}) {
         for (const bool node_amounts : {false, true}) {
@@ -493,11 +510,10 @@ TEST_CASE("Edge row cuts: the optimum with them equals brute force", "[edge_row_
                     model.add_capacity_resource(std::vector<double>(static_cast<size_t>(n), 0.0),
                                                 1e18);
                     model.add_edge_resource(row.edge_amounts, row.limit, row.node_amounts);
-                    const auto result = model.solve({{"time_limit", "30"},
-                                                     {"output_flag", "false"},
-                                                     {"threads", "1"},
-                                                     {"enable_cycle_cover", "true"},
-                                                     {"enable_path_ineq", "true"}});
+                    std::vector<std::pair<std::string, std::string>> options = {
+                        {"time_limit", "30"}, {"output_flag", "false"}, {"threads", "1"}};
+                    options.insert(options.end(), cut_options.begin(), cut_options.end());
+                    const auto result = model.solve(options);
 
                     // model.problem() is built by solve().
                     double want = kInf;
@@ -524,4 +540,185 @@ TEST_CASE("Edge row cuts: the optimum with them equals brute force", "[edge_row_
             }
         }
     }
+}
+
+// Node rows of the edge rows (#250). A tour 0-1-2-0 on edges 0-1 (l = 1),
+// 0-2 (5), 1-2 (5): the 2-node tour 0-1-0 has 2, so the depot and node 1
+// weigh 1 each (twice edge 0-1, not 1 + 5), node 2 weighs 5, and
+// a = (0, 0, 1) adds 1 to it. As an s-t path 0 to 2 the terminals have one
+// edge each: 1/2 and 5/2 + 1, and node 1 has (1 + 5) / 2.
+TEST_CASE("Edge row node rows: weights count a tour's depot edge twice", "[edge_row_cuts][sep]") {
+    const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {1, 2}};
+    const bool tour = GENERATE(true, false);
+    CAPTURE(tour);
+    cptp::Problem prob;
+    prob.build(3, edges, std::vector<double>(3, 1.0), std::vector<double>(3, 1.0),
+               {std::vector<double>(3, 0.0)}, {1e18}, 0, tour ? 0 : 2,
+               {{{1, 5, 5}, {0, 0, 1}, 2.0}, {{1, 5, 5}, {0, 0, 0}, 1e17}, {{0, 0, 0}, {}, 4.0}});
+    const auto rows = cptp::sep::edge_node_rows(prob);
+    // The unlimited row and the all-zero one give none.
+    REQUIRE(rows.size() == 1);
+    const std::vector<double> want =
+        tour ? std::vector<double>{1.0, 1.0, 6.0} : std::vector<double>{0.5, 3.0, 3.5};
+    REQUIRE(rows[0].demand == want);
+    REQUIRE_THAT(rows[0].capacity, WithinAbs(2.0, 1e-8));
+    REQUIRE(rows[0].capacity >= 2.0);
+}
+
+// On small random graphs, each node row's left side is at most its edge
+// row's activity on every tour (2-node tours included) and s-t path, so no
+// route that fits the rows breaks a node row; and some route that breaks a
+// row breaks its node row too.
+TEST_CASE("Edge row node rows: no feasible tour or s-t path breaks one", "[edge_row_cuts][sep]") {
+    int64_t checked = 0;
+    int64_t broken = 0;
+    uint32_t seed = 3000;
+    for (const bool tour : {true, false}) {
+        for (const bool node_amounts : {false, true}) {
+            for (const bool zero_edge_amounts : {false, true}) {
+                if (zero_edge_amounts && !node_amounts) {
+                    continue;
+                }
+                for (int32_t rep = 0; rep < 6; ++rep, ++seed) {
+                    std::mt19937 rng(seed);
+                    const int32_t n = 4 + static_cast<int32_t>(rng() % 4);  // 4..7
+                    CAPTURE(tour, node_amounts, zero_edge_amounts, seed, n);
+                    const auto prob =
+                        random_problem(rng, n, tour, 1, node_amounts, zero_edge_amounts);
+                    const auto rows = cptp::sep::edge_node_rows(prob);
+                    if (rows.empty()) {
+                        continue;  // L = 0
+                    }
+                    REQUIRE(rows.size() == 1);
+                    const auto& edge_row = prob.edge_row(0);
+                    for (const auto& r : all_routes(prob)) {
+                        double lhs = 0.0;
+                        for (size_t i = 0; i < r.y.size(); ++i) {
+                            lhs += rows[0].demand[i] * r.y[i];
+                        }
+                        REQUIRE(lhs <= row_activity(edge_row, r) + 1e-9);
+                        if (fits_rows(prob, r)) {
+                            REQUIRE(lhs <= rows[0].capacity);
+                            ++checked;
+                        } else if (lhs > rows[0].capacity) {
+                            ++broken;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    REQUIRE(checked > 0);
+    REQUIRE(broken > 0);
+}
+
+namespace {
+
+/// The Gomory-Hu tree and support graph of a point, as the bridge builds
+/// them: arcs both ways on the edges with x_e > 1e-6.
+struct Support {
+    cptp::digraph graph;
+    std::vector<double> capacity;
+    std::unique_ptr<cptp::gomory_hu_tree> tree;
+};
+
+Support support_of(const cptp::Problem& prob, std::span<const double> x) {
+    const auto& g = prob.graph();
+    cptp::digraph_builder builder(prob.num_nodes());
+    for (auto e : g.edges()) {
+        if (x[e] > 1e-6) {
+            builder.add_arc(g.edge_source(e), g.edge_target(e), x[e]);
+            builder.add_arc(g.edge_target(e), g.edge_source(e), x[e]);
+        }
+    }
+    auto [graph, capacity] = builder.build();
+    auto tree = std::make_unique<cptp::gomory_hu_tree>(graph, capacity, prob.source());
+    return {std::move(graph), std::move(capacity), std::move(tree)};
+}
+
+}  // namespace
+
+// RCI, multistar (both sides) and RGLM on the node rows, on every route that
+// breaks a row and on mixtures of routes, under each capacity_cut_rows
+// choice: every cut holds on every route that fits the rows, and each family
+// cuts off some route that breaks one. The capacity rows are unbounded, so
+// without the node rows there are no cuts at all.
+TEST_CASE("Edge row node rows: capacity cuts on them cut off no feasible tour or s-t path",
+          "[edge_row_cuts][sep]") {
+    using cptp::sep::CapacityRows;
+    std::vector<int64_t> found(3, 0);
+    uint32_t seed = 4000;
+    for (const bool tour : {true, false}) {
+        for (const bool node_amounts : {false, true}) {
+            for (int32_t rep = 0; rep < 6; ++rep, ++seed) {
+                std::mt19937 rng(seed);
+                const int32_t n = 5 + static_cast<int32_t>(rng() % 3);
+                const int32_t num_rows = 1 + static_cast<int32_t>(rng() % 2);
+                CAPTURE(tour, node_amounts, seed, n, num_rows);
+                const auto prob = random_problem(rng, n, tour, num_rows, node_amounts, false);
+                const auto routes = all_routes(prob);
+                std::vector<Route> feasible;
+                std::vector<Route> infeasible;
+                for (const auto& r : routes) {
+                    (fits_rows(prob, r) ? feasible : infeasible).push_back(r);
+                }
+
+                std::vector<Route> points = infeasible;
+                std::uniform_int_distribution<size_t> pick(0, routes.size() - 1);
+                std::uniform_real_distribution<double> weight(0.1, 1.0);
+                for (int32_t p = 0; p < 50; ++p) {
+                    const auto& a = routes[pick(rng)];
+                    const auto& b = routes[pick(rng)];
+                    const double w = weight(rng);
+                    Route mix = a;
+                    for (size_t e = 0; e < mix.x.size(); ++e) {
+                        mix.x[e] = (w * a.x[e]) + ((1.0 - w) * b.x[e]);
+                    }
+                    for (size_t i = 0; i < mix.y.size(); ++i) {
+                        mix.y[i] = (w * a.y[i]) + ((1.0 - w) * b.y[i]);
+                    }
+                    points.push_back(std::move(mix));
+                }
+
+                for (const auto rows :
+                     {CapacityRows::kAll, CapacityRows::kMostViolated, CapacityRows::kFirst}) {
+                    cptp::sep::RCISeparator rci(rows, false, true);
+                    cptp::sep::MultistarSeparator multistar(rows, true, true);
+                    cptp::sep::RGLMSeparator rglm(rows, false, true);
+                    cptp::sep::RCISeparator rci_off(rows);
+                    cptp::sep::MultistarSeparator multistar_off(rows, true);
+                    cptp::sep::RGLMSeparator rglm_off(rows);
+                    const std::vector<cptp::sep::Separator*> on = {&rci, &multistar, &rglm};
+                    const std::vector<cptp::sep::Separator*> off = {&rci_off, &multistar_off,
+                                                                    &rglm_off};
+                    for (size_t p = 0; p < points.size(); ++p) {
+                        const auto& point = points[p];
+                        const auto support = support_of(prob, point.x);
+                        auto ctx = context(prob, point.x, point.y, 1e-6);
+                        ctx.flow_tree = support.tree.get();
+                        ctx.support_graph = &support.graph;
+                        ctx.support_capacity = &support.capacity;
+                        for (size_t f = 0; f < on.size(); ++f) {
+                            CAPTURE(on[f]->name(), p);
+                            REQUIRE(off[f]->separate(ctx).empty());
+                            const auto cuts = on[f]->separate(ctx);
+                            for (const auto& cut : cuts) {
+                                REQUIRE(cut.violation > 1e-6);
+                                for (const auto& r : feasible) {
+                                    REQUIRE(cut_violation(cut, r.x, r.y) <= 1e-9);
+                                }
+                            }
+                            if (p < infeasible.size() && !cuts.empty()) {
+                                ++found[f];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CAPTURE(found);
+    REQUIRE(found[0] > 0);
+    REQUIRE(found[1] > 0);
+    REQUIRE(found[2] > 0);
 }

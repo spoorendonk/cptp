@@ -31,6 +31,7 @@ bookkeeping, which are in the source.
 | [Hyperplane branching](#hyperplane-branching) | `branch_hyper` | `off` | `off`, `pairs`, `clusters`, `demand`, `cardinality`, `all` |
 | [Rows of capacity cuts](#several-capacity-rows) | `capacity_cut_rows` | `all` | `all`, `most_violated`, `first` |
 | [Surrogate capacity cuts](#several-capacity-rows) | `capacity_cut_surrogate` | `false` | bool |
+| [Capacity cuts of edge rows](#edge-rows-as-capacity-rows) | `capacity_cut_edge_rows` | `false` | bool |
 | [Rows of labeling bounds](#several-capacity-rows) | `labeling_rows` | `first` | `first`, `all`, `surrogate`, `vector` |
 
 Notation, for one capacity row:
@@ -457,7 +458,7 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 |---|---|
 | Heuristics' feasibility | every row |
 | Formulation, reachability test | every bounded row |
-| Rounded capacity, multistar, rounded GLM | every bounded row with $Q_k > 0$; `most_violated`: per set the most violated row's cut; `first`: row 1. `capacity_cut_surrogate` adds the surrogate row $\sum_k d^k / Q_k$ over those rows, when two or more, to RCI and RGLM |
+| Rounded capacity, multistar, rounded GLM | every bounded row with $Q_k > 0$; `most_violated`: per set the most violated row's cut; `first`: row 1. `capacity_cut_surrogate` adds the surrogate row $\sum_k d^k / Q_k$ over those rows, when two or more, to RCI and RGLM; `capacity_cut_edge_rows` adds each [edge row's node row](#edge-rows-as-capacity-rows) to all three |
 | Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row |
 | Join of labeling halves, LP-guided tie-break, cluster seeds | row 1 |
 | Demand and cluster hyperplanes | row 1 and each bounded row with $Q_k > 0$, each only when its demands off $s$ are integer |
@@ -468,6 +469,24 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 $$ \sum_{e \in E} l^r_e x_e + \sum_{i \in V} a^r_i y_i \le L_r, \qquad r = 1, \dots, R $$
 
 - **Formulation:** one row each with $L_r < 10^{17}$ and an amount above 0. A tour's depot edge, $x_e = 2$, counts twice; $y_0 = 1$, so $a^r_0$ always counts.
-- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid. The exceptions are the optional [cycle cover](#cycle-cover) and [path inequalities](#path-inequalities), which cut on each row with $L_r < 10^{17}$.
+- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid. The exceptions are the optional [cycle cover](#cycle-cover) and [path inequalities](#path-inequalities), which cut on each row with $L_r < 10^{17}$, and the capacity cuts on each row's node row, below.
 - **Heuristics:** every move of the warm-start and LP-guided heuristics keeps every row. A move that leaves the objective as it is, as every reordering at zero travel cost, is taken when it frees room under the rows (the tightest row's slack relative to its limit, then their sum); insertion breaks cost ties by the smaller share of the remaining limits, and the local search adds the customer with the largest gain per share.
 - **R = 0** (the default) gives the model without them.
+
+### Edge rows as capacity rows
+
+Each visited node has two edges (one at an s–t path's $s$ and $t$), and each
+edge's amount is shared by its two ends, so every row with $0 < L < 10^{17}$
+implies the node row
+
+$$ \sum_{i \in V} w_i y_i \le L, \qquad w_i = a_i + \tfrac12 \min(m_{1i} + m_{2i},\; 2\, l_{0i}) $$
+
+with $m_{1i} \le m_{2i}$ the two least amounts on the edges at $i$, and $w_i =
+a_i + m_{1i}/2$ at $s$ and $t$ of a path. The term $2\,l_{0i}$ (at the depot:
+$2\,m_{10}$) is for a tour's 2-node tour $0 - i - 0$, which uses the depot edge
+twice; without it the row cuts that tour off. With `capacity_cut_edge_rows`,
+rounded capacity, multistar and rounded GLM cut on it as on a capacity row,
+under `capacity_cut_rows`. The row itself is not added to the LP.
+
+- The node weight is Sokkappa's (1990); the 2-node tour term is cptp's.
+- A node no route can visit has $w_i = a_i$, and $L$ carries a relative slack of $10^{-9}$ against rounding.

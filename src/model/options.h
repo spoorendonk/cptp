@@ -92,6 +92,10 @@ struct CutFamilyFlags {
     // RCI and RGLM also separate on the surrogate row of all bounded rows
     // (#112), next to the capacity rows. Off until measured (#113).
     bool capacity_cut_surrogate = false;
+    // RCI, multistar and RGLM also separate on a node row derived from each
+    // edge resource row (#250), next to the capacity rows. Off until
+    // measured.
+    bool capacity_cut_edge_rows = false;
     // Multistar also separates on each target's largest depot-target min-cut
     // side, not only the Gomory-Hu tree's smallest (#168). On since #167's
     // measurement: solves took about 6% less time.
@@ -123,7 +127,7 @@ struct CutFamilyFlags {
 private:
     using Flag = bool CutFamilyFlags::*;
     using Entry = std::pair<std::string_view, Flag>;
-    static std::array<Entry, 10> flags() {
+    static std::array<Entry, 11> flags() {
         return std::to_array<Entry>({
             {"enable_sec", &CutFamilyFlags::enable_sec},
             {"enable_rci", &CutFamilyFlags::enable_rci},
@@ -134,6 +138,7 @@ private:
             {"enable_cycle_cover", &CutFamilyFlags::enable_cycle_cover},
             {"enable_path_ineq", &CutFamilyFlags::enable_path_ineq},
             {"capacity_cut_surrogate", &CutFamilyFlags::capacity_cut_surrogate},
+            {"capacity_cut_edge_rows", &CutFamilyFlags::capacity_cut_edge_rows},
             {"multistar_largest_side", &CutFamilyFlags::multistar_largest_side},
         });
     }

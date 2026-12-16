@@ -47,6 +47,27 @@ inline SurrogateRow surrogate_row(const Problem& prob) {
     return row;
 }
 
+/// A node row sum_i w_i y_i <= L implied by an edge resource row
+/// l^T x + a^T y <= L (#250). Each edge's amount is shared by its two ends, so
+/// a visited node adds at least half the least amount of the edges a visit
+/// uses there: two edges, one on a path's source or target. A tour's depot
+/// edge may be used twice (the 2-node tour 0-i-0), so at the depot and at a
+/// node next to it twice that edge's amount also counts as a visit's two:
+///   w_i = a_i + min(m1_i + m2_i, 2 l_{0i}) / 2   (m1_i <= m2_i the two least
+///   amounts at i; the depot's min is 2 m1_0), and a_i + m1_i / 2 at an s-t
+///   path's terminals.
+/// A node no route can visit (too few edges) has w_i = a_i. L carries a
+/// relative slack of 1e-9, as SurrogateRow's S does, so rounding in the
+/// halving cannot cut off a route that fits.
+struct EdgeNodeRow {
+    std::vector<double> demand;
+    double capacity = 0.0;
+};
+
+/// One EdgeNodeRow per edge resource row with 0 < L < kNoEdgeRowLimit whose
+/// weights are not all 0, in the order of prob.edge_rows().
+std::vector<EdgeNodeRow> edge_node_rows(const Problem& prob);
+
 /// A capacity row a capacity cut is built from: demand per node and capacity.
 struct CapacityRowView {
     std::span<const double> demand;
@@ -55,10 +76,11 @@ struct CapacityRowView {
 
 /// The rows a capacity separator builds cuts from: the rows `rows` selects
 /// with 0 < Q_k < kInfiniteCapacity, then `surrogate` when its demand is not
-/// empty. The views point into `prob` and `surrogate`, which must outlive
-/// them.
-inline std::vector<CapacityRowView> capacity_row_views(const Problem& prob, CapacityRows rows,
-                                                       const SurrogateRow& surrogate) {
+/// empty, then every row of `edge_rows`. The views point into `prob`,
+/// `surrogate` and `edge_rows`, which must outlive them.
+inline std::vector<CapacityRowView> capacity_row_views(
+    const Problem& prob, CapacityRows rows, const SurrogateRow& surrogate,
+    const std::vector<EdgeNodeRow>& edge_rows = {}) {
     std::vector<CapacityRowView> views;
     const int32_t num_rows = rows == CapacityRows::kFirst ? 1 : prob.num_capacities();
     for (int32_t k = 0; k < num_rows; ++k) {
@@ -70,12 +92,19 @@ inline std::vector<CapacityRowView> capacity_row_views(const Problem& prob, Capa
     if (!surrogate.demand.empty()) {
         views.push_back({surrogate.demand, surrogate.capacity});
     }
+    for (const auto& row : edge_rows) {
+        views.push_back({row.demand, row.capacity});
+    }
     return views;
 }
 
 /// The views would point into a temporary.
-std::vector<CapacityRowView> capacity_row_views(const Problem& prob, CapacityRows rows,
-                                                const SurrogateRow&& surrogate) = delete;
+std::vector<CapacityRowView> capacity_row_views(
+    const Problem& prob, CapacityRows rows, const SurrogateRow&& surrogate,
+    const std::vector<EdgeNodeRow>& edge_rows = {}) = delete;
+std::vector<CapacityRowView> capacity_row_views(
+    const Problem& prob, CapacityRows rows, const SurrogateRow& surrogate,
+    const std::vector<EdgeNodeRow>&& edge_rows) = delete;
 
 /// Whether `v` is a terminal: the depot of a tour, or the source or target of
 /// an s-t path. Every solution visits it.

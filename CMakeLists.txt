@@ -18,6 +18,7 @@ include(cmake/FetchHiGHS.cmake)
 add_library(cptp
     src/core/problem.cpp
     src/core/io.cpp
+    src/sep/capacity_rows.cpp
     src/sep/sec_separator.cpp
     src/sep/rci_separator.cpp
     src/sep/multistar_separator.cpp

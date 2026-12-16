@@ -20,9 +20,12 @@ std::vector<Cut> RGLMSeparator::separate(const SeparationContext& ctx) {
     const int32_t path_target = prob.target();
 
     // Rows that can give a cut: 0 < Q_k < kInfiniteCapacity, as row 0 alone
-    // was before, plus the surrogate row when it is on (#112).
+    // was before, plus the surrogate row when it is on (#112), and the edge
+    // rows' node rows when that is (#250).
     const SurrogateRow surrogate = surrogate_ ? surrogate_row(prob) : SurrogateRow{};
-    const std::vector<CapacityRowView> rows = capacity_row_views(prob, rows_, surrogate);
+    const std::vector<EdgeNodeRow> edge_rows =
+        edge_rows_ ? edge_node_rows(prob) : std::vector<EdgeNodeRow>{};
+    const std::vector<CapacityRowView> rows = capacity_row_views(prob, rows_, surrogate, edge_rows);
     if (rows.empty()) {
         return {};
     }

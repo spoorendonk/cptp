@@ -17,16 +17,21 @@ namespace cptp::sep {
 /// connected to the target within that set (so unvisited customers and
 /// components cut off from both ends stay out). Each S is cut once. It needs
 /// the context's support graph and is skipped without it.
+///
+/// With `edge_rows`, also the node row of each edge resource row
+/// (edge_node_rows, #250), after the capacity rows and as they are.
 class MultistarSeparator : public Separator {
 public:
-    explicit MultistarSeparator(CapacityRows rows = CapacityRows::kAll, bool largest_side = false)
-        : rows_(rows), largest_side_(largest_side) {}
+    explicit MultistarSeparator(CapacityRows rows = CapacityRows::kAll, bool largest_side = false,
+                                bool edge_rows = false)
+        : rows_(rows), largest_side_(largest_side), edge_rows_(edge_rows) {}
     [[nodiscard]] std::string name() const override { return "Multistar"; }
     std::vector<Cut> separate(const SeparationContext& ctx) override;
 
 private:
     CapacityRows rows_;
     bool largest_side_;
+    bool edge_rows_;
 };
 
 }  // namespace cptp::sep
