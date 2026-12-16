@@ -1,0 +1,673 @@
+file,n,layout,tour,areas,overlap,series,cost,share,energy,storage,exposure_limits,profit_unit,ref_sites
+n50/survey-n50-uniform-t10-a0-c0.vrp,50,uniform,10,0,,,zero,0.50,2720617,2260,,30875,6
+n50/survey-n50-uniform-t10-a0-c1.vrp,50,uniform,10,0,,,positive,0.50,2720617,2260,,30875,6
+n50/survey-n50-uniform-t10-a1-c0.vrp,50,uniform,10,1,,,zero,0.50,2720617,2260,419,30875,6
+n50/survey-n50-uniform-t10-a1-c1.vrp,50,uniform,10,1,,,positive,0.50,2720617,2260,419,30875,6
+n50/survey-n50-uniform-t10-a2-apart-fixed-c0.vrp,50,uniform,10,2,apart,fixed,zero,0.50,2720617,2260,419 240,30875,6
+n50/survey-n50-uniform-t10-a2-apart-fixed-c1.vrp,50,uniform,10,2,apart,fixed,positive,0.50,2720617,2260,419 240,30875,6
+n50/survey-n50-uniform-t10-a2-overlap-fixed-c0.vrp,50,uniform,10,2,overlap,fixed,zero,0.50,2720617,2260,419 395,30875,6
+n50/survey-n50-uniform-t10-a2-overlap-fixed-c1.vrp,50,uniform,10,2,overlap,fixed,positive,0.50,2720617,2260,419 395,30875,6
+n50/survey-n50-uniform-t10-a2-apart-loosened-c0.vrp,50,uniform,10,2,apart,loosened,zero,0.75,2720617,2260,628 360,30875,6
+n50/survey-n50-uniform-t10-a2-apart-loosened-c1.vrp,50,uniform,10,2,apart,loosened,positive,0.75,2720617,2260,628 360,30875,6
+n50/survey-n50-uniform-t10-a2-overlap-loosened-c0.vrp,50,uniform,10,2,overlap,loosened,zero,0.75,2720617,2260,628 592,30875,6
+n50/survey-n50-uniform-t10-a2-overlap-loosened-c1.vrp,50,uniform,10,2,overlap,loosened,positive,0.75,2720617,2260,628 592,30875,6
+n50/survey-n50-uniform-t10-a5-apart-fixed-c0.vrp,50,uniform,10,5,apart,fixed,zero,0.50,2720617,2260,419 240 352 14 44,30875,6
+n50/survey-n50-uniform-t10-a5-apart-fixed-c1.vrp,50,uniform,10,5,apart,fixed,positive,0.50,2720617,2260,419 240 352 14 44,30875,6
+n50/survey-n50-uniform-t10-a5-overlap-fixed-c0.vrp,50,uniform,10,5,overlap,fixed,zero,0.50,2720617,2260,419 395 619 326 885,30875,6
+n50/survey-n50-uniform-t10-a5-overlap-fixed-c1.vrp,50,uniform,10,5,overlap,fixed,positive,0.50,2720617,2260,419 395 619 326 885,30875,6
+n50/survey-n50-uniform-t10-a5-apart-loosened-c0.vrp,50,uniform,10,5,apart,loosened,zero,0.90,2720617,2260,754 432 634 25 79,30875,6
+n50/survey-n50-uniform-t10-a5-apart-loosened-c1.vrp,50,uniform,10,5,apart,loosened,positive,0.90,2720617,2260,754 432 634 25 79,30875,6
+n50/survey-n50-uniform-t10-a5-overlap-loosened-c0.vrp,50,uniform,10,5,overlap,loosened,zero,0.90,2720617,2260,754 711 1115 587 1593,30875,6
+n50/survey-n50-uniform-t10-a5-overlap-loosened-c1.vrp,50,uniform,10,5,overlap,loosened,positive,0.90,2720617,2260,754 711 1115 587 1593,30875,6
+n50/survey-n50-uniform-t10-a10-apart-fixed-c0.vrp,50,uniform,10,10,apart,fixed,zero,0.50,2720617,2260,419 240 352 14 44 252 25 46 25 15,30875,6
+n50/survey-n50-uniform-t10-a10-apart-fixed-c1.vrp,50,uniform,10,10,apart,fixed,positive,0.50,2720617,2260,419 240 352 14 44 252 25 46 25 15,30875,6
+n50/survey-n50-uniform-t10-a10-overlap-fixed-c0.vrp,50,uniform,10,10,overlap,fixed,zero,0.50,2720617,2260,419 395 619 326 885 1167 729 264 569 300,30875,6
+n50/survey-n50-uniform-t10-a10-overlap-fixed-c1.vrp,50,uniform,10,10,overlap,fixed,positive,0.50,2720617,2260,419 395 619 326 885 1167 729 264 569 300,30875,6
+n50/survey-n50-uniform-t10-a10-apart-loosened-c0.vrp,50,uniform,10,10,apart,loosened,zero,0.95,2720617,2260,796 456 669 26 83 479 47 88 47 28,30875,6
+n50/survey-n50-uniform-t10-a10-apart-loosened-c1.vrp,50,uniform,10,10,apart,loosened,positive,0.95,2720617,2260,796 456 669 26 83 479 47 88 47 28,30875,6
+n50/survey-n50-uniform-t10-a10-overlap-loosened-c0.vrp,50,uniform,10,10,overlap,loosened,zero,0.95,2720617,2260,796 750 1177 620 1681 2218 1386 502 1082 570,30875,6
+n50/survey-n50-uniform-t10-a10-overlap-loosened-c1.vrp,50,uniform,10,10,overlap,loosened,positive,0.95,2720617,2260,796 750 1177 620 1681 2218 1386 502 1082 570,30875,6
+n50/survey-n50-uniform-t25-a0-c0.vrp,50,uniform,25,0,,,zero,0.50,4485217,5424,,26544,13
+n50/survey-n50-uniform-t25-a0-c1.vrp,50,uniform,25,0,,,positive,0.50,4485217,5424,,26544,13
+n50/survey-n50-uniform-t25-a1-c0.vrp,50,uniform,25,1,,,zero,0.50,4485217,5424,251,26544,13
+n50/survey-n50-uniform-t25-a1-c1.vrp,50,uniform,25,1,,,positive,0.50,4485217,5424,251,26544,13
+n50/survey-n50-uniform-t25-a2-apart-fixed-c0.vrp,50,uniform,25,2,apart,fixed,zero,0.50,4485217,5424,251 368,26544,13
+n50/survey-n50-uniform-t25-a2-apart-fixed-c1.vrp,50,uniform,25,2,apart,fixed,positive,0.50,4485217,5424,251 368,26544,13
+n50/survey-n50-uniform-t25-a2-overlap-fixed-c0.vrp,50,uniform,25,2,overlap,fixed,zero,0.50,4485217,5424,251 460,26544,13
+n50/survey-n50-uniform-t25-a2-overlap-fixed-c1.vrp,50,uniform,25,2,overlap,fixed,positive,0.50,4485217,5424,251 460,26544,13
+n50/survey-n50-uniform-t25-a2-apart-loosened-c0.vrp,50,uniform,25,2,apart,loosened,zero,0.75,4485217,5424,377 552,26544,13
+n50/survey-n50-uniform-t25-a2-apart-loosened-c1.vrp,50,uniform,25,2,apart,loosened,positive,0.75,4485217,5424,377 552,26544,13
+n50/survey-n50-uniform-t25-a2-overlap-loosened-c0.vrp,50,uniform,25,2,overlap,loosened,zero,0.75,4485217,5424,377 690,26544,13
+n50/survey-n50-uniform-t25-a2-overlap-loosened-c1.vrp,50,uniform,25,2,overlap,loosened,positive,0.75,4485217,5424,377 690,26544,13
+n50/survey-n50-uniform-t25-a5-apart-fixed-c0.vrp,50,uniform,25,5,apart,fixed,zero,0.50,4485217,5424,251 368 176 584 98,26544,13
+n50/survey-n50-uniform-t25-a5-apart-fixed-c1.vrp,50,uniform,25,5,apart,fixed,positive,0.50,4485217,5424,251 368 176 584 98,26544,13
+n50/survey-n50-uniform-t25-a5-overlap-fixed-c0.vrp,50,uniform,25,5,overlap,fixed,zero,0.50,4485217,5424,251 460 236 341 274,26544,13
+n50/survey-n50-uniform-t25-a5-overlap-fixed-c1.vrp,50,uniform,25,5,overlap,fixed,positive,0.50,4485217,5424,251 460 236 341 274,26544,13
+n50/survey-n50-uniform-t25-a5-apart-loosened-c0.vrp,50,uniform,25,5,apart,loosened,zero,0.90,4485217,5424,452 662 317 1051 177,26544,13
+n50/survey-n50-uniform-t25-a5-apart-loosened-c1.vrp,50,uniform,25,5,apart,loosened,positive,0.90,4485217,5424,452 662 317 1051 177,26544,13
+n50/survey-n50-uniform-t25-a5-overlap-loosened-c0.vrp,50,uniform,25,5,overlap,loosened,zero,0.90,4485217,5424,452 828 425 614 494,26544,13
+n50/survey-n50-uniform-t25-a5-overlap-loosened-c1.vrp,50,uniform,25,5,overlap,loosened,positive,0.90,4485217,5424,452 828 425 614 494,26544,13
+n50/survey-n50-uniform-t25-a10-apart-fixed-c0.vrp,50,uniform,25,10,apart,fixed,zero,0.50,4485217,5424,251 368 176 584 98 48 77 62 62 36,26544,13
+n50/survey-n50-uniform-t25-a10-apart-fixed-c1.vrp,50,uniform,25,10,apart,fixed,positive,0.50,4485217,5424,251 368 176 584 98 48 77 62 62 36,26544,13
+n50/survey-n50-uniform-t25-a10-overlap-fixed-c0.vrp,50,uniform,25,10,overlap,fixed,zero,0.50,4485217,5424,251 460 236 341 274 673 330 523 507 337,26544,13
+n50/survey-n50-uniform-t25-a10-overlap-fixed-c1.vrp,50,uniform,25,10,overlap,fixed,positive,0.50,4485217,5424,251 460 236 341 274 673 330 523 507 337,26544,13
+n50/survey-n50-uniform-t25-a10-apart-loosened-c0.vrp,50,uniform,25,10,apart,loosened,zero,0.95,4485217,5424,477 699 335 1109 187 91 146 118 118 68,26544,13
+n50/survey-n50-uniform-t25-a10-apart-loosened-c1.vrp,50,uniform,25,10,apart,loosened,positive,0.95,4485217,5424,477 699 335 1109 187 91 146 118 118 68,26544,13
+n50/survey-n50-uniform-t25-a10-overlap-loosened-c0.vrp,50,uniform,25,10,overlap,loosened,zero,0.95,4485217,5424,477 874 449 648 521 1279 627 993 964 641,26544,13
+n50/survey-n50-uniform-t25-a10-overlap-loosened-c1.vrp,50,uniform,25,10,overlap,loosened,positive,0.95,4485217,5424,477 874 449 648 521 1279 627 993 964 641,26544,13
+n50/survey-n50-uniform-t50-a0-c0.vrp,50,uniform,50,0,,,zero,0.50,9058613,11299,,24344,25
+n50/survey-n50-uniform-t50-a0-c1.vrp,50,uniform,50,0,,,positive,0.50,9058613,11299,,24344,25
+n50/survey-n50-uniform-t50-a1-c0.vrp,50,uniform,50,1,,,zero,0.50,9058613,11299,1235,24344,25
+n50/survey-n50-uniform-t50-a1-c1.vrp,50,uniform,50,1,,,positive,0.50,9058613,11299,1235,24344,25
+n50/survey-n50-uniform-t50-a2-apart-fixed-c0.vrp,50,uniform,50,2,apart,fixed,zero,0.50,9058613,11299,1235 686,24344,25
+n50/survey-n50-uniform-t50-a2-apart-fixed-c1.vrp,50,uniform,50,2,apart,fixed,positive,0.50,9058613,11299,1235 686,24344,25
+n50/survey-n50-uniform-t50-a2-overlap-fixed-c0.vrp,50,uniform,50,2,overlap,fixed,zero,0.50,9058613,11299,1235 1896,24344,25
+n50/survey-n50-uniform-t50-a2-overlap-fixed-c1.vrp,50,uniform,50,2,overlap,fixed,positive,0.50,9058613,11299,1235 1896,24344,25
+n50/survey-n50-uniform-t50-a2-apart-loosened-c0.vrp,50,uniform,50,2,apart,loosened,zero,0.75,9058613,11299,1852 1029,24344,25
+n50/survey-n50-uniform-t50-a2-apart-loosened-c1.vrp,50,uniform,50,2,apart,loosened,positive,0.75,9058613,11299,1852 1029,24344,25
+n50/survey-n50-uniform-t50-a2-overlap-loosened-c0.vrp,50,uniform,50,2,overlap,loosened,zero,0.75,9058613,11299,1852 2844,24344,25
+n50/survey-n50-uniform-t50-a2-overlap-loosened-c1.vrp,50,uniform,50,2,overlap,loosened,positive,0.75,9058613,11299,1852 2844,24344,25
+n50/survey-n50-uniform-t50-a5-apart-fixed-c0.vrp,50,uniform,50,5,apart,fixed,zero,0.50,9058613,11299,1235 686 692 930 632,24344,25
+n50/survey-n50-uniform-t50-a5-apart-fixed-c1.vrp,50,uniform,50,5,apart,fixed,positive,0.50,9058613,11299,1235 686 692 930 632,24344,25
+n50/survey-n50-uniform-t50-a5-overlap-fixed-c0.vrp,50,uniform,50,5,overlap,fixed,zero,0.50,9058613,11299,1235 1896 891 661 1631,24344,25
+n50/survey-n50-uniform-t50-a5-overlap-fixed-c1.vrp,50,uniform,50,5,overlap,fixed,positive,0.50,9058613,11299,1235 1896 891 661 1631,24344,25
+n50/survey-n50-uniform-t50-a5-apart-loosened-c0.vrp,50,uniform,50,5,apart,loosened,zero,0.90,9058613,11299,2223 1235 1245 1674 1138,24344,25
+n50/survey-n50-uniform-t50-a5-apart-loosened-c1.vrp,50,uniform,50,5,apart,loosened,positive,0.90,9058613,11299,2223 1235 1245 1674 1138,24344,25
+n50/survey-n50-uniform-t50-a5-overlap-loosened-c0.vrp,50,uniform,50,5,overlap,loosened,zero,0.90,9058613,11299,2223 3412 1604 1190 2935,24344,25
+n50/survey-n50-uniform-t50-a5-overlap-loosened-c1.vrp,50,uniform,50,5,overlap,loosened,positive,0.90,9058613,11299,2223 3412 1604 1190 2935,24344,25
+n50/survey-n50-uniform-t50-a10-apart-fixed-c0.vrp,50,uniform,50,10,apart,fixed,zero,0.50,9058613,11299,1235 686 692 930 632 756 512 605 26 62,24344,25
+n50/survey-n50-uniform-t50-a10-apart-fixed-c1.vrp,50,uniform,50,10,apart,fixed,positive,0.50,9058613,11299,1235 686 692 930 632 756 512 605 26 62,24344,25
+n50/survey-n50-uniform-t50-a10-overlap-fixed-c0.vrp,50,uniform,50,10,overlap,fixed,zero,0.50,9058613,11299,1235 1896 891 661 1631 1315 650 166 1044 324,24344,25
+n50/survey-n50-uniform-t50-a10-overlap-fixed-c1.vrp,50,uniform,50,10,overlap,fixed,positive,0.50,9058613,11299,1235 1896 891 661 1631 1315 650 166 1044 324,24344,25
+n50/survey-n50-uniform-t50-a10-apart-loosened-c0.vrp,50,uniform,50,10,apart,loosened,zero,0.95,9058613,11299,2346 1304 1314 1767 1201 1436 972 1149 49 118,24344,25
+n50/survey-n50-uniform-t50-a10-apart-loosened-c1.vrp,50,uniform,50,10,apart,loosened,positive,0.95,9058613,11299,2346 1304 1314 1767 1201 1436 972 1149 49 118,24344,25
+n50/survey-n50-uniform-t50-a10-overlap-loosened-c0.vrp,50,uniform,50,10,overlap,loosened,zero,0.95,9058613,11299,2346 3602 1693 1256 3098 2499 1235 315 1984 615,24344,25
+n50/survey-n50-uniform-t50-a10-overlap-loosened-c1.vrp,50,uniform,50,10,overlap,loosened,positive,0.95,9058613,11299,2346 3602 1693 1256 3098 2499 1235 315 1984 615,24344,25
+n50/survey-n50-clustered-t10-a0-c0.vrp,50,clustered,10,0,,,zero,0.50,1498951,2605,,19951,5
+n50/survey-n50-clustered-t10-a0-c1.vrp,50,clustered,10,0,,,positive,0.50,1498951,2605,,19951,5
+n50/survey-n50-clustered-t10-a1-c0.vrp,50,clustered,10,1,,,zero,0.50,1498951,2605,426,19951,5
+n50/survey-n50-clustered-t10-a1-c1.vrp,50,clustered,10,1,,,positive,0.50,1498951,2605,426,19951,5
+n50/survey-n50-clustered-t10-a2-apart-fixed-c0.vrp,50,clustered,10,2,apart,fixed,zero,0.50,1498951,2605,426 160,19951,5
+n50/survey-n50-clustered-t10-a2-apart-fixed-c1.vrp,50,clustered,10,2,apart,fixed,positive,0.50,1498951,2605,426 160,19951,5
+n50/survey-n50-clustered-t10-a2-overlap-fixed-c0.vrp,50,clustered,10,2,overlap,fixed,zero,0.50,1498951,2605,426 151,19951,5
+n50/survey-n50-clustered-t10-a2-overlap-fixed-c1.vrp,50,clustered,10,2,overlap,fixed,positive,0.50,1498951,2605,426 151,19951,5
+n50/survey-n50-clustered-t10-a2-apart-loosened-c0.vrp,50,clustered,10,2,apart,loosened,zero,0.75,1498951,2605,639 240,19951,5
+n50/survey-n50-clustered-t10-a2-apart-loosened-c1.vrp,50,clustered,10,2,apart,loosened,positive,0.75,1498951,2605,639 240,19951,5
+n50/survey-n50-clustered-t10-a2-overlap-loosened-c0.vrp,50,clustered,10,2,overlap,loosened,zero,0.75,1498951,2605,639 226,19951,5
+n50/survey-n50-clustered-t10-a2-overlap-loosened-c1.vrp,50,clustered,10,2,overlap,loosened,positive,0.75,1498951,2605,639 226,19951,5
+n50/survey-n50-clustered-t10-a5-apart-fixed-c0.vrp,50,clustered,10,5,apart,fixed,zero,0.50,1498951,2605,426 160 35 37 6,19951,5
+n50/survey-n50-clustered-t10-a5-apart-fixed-c1.vrp,50,clustered,10,5,apart,fixed,positive,0.50,1498951,2605,426 160 35 37 6,19951,5
+n50/survey-n50-clustered-t10-a5-overlap-fixed-c0.vrp,50,clustered,10,5,overlap,fixed,zero,0.50,1498951,2605,426 151 438 146 531,19951,5
+n50/survey-n50-clustered-t10-a5-overlap-fixed-c1.vrp,50,clustered,10,5,overlap,fixed,positive,0.50,1498951,2605,426 151 438 146 531,19951,5
+n50/survey-n50-clustered-t10-a5-apart-loosened-c0.vrp,50,clustered,10,5,apart,loosened,zero,0.90,1498951,2605,767 288 63 67 10,19951,5
+n50/survey-n50-clustered-t10-a5-apart-loosened-c1.vrp,50,clustered,10,5,apart,loosened,positive,0.90,1498951,2605,767 288 63 67 10,19951,5
+n50/survey-n50-clustered-t10-a5-overlap-loosened-c0.vrp,50,clustered,10,5,overlap,loosened,zero,0.90,1498951,2605,767 271 789 262 955,19951,5
+n50/survey-n50-clustered-t10-a5-overlap-loosened-c1.vrp,50,clustered,10,5,overlap,loosened,positive,0.90,1498951,2605,767 271 789 262 955,19951,5
+n50/survey-n50-clustered-t10-a10-apart-fixed-c0.vrp,50,clustered,10,10,apart,fixed,zero,0.50,1498951,2605,426 160 35 37 6 16 5 20 7 14,19951,5
+n50/survey-n50-clustered-t10-a10-apart-fixed-c1.vrp,50,clustered,10,10,apart,fixed,positive,0.50,1498951,2605,426 160 35 37 6 16 5 20 7 14,19951,5
+n50/survey-n50-clustered-t10-a10-overlap-fixed-c0.vrp,50,clustered,10,10,overlap,fixed,zero,0.50,1498951,2605,426 151 438 146 531 148 319 342 338 339,19951,5
+n50/survey-n50-clustered-t10-a10-overlap-fixed-c1.vrp,50,clustered,10,10,overlap,fixed,positive,0.50,1498951,2605,426 151 438 146 531 148 319 342 338 339,19951,5
+n50/survey-n50-clustered-t10-a10-apart-loosened-c0.vrp,50,clustered,10,10,apart,loosened,zero,0.95,1498951,2605,810 304 66 71 11 30 10 38 13 26,19951,5
+n50/survey-n50-clustered-t10-a10-apart-loosened-c1.vrp,50,clustered,10,10,apart,loosened,positive,0.95,1498951,2605,810 304 66 71 11 30 10 38 13 26,19951,5
+n50/survey-n50-clustered-t10-a10-overlap-loosened-c0.vrp,50,clustered,10,10,overlap,loosened,zero,0.95,1498951,2605,810 286 833 277 1008 281 606 649 643 644,19951,5
+n50/survey-n50-clustered-t10-a10-overlap-loosened-c1.vrp,50,clustered,10,10,overlap,loosened,positive,0.95,1498951,2605,810 286 833 277 1008 281 606 649 643 644,19951,5
+n50/survey-n50-clustered-t25-a0-c0.vrp,50,clustered,25,0,,,zero,0.50,3365793,6251,,16508,12
+n50/survey-n50-clustered-t25-a0-c1.vrp,50,clustered,25,0,,,positive,0.50,3365793,6251,,16508,12
+n50/survey-n50-clustered-t25-a1-c0.vrp,50,clustered,25,1,,,zero,0.50,3365793,6251,945,16508,12
+n50/survey-n50-clustered-t25-a1-c1.vrp,50,clustered,25,1,,,positive,0.50,3365793,6251,945,16508,12
+n50/survey-n50-clustered-t25-a2-apart-fixed-c0.vrp,50,clustered,25,2,apart,fixed,zero,0.50,3365793,6251,945 808,16508,12
+n50/survey-n50-clustered-t25-a2-apart-fixed-c1.vrp,50,clustered,25,2,apart,fixed,positive,0.50,3365793,6251,945 808,16508,12
+n50/survey-n50-clustered-t25-a2-overlap-fixed-c0.vrp,50,clustered,25,2,overlap,fixed,zero,0.50,3365793,6251,945 746,16508,12
+n50/survey-n50-clustered-t25-a2-overlap-fixed-c1.vrp,50,clustered,25,2,overlap,fixed,positive,0.50,3365793,6251,945 746,16508,12
+n50/survey-n50-clustered-t25-a2-apart-loosened-c0.vrp,50,clustered,25,2,apart,loosened,zero,0.75,3365793,6251,1418 1212,16508,12
+n50/survey-n50-clustered-t25-a2-apart-loosened-c1.vrp,50,clustered,25,2,apart,loosened,positive,0.75,3365793,6251,1418 1212,16508,12
+n50/survey-n50-clustered-t25-a2-overlap-loosened-c0.vrp,50,clustered,25,2,overlap,loosened,zero,0.75,3365793,6251,1418 1119,16508,12
+n50/survey-n50-clustered-t25-a2-overlap-loosened-c1.vrp,50,clustered,25,2,overlap,loosened,positive,0.75,3365793,6251,1418 1119,16508,12
+n50/survey-n50-clustered-t25-a5-apart-fixed-c0.vrp,50,clustered,25,5,apart,fixed,zero,0.50,3365793,6251,945 808 751 148 72,16508,12
+n50/survey-n50-clustered-t25-a5-apart-fixed-c1.vrp,50,clustered,25,5,apart,fixed,positive,0.50,3365793,6251,945 808 751 148 72,16508,12
+n50/survey-n50-clustered-t25-a5-overlap-fixed-c0.vrp,50,clustered,25,5,overlap,fixed,zero,0.50,3365793,6251,945 746 1349 427 869,16508,12
+n50/survey-n50-clustered-t25-a5-overlap-fixed-c1.vrp,50,clustered,25,5,overlap,fixed,positive,0.50,3365793,6251,945 746 1349 427 869,16508,12
+n50/survey-n50-clustered-t25-a5-apart-loosened-c0.vrp,50,clustered,25,5,apart,loosened,zero,0.90,3365793,6251,1701 1454 1351 267 129,16508,12
+n50/survey-n50-clustered-t25-a5-apart-loosened-c1.vrp,50,clustered,25,5,apart,loosened,positive,0.90,3365793,6251,1701 1454 1351 267 129,16508,12
+n50/survey-n50-clustered-t25-a5-overlap-loosened-c0.vrp,50,clustered,25,5,overlap,loosened,zero,0.90,3365793,6251,1701 1342 2429 768 1564,16508,12
+n50/survey-n50-clustered-t25-a5-overlap-loosened-c1.vrp,50,clustered,25,5,overlap,loosened,positive,0.90,3365793,6251,1701 1342 2429 768 1564,16508,12
+n50/survey-n50-clustered-t25-a10-apart-fixed-c0.vrp,50,clustered,25,10,apart,fixed,zero,0.50,3365793,6251,945 808 751 148 72 13 22 33 0 0,16508,12
+n50/survey-n50-clustered-t25-a10-apart-fixed-c1.vrp,50,clustered,25,10,apart,fixed,positive,0.50,3365793,6251,945 808 751 148 72 13 22 33 0 0,16508,12
+n50/survey-n50-clustered-t25-a10-overlap-fixed-c0.vrp,50,clustered,25,10,overlap,fixed,zero,0.50,3365793,6251,945 746 1349 427 869 752 372 704 150 987,16508,12
+n50/survey-n50-clustered-t25-a10-overlap-fixed-c1.vrp,50,clustered,25,10,overlap,fixed,positive,0.50,3365793,6251,945 746 1349 427 869 752 372 704 150 987,16508,12
+n50/survey-n50-clustered-t25-a10-apart-loosened-c0.vrp,50,clustered,25,10,apart,loosened,zero,0.95,3365793,6251,1796 1535 1426 282 136 24 42 63 0 0,16508,12
+n50/survey-n50-clustered-t25-a10-apart-loosened-c1.vrp,50,clustered,25,10,apart,loosened,positive,0.95,3365793,6251,1796 1535 1426 282 136 24 42 63 0 0,16508,12
+n50/survey-n50-clustered-t25-a10-overlap-loosened-c0.vrp,50,clustered,25,10,overlap,loosened,zero,0.95,3365793,6251,1796 1417 2564 811 1651 1429 706 1337 285 1875,16508,12
+n50/survey-n50-clustered-t25-a10-overlap-loosened-c1.vrp,50,clustered,25,10,overlap,loosened,positive,0.95,3365793,6251,1796 1417 2564 811 1651 1429 706 1337 285 1875,16508,12
+n50/survey-n50-clustered-t50-a0-c0.vrp,50,clustered,50,0,,,zero,0.50,6885454,13023,,15230,27
+n50/survey-n50-clustered-t50-a0-c1.vrp,50,clustered,50,0,,,positive,0.50,6885454,13023,,15230,27
+n50/survey-n50-clustered-t50-a1-c0.vrp,50,clustered,50,1,,,zero,0.50,6885454,13023,402,15230,27
+n50/survey-n50-clustered-t50-a1-c1.vrp,50,clustered,50,1,,,positive,0.50,6885454,13023,402,15230,27
+n50/survey-n50-clustered-t50-a2-apart-fixed-c0.vrp,50,clustered,50,2,apart,fixed,zero,0.50,6885454,13023,402 391,15230,27
+n50/survey-n50-clustered-t50-a2-apart-fixed-c1.vrp,50,clustered,50,2,apart,fixed,positive,0.50,6885454,13023,402 391,15230,27
+n50/survey-n50-clustered-t50-a2-overlap-fixed-c0.vrp,50,clustered,50,2,overlap,fixed,zero,0.50,6885454,13023,402 410,15230,27
+n50/survey-n50-clustered-t50-a2-overlap-fixed-c1.vrp,50,clustered,50,2,overlap,fixed,positive,0.50,6885454,13023,402 410,15230,27
+n50/survey-n50-clustered-t50-a2-apart-loosened-c0.vrp,50,clustered,50,2,apart,loosened,zero,0.75,6885454,13023,603 587,15230,27
+n50/survey-n50-clustered-t50-a2-apart-loosened-c1.vrp,50,clustered,50,2,apart,loosened,positive,0.75,6885454,13023,603 587,15230,27
+n50/survey-n50-clustered-t50-a2-overlap-loosened-c0.vrp,50,clustered,50,2,overlap,loosened,zero,0.75,6885454,13023,603 615,15230,27
+n50/survey-n50-clustered-t50-a2-overlap-loosened-c1.vrp,50,clustered,50,2,overlap,loosened,positive,0.75,6885454,13023,603 615,15230,27
+n50/survey-n50-clustered-t50-a5-apart-fixed-c0.vrp,50,clustered,50,5,apart,fixed,zero,0.50,6885454,13023,402 391 544 390 216,15230,27
+n50/survey-n50-clustered-t50-a5-apart-fixed-c1.vrp,50,clustered,50,5,apart,fixed,positive,0.50,6885454,13023,402 391 544 390 216,15230,27
+n50/survey-n50-clustered-t50-a5-overlap-fixed-c0.vrp,50,clustered,50,5,overlap,fixed,zero,0.50,6885454,13023,402 410 1250 357 1070,15230,27
+n50/survey-n50-clustered-t50-a5-overlap-fixed-c1.vrp,50,clustered,50,5,overlap,fixed,positive,0.50,6885454,13023,402 410 1250 357 1070,15230,27
+n50/survey-n50-clustered-t50-a5-apart-loosened-c0.vrp,50,clustered,50,5,apart,loosened,zero,0.90,6885454,13023,723 704 980 702 389,15230,27
+n50/survey-n50-clustered-t50-a5-apart-loosened-c1.vrp,50,clustered,50,5,apart,loosened,positive,0.90,6885454,13023,723 704 980 702 389,15230,27
+n50/survey-n50-clustered-t50-a5-overlap-loosened-c0.vrp,50,clustered,50,5,overlap,loosened,zero,0.90,6885454,13023,723 738 2250 642 1926,15230,27
+n50/survey-n50-clustered-t50-a5-overlap-loosened-c1.vrp,50,clustered,50,5,overlap,loosened,positive,0.90,6885454,13023,723 738 2250 642 1926,15230,27
+n50/survey-n50-clustered-t50-a10-apart-fixed-c0.vrp,50,clustered,50,10,apart,fixed,zero,0.50,6885454,13023,402 391 544 390 216 684 221 24 77 127,15230,27
+n50/survey-n50-clustered-t50-a10-apart-fixed-c1.vrp,50,clustered,50,10,apart,fixed,positive,0.50,6885454,13023,402 391 544 390 216 684 221 24 77 127,15230,27
+n50/survey-n50-clustered-t50-a10-overlap-fixed-c0.vrp,50,clustered,50,10,overlap,fixed,zero,0.50,6885454,13023,402 410 1250 357 1070 297 1206 742 426 721,15230,27
+n50/survey-n50-clustered-t50-a10-overlap-fixed-c1.vrp,50,clustered,50,10,overlap,fixed,positive,0.50,6885454,13023,402 410 1250 357 1070 297 1206 742 426 721,15230,27
+n50/survey-n50-clustered-t50-a10-apart-loosened-c0.vrp,50,clustered,50,10,apart,loosened,zero,0.95,6885454,13023,763 743 1034 741 411 1299 419 45 147 241,15230,27
+n50/survey-n50-clustered-t50-a10-apart-loosened-c1.vrp,50,clustered,50,10,apart,loosened,positive,0.95,6885454,13023,763 743 1034 741 411 1299 419 45 147 241,15230,27
+n50/survey-n50-clustered-t50-a10-overlap-loosened-c0.vrp,50,clustered,50,10,overlap,loosened,zero,0.95,6885454,13023,763 779 2375 678 2033 565 2291 1409 810 1370,15230,27
+n50/survey-n50-clustered-t50-a10-overlap-loosened-c1.vrp,50,clustered,50,10,overlap,loosened,positive,0.95,6885454,13023,763 779 2375 678 2033 565 2291 1409 810 1370,15230,27
+n100/survey-n100-uniform-t10-a0-c0.vrp,100,uniform,10,0,,,zero,0.50,3448329,5587,,21594,11
+n100/survey-n100-uniform-t10-a0-c1.vrp,100,uniform,10,0,,,positive,0.50,3448329,5587,,21594,11
+n100/survey-n100-uniform-t10-a1-c0.vrp,100,uniform,10,1,,,zero,0.50,3448329,5587,454,21594,11
+n100/survey-n100-uniform-t10-a1-c1.vrp,100,uniform,10,1,,,positive,0.50,3448329,5587,454,21594,11
+n100/survey-n100-uniform-t10-a2-apart-fixed-c0.vrp,100,uniform,10,2,apart,fixed,zero,0.50,3448329,5587,454 465,21594,11
+n100/survey-n100-uniform-t10-a2-apart-fixed-c1.vrp,100,uniform,10,2,apart,fixed,positive,0.50,3448329,5587,454 465,21594,11
+n100/survey-n100-uniform-t10-a2-overlap-fixed-c0.vrp,100,uniform,10,2,overlap,fixed,zero,0.50,3448329,5587,454 514,21594,11
+n100/survey-n100-uniform-t10-a2-overlap-fixed-c1.vrp,100,uniform,10,2,overlap,fixed,positive,0.50,3448329,5587,454 514,21594,11
+n100/survey-n100-uniform-t10-a2-apart-loosened-c0.vrp,100,uniform,10,2,apart,loosened,zero,0.75,3448329,5587,681 698,21594,11
+n100/survey-n100-uniform-t10-a2-apart-loosened-c1.vrp,100,uniform,10,2,apart,loosened,positive,0.75,3448329,5587,681 698,21594,11
+n100/survey-n100-uniform-t10-a2-overlap-loosened-c0.vrp,100,uniform,10,2,overlap,loosened,zero,0.75,3448329,5587,681 771,21594,11
+n100/survey-n100-uniform-t10-a2-overlap-loosened-c1.vrp,100,uniform,10,2,overlap,loosened,positive,0.75,3448329,5587,681 771,21594,11
+n100/survey-n100-uniform-t10-a5-apart-fixed-c0.vrp,100,uniform,10,5,apart,fixed,zero,0.50,3448329,5587,454 465 482 142 20,21594,11
+n100/survey-n100-uniform-t10-a5-apart-fixed-c1.vrp,100,uniform,10,5,apart,fixed,positive,0.50,3448329,5587,454 465 482 142 20,21594,11
+n100/survey-n100-uniform-t10-a5-overlap-fixed-c0.vrp,100,uniform,10,5,overlap,fixed,zero,0.50,3448329,5587,454 514 870 390 801,21594,11
+n100/survey-n100-uniform-t10-a5-overlap-fixed-c1.vrp,100,uniform,10,5,overlap,fixed,positive,0.50,3448329,5587,454 514 870 390 801,21594,11
+n100/survey-n100-uniform-t10-a5-apart-loosened-c0.vrp,100,uniform,10,5,apart,loosened,zero,0.90,3448329,5587,817 837 867 256 36,21594,11
+n100/survey-n100-uniform-t10-a5-apart-loosened-c1.vrp,100,uniform,10,5,apart,loosened,positive,0.90,3448329,5587,817 837 867 256 36,21594,11
+n100/survey-n100-uniform-t10-a5-overlap-loosened-c0.vrp,100,uniform,10,5,overlap,loosened,zero,0.90,3448329,5587,817 925 1566 702 1442,21594,11
+n100/survey-n100-uniform-t10-a5-overlap-loosened-c1.vrp,100,uniform,10,5,overlap,loosened,positive,0.90,3448329,5587,817 925 1566 702 1442,21594,11
+n100/survey-n100-uniform-t10-a10-apart-fixed-c0.vrp,100,uniform,10,10,apart,fixed,zero,0.50,3448329,5587,454 465 482 142 20 81 49 12 0 0,21594,11
+n100/survey-n100-uniform-t10-a10-apart-fixed-c1.vrp,100,uniform,10,10,apart,fixed,positive,0.50,3448329,5587,454 465 482 142 20 81 49 12 0 0,21594,11
+n100/survey-n100-uniform-t10-a10-overlap-fixed-c0.vrp,100,uniform,10,10,overlap,fixed,zero,0.50,3448329,5587,454 514 870 390 801 724 492 966 369 282,21594,11
+n100/survey-n100-uniform-t10-a10-overlap-fixed-c1.vrp,100,uniform,10,10,overlap,fixed,positive,0.50,3448329,5587,454 514 870 390 801 724 492 966 369 282,21594,11
+n100/survey-n100-uniform-t10-a10-apart-loosened-c0.vrp,100,uniform,10,10,apart,loosened,zero,0.95,3448329,5587,862 884 915 270 38 154 93 23 0 0,21594,11
+n100/survey-n100-uniform-t10-a10-apart-loosened-c1.vrp,100,uniform,10,10,apart,loosened,positive,0.95,3448329,5587,862 884 915 270 38 154 93 23 0 0,21594,11
+n100/survey-n100-uniform-t10-a10-overlap-loosened-c0.vrp,100,uniform,10,10,overlap,loosened,zero,0.95,3448329,5587,862 976 1653 741 1522 1376 935 1835 701 535,21594,11
+n100/survey-n100-uniform-t10-a10-overlap-loosened-c1.vrp,100,uniform,10,10,overlap,loosened,positive,0.95,3448329,5587,862 976 1653 741 1522 1376 935 1835 701 535,21594,11
+n100/survey-n100-uniform-t25-a0-c0.vrp,100,uniform,25,0,,,zero,0.50,7711277,13967,,18602,26
+n100/survey-n100-uniform-t25-a0-c1.vrp,100,uniform,25,0,,,positive,0.50,7711277,13967,,18602,26
+n100/survey-n100-uniform-t25-a1-c0.vrp,100,uniform,25,1,,,zero,0.50,7711277,13967,895,18602,26
+n100/survey-n100-uniform-t25-a1-c1.vrp,100,uniform,25,1,,,positive,0.50,7711277,13967,895,18602,26
+n100/survey-n100-uniform-t25-a2-apart-fixed-c0.vrp,100,uniform,25,2,apart,fixed,zero,0.50,7711277,13967,895 524,18602,26
+n100/survey-n100-uniform-t25-a2-apart-fixed-c1.vrp,100,uniform,25,2,apart,fixed,positive,0.50,7711277,13967,895 524,18602,26
+n100/survey-n100-uniform-t25-a2-overlap-fixed-c0.vrp,100,uniform,25,2,overlap,fixed,zero,0.50,7711277,13967,895 562,18602,26
+n100/survey-n100-uniform-t25-a2-overlap-fixed-c1.vrp,100,uniform,25,2,overlap,fixed,positive,0.50,7711277,13967,895 562,18602,26
+n100/survey-n100-uniform-t25-a2-apart-loosened-c0.vrp,100,uniform,25,2,apart,loosened,zero,0.75,7711277,13967,1343 786,18602,26
+n100/survey-n100-uniform-t25-a2-apart-loosened-c1.vrp,100,uniform,25,2,apart,loosened,positive,0.75,7711277,13967,1343 786,18602,26
+n100/survey-n100-uniform-t25-a2-overlap-loosened-c0.vrp,100,uniform,25,2,overlap,loosened,zero,0.75,7711277,13967,1343 843,18602,26
+n100/survey-n100-uniform-t25-a2-overlap-loosened-c1.vrp,100,uniform,25,2,overlap,loosened,positive,0.75,7711277,13967,1343 843,18602,26
+n100/survey-n100-uniform-t25-a5-apart-fixed-c0.vrp,100,uniform,25,5,apart,fixed,zero,0.50,7711277,13967,895 524 1114 350 274,18602,26
+n100/survey-n100-uniform-t25-a5-apart-fixed-c1.vrp,100,uniform,25,5,apart,fixed,positive,0.50,7711277,13967,895 524 1114 350 274,18602,26
+n100/survey-n100-uniform-t25-a5-overlap-fixed-c0.vrp,100,uniform,25,5,overlap,fixed,zero,0.50,7711277,13967,895 562 723 749 301,18602,26
+n100/survey-n100-uniform-t25-a5-overlap-fixed-c1.vrp,100,uniform,25,5,overlap,fixed,positive,0.50,7711277,13967,895 562 723 749 301,18602,26
+n100/survey-n100-uniform-t25-a5-apart-loosened-c0.vrp,100,uniform,25,5,apart,loosened,zero,0.90,7711277,13967,1611 943 2006 630 493,18602,26
+n100/survey-n100-uniform-t25-a5-apart-loosened-c1.vrp,100,uniform,25,5,apart,loosened,positive,0.90,7711277,13967,1611 943 2006 630 493,18602,26
+n100/survey-n100-uniform-t25-a5-overlap-loosened-c0.vrp,100,uniform,25,5,overlap,loosened,zero,0.90,7711277,13967,1611 1012 1302 1349 541,18602,26
+n100/survey-n100-uniform-t25-a5-overlap-loosened-c1.vrp,100,uniform,25,5,overlap,loosened,positive,0.90,7711277,13967,1611 1012 1302 1349 541,18602,26
+n100/survey-n100-uniform-t25-a10-apart-fixed-c0.vrp,100,uniform,25,10,apart,fixed,zero,0.50,7711277,13967,895 524 1114 350 274 375 851 263 50 83,18602,26
+n100/survey-n100-uniform-t25-a10-apart-fixed-c1.vrp,100,uniform,25,10,apart,fixed,positive,0.50,7711277,13967,895 524 1114 350 274 375 851 263 50 83,18602,26
+n100/survey-n100-uniform-t25-a10-overlap-fixed-c0.vrp,100,uniform,25,10,overlap,fixed,zero,0.50,7711277,13967,895 562 723 749 301 1763 628 428 832 850,18602,26
+n100/survey-n100-uniform-t25-a10-overlap-fixed-c1.vrp,100,uniform,25,10,overlap,fixed,positive,0.50,7711277,13967,895 562 723 749 301 1763 628 428 832 850,18602,26
+n100/survey-n100-uniform-t25-a10-apart-loosened-c0.vrp,100,uniform,25,10,apart,loosened,zero,0.95,7711277,13967,1701 995 2117 665 520 712 1617 499 95 157,18602,26
+n100/survey-n100-uniform-t25-a10-apart-loosened-c1.vrp,100,uniform,25,10,apart,loosened,positive,0.95,7711277,13967,1701 995 2117 665 520 712 1617 499 95 157,18602,26
+n100/survey-n100-uniform-t25-a10-overlap-loosened-c0.vrp,100,uniform,25,10,overlap,loosened,zero,0.95,7711277,13967,1701 1068 1374 1424 571 3350 1193 814 1581 1615,18602,26
+n100/survey-n100-uniform-t25-a10-overlap-loosened-c1.vrp,100,uniform,25,10,overlap,loosened,positive,0.95,7711277,13967,1701 1068 1374 1424 571 3350 1193 814 1581 1615,18602,26
+n100/survey-n100-uniform-t50-a0-c0.vrp,100,uniform,50,0,,,zero,0.50,15593586,27933,,20830,50
+n100/survey-n100-uniform-t50-a0-c1.vrp,100,uniform,50,0,,,positive,0.50,15593586,27933,,20830,50
+n100/survey-n100-uniform-t50-a1-c0.vrp,100,uniform,50,1,,,zero,0.50,15593586,27933,577,20830,50
+n100/survey-n100-uniform-t50-a1-c1.vrp,100,uniform,50,1,,,positive,0.50,15593586,27933,577,20830,50
+n100/survey-n100-uniform-t50-a2-apart-fixed-c0.vrp,100,uniform,50,2,apart,fixed,zero,0.50,15593586,27933,577 855,20830,50
+n100/survey-n100-uniform-t50-a2-apart-fixed-c1.vrp,100,uniform,50,2,apart,fixed,positive,0.50,15593586,27933,577 855,20830,50
+n100/survey-n100-uniform-t50-a2-overlap-fixed-c0.vrp,100,uniform,50,2,overlap,fixed,zero,0.50,15593586,27933,577 198,20830,50
+n100/survey-n100-uniform-t50-a2-overlap-fixed-c1.vrp,100,uniform,50,2,overlap,fixed,positive,0.50,15593586,27933,577 198,20830,50
+n100/survey-n100-uniform-t50-a2-apart-loosened-c0.vrp,100,uniform,50,2,apart,loosened,zero,0.75,15593586,27933,865 1282,20830,50
+n100/survey-n100-uniform-t50-a2-apart-loosened-c1.vrp,100,uniform,50,2,apart,loosened,positive,0.75,15593586,27933,865 1282,20830,50
+n100/survey-n100-uniform-t50-a2-overlap-loosened-c0.vrp,100,uniform,50,2,overlap,loosened,zero,0.75,15593586,27933,865 297,20830,50
+n100/survey-n100-uniform-t50-a2-overlap-loosened-c1.vrp,100,uniform,50,2,overlap,loosened,positive,0.75,15593586,27933,865 297,20830,50
+n100/survey-n100-uniform-t50-a5-apart-fixed-c0.vrp,100,uniform,50,5,apart,fixed,zero,0.50,15593586,27933,577 855 386 699 431,20830,50
+n100/survey-n100-uniform-t50-a5-apart-fixed-c1.vrp,100,uniform,50,5,apart,fixed,positive,0.50,15593586,27933,577 855 386 699 431,20830,50
+n100/survey-n100-uniform-t50-a5-overlap-fixed-c0.vrp,100,uniform,50,5,overlap,fixed,zero,0.50,15593586,27933,577 198 132 313 855,20830,50
+n100/survey-n100-uniform-t50-a5-overlap-fixed-c1.vrp,100,uniform,50,5,overlap,fixed,positive,0.50,15593586,27933,577 198 132 313 855,20830,50
+n100/survey-n100-uniform-t50-a5-apart-loosened-c0.vrp,100,uniform,50,5,apart,loosened,zero,0.90,15593586,27933,1038 1539 694 1258 776,20830,50
+n100/survey-n100-uniform-t50-a5-apart-loosened-c1.vrp,100,uniform,50,5,apart,loosened,positive,0.90,15593586,27933,1038 1539 694 1258 776,20830,50
+n100/survey-n100-uniform-t50-a5-overlap-loosened-c0.vrp,100,uniform,50,5,overlap,loosened,zero,0.90,15593586,27933,1038 357 238 564 1539,20830,50
+n100/survey-n100-uniform-t50-a5-overlap-loosened-c1.vrp,100,uniform,50,5,overlap,loosened,positive,0.90,15593586,27933,1038 357 238 564 1539,20830,50
+n100/survey-n100-uniform-t50-a10-apart-fixed-c0.vrp,100,uniform,50,10,apart,fixed,zero,0.50,15593586,27933,577 855 386 699 431 281 1035 372 401 196,20830,50
+n100/survey-n100-uniform-t50-a10-apart-fixed-c1.vrp,100,uniform,50,10,apart,fixed,positive,0.50,15593586,27933,577 855 386 699 431 281 1035 372 401 196,20830,50
+n100/survey-n100-uniform-t50-a10-overlap-fixed-c0.vrp,100,uniform,50,10,overlap,fixed,zero,0.50,15593586,27933,577 198 132 313 855 594 220 409 407 293,20830,50
+n100/survey-n100-uniform-t50-a10-overlap-fixed-c1.vrp,100,uniform,50,10,overlap,fixed,positive,0.50,15593586,27933,577 198 132 313 855 594 220 409 407 293,20830,50
+n100/survey-n100-uniform-t50-a10-apart-loosened-c0.vrp,100,uniform,50,10,apart,loosened,zero,0.95,15593586,27933,1096 1624 733 1328 819 534 1967 706 761 372,20830,50
+n100/survey-n100-uniform-t50-a10-apart-loosened-c1.vrp,100,uniform,50,10,apart,loosened,positive,0.95,15593586,27933,1096 1624 733 1328 819 534 1967 706 761 372,20830,50
+n100/survey-n100-uniform-t50-a10-overlap-loosened-c0.vrp,100,uniform,50,10,overlap,loosened,zero,0.95,15593586,27933,1096 377 251 595 1625 1128 418 777 774 556,20830,50
+n100/survey-n100-uniform-t50-a10-overlap-loosened-c1.vrp,100,uniform,50,10,overlap,loosened,positive,0.95,15593586,27933,1096 377 251 595 1625 1128 418 777 774 556,20830,50
+n100/survey-n100-clustered-t10-a0-c0.vrp,100,clustered,10,0,,,zero,0.50,2199104,5225,,8460,11
+n100/survey-n100-clustered-t10-a0-c1.vrp,100,clustered,10,0,,,positive,0.50,2199104,5225,,8460,11
+n100/survey-n100-clustered-t10-a1-c0.vrp,100,clustered,10,1,,,zero,0.50,2199104,5225,298,8460,11
+n100/survey-n100-clustered-t10-a1-c1.vrp,100,clustered,10,1,,,positive,0.50,2199104,5225,298,8460,11
+n100/survey-n100-clustered-t10-a2-apart-fixed-c0.vrp,100,clustered,10,2,apart,fixed,zero,0.50,2199104,5225,298 219,8460,11
+n100/survey-n100-clustered-t10-a2-apart-fixed-c1.vrp,100,clustered,10,2,apart,fixed,positive,0.50,2199104,5225,298 219,8460,11
+n100/survey-n100-clustered-t10-a2-overlap-fixed-c0.vrp,100,clustered,10,2,overlap,fixed,zero,0.50,2199104,5225,298 312,8460,11
+n100/survey-n100-clustered-t10-a2-overlap-fixed-c1.vrp,100,clustered,10,2,overlap,fixed,positive,0.50,2199104,5225,298 312,8460,11
+n100/survey-n100-clustered-t10-a2-apart-loosened-c0.vrp,100,clustered,10,2,apart,loosened,zero,0.75,2199104,5225,447 328,8460,11
+n100/survey-n100-clustered-t10-a2-apart-loosened-c1.vrp,100,clustered,10,2,apart,loosened,positive,0.75,2199104,5225,447 328,8460,11
+n100/survey-n100-clustered-t10-a2-overlap-loosened-c0.vrp,100,clustered,10,2,overlap,loosened,zero,0.75,2199104,5225,447 468,8460,11
+n100/survey-n100-clustered-t10-a2-overlap-loosened-c1.vrp,100,clustered,10,2,overlap,loosened,positive,0.75,2199104,5225,447 468,8460,11
+n100/survey-n100-clustered-t10-a5-apart-fixed-c0.vrp,100,clustered,10,5,apart,fixed,zero,0.50,2199104,5225,298 219 11 10 32,8460,11
+n100/survey-n100-clustered-t10-a5-apart-fixed-c1.vrp,100,clustered,10,5,apart,fixed,positive,0.50,2199104,5225,298 219 11 10 32,8460,11
+n100/survey-n100-clustered-t10-a5-overlap-fixed-c0.vrp,100,clustered,10,5,overlap,fixed,zero,0.50,2199104,5225,298 312 276 302 917,8460,11
+n100/survey-n100-clustered-t10-a5-overlap-fixed-c1.vrp,100,clustered,10,5,overlap,fixed,positive,0.50,2199104,5225,298 312 276 302 917,8460,11
+n100/survey-n100-clustered-t10-a5-apart-loosened-c0.vrp,100,clustered,10,5,apart,loosened,zero,0.90,2199104,5225,537 394 19 18 57,8460,11
+n100/survey-n100-clustered-t10-a5-apart-loosened-c1.vrp,100,clustered,10,5,apart,loosened,positive,0.90,2199104,5225,537 394 19 18 57,8460,11
+n100/survey-n100-clustered-t10-a5-overlap-loosened-c0.vrp,100,clustered,10,5,overlap,loosened,zero,0.90,2199104,5225,537 561 497 544 1650,8460,11
+n100/survey-n100-clustered-t10-a5-overlap-loosened-c1.vrp,100,clustered,10,5,overlap,loosened,positive,0.90,2199104,5225,537 561 497 544 1650,8460,11
+n100/survey-n100-clustered-t10-a10-apart-fixed-c0.vrp,100,clustered,10,10,apart,fixed,zero,0.50,2199104,5225,298 219 11 10 32 245 31 6 32 13,8460,11
+n100/survey-n100-clustered-t10-a10-apart-fixed-c1.vrp,100,clustered,10,10,apart,fixed,positive,0.50,2199104,5225,298 219 11 10 32 245 31 6 32 13,8460,11
+n100/survey-n100-clustered-t10-a10-overlap-fixed-c0.vrp,100,clustered,10,10,overlap,fixed,zero,0.50,2199104,5225,298 312 276 302 917 413 1057 372 190 179,8460,11
+n100/survey-n100-clustered-t10-a10-overlap-fixed-c1.vrp,100,clustered,10,10,overlap,fixed,positive,0.50,2199104,5225,298 312 276 302 917 413 1057 372 190 179,8460,11
+n100/survey-n100-clustered-t10-a10-apart-loosened-c0.vrp,100,clustered,10,10,apart,loosened,zero,0.95,2199104,5225,567 416 20 19 60 466 58 12 60 25,8460,11
+n100/survey-n100-clustered-t10-a10-apart-loosened-c1.vrp,100,clustered,10,10,apart,loosened,positive,0.95,2199104,5225,567 416 20 19 60 466 58 12 60 25,8460,11
+n100/survey-n100-clustered-t10-a10-overlap-loosened-c0.vrp,100,clustered,10,10,overlap,loosened,zero,0.95,2199104,5225,567 592 525 574 1742 785 2009 707 361 341,8460,11
+n100/survey-n100-clustered-t10-a10-overlap-loosened-c1.vrp,100,clustered,10,10,overlap,loosened,positive,0.95,2199104,5225,567 592 525 574 1742 785 2009 707 361 341,8460,11
+n100/survey-n100-clustered-t25-a0-c0.vrp,100,clustered,25,0,,,zero,0.50,5290491,13062,,7755,25
+n100/survey-n100-clustered-t25-a0-c1.vrp,100,clustered,25,0,,,positive,0.50,5290491,13062,,7755,25
+n100/survey-n100-clustered-t25-a1-c0.vrp,100,clustered,25,1,,,zero,0.50,5290491,13062,1088,7755,25
+n100/survey-n100-clustered-t25-a1-c1.vrp,100,clustered,25,1,,,positive,0.50,5290491,13062,1088,7755,25
+n100/survey-n100-clustered-t25-a2-apart-fixed-c0.vrp,100,clustered,25,2,apart,fixed,zero,0.50,5290491,13062,1088 770,7755,25
+n100/survey-n100-clustered-t25-a2-apart-fixed-c1.vrp,100,clustered,25,2,apart,fixed,positive,0.50,5290491,13062,1088 770,7755,25
+n100/survey-n100-clustered-t25-a2-overlap-fixed-c0.vrp,100,clustered,25,2,overlap,fixed,zero,0.50,5290491,13062,1088 1000,7755,25
+n100/survey-n100-clustered-t25-a2-overlap-fixed-c1.vrp,100,clustered,25,2,overlap,fixed,positive,0.50,5290491,13062,1088 1000,7755,25
+n100/survey-n100-clustered-t25-a2-apart-loosened-c0.vrp,100,clustered,25,2,apart,loosened,zero,0.75,5290491,13062,1632 1155,7755,25
+n100/survey-n100-clustered-t25-a2-apart-loosened-c1.vrp,100,clustered,25,2,apart,loosened,positive,0.75,5290491,13062,1632 1155,7755,25
+n100/survey-n100-clustered-t25-a2-overlap-loosened-c0.vrp,100,clustered,25,2,overlap,loosened,zero,0.75,5290491,13062,1632 1500,7755,25
+n100/survey-n100-clustered-t25-a2-overlap-loosened-c1.vrp,100,clustered,25,2,overlap,loosened,positive,0.75,5290491,13062,1632 1500,7755,25
+n100/survey-n100-clustered-t25-a5-apart-fixed-c0.vrp,100,clustered,25,5,apart,fixed,zero,0.50,5290491,13062,1088 770 502 465 723,7755,25
+n100/survey-n100-clustered-t25-a5-apart-fixed-c1.vrp,100,clustered,25,5,apart,fixed,positive,0.50,5290491,13062,1088 770 502 465 723,7755,25
+n100/survey-n100-clustered-t25-a5-overlap-fixed-c0.vrp,100,clustered,25,5,overlap,fixed,zero,0.50,5290491,13062,1088 1000 568 565 949,7755,25
+n100/survey-n100-clustered-t25-a5-overlap-fixed-c1.vrp,100,clustered,25,5,overlap,fixed,positive,0.50,5290491,13062,1088 1000 568 565 949,7755,25
+n100/survey-n100-clustered-t25-a5-apart-loosened-c0.vrp,100,clustered,25,5,apart,loosened,zero,0.90,5290491,13062,1958 1386 903 837 1302,7755,25
+n100/survey-n100-clustered-t25-a5-apart-loosened-c1.vrp,100,clustered,25,5,apart,loosened,positive,0.90,5290491,13062,1958 1386 903 837 1302,7755,25
+n100/survey-n100-clustered-t25-a5-overlap-loosened-c0.vrp,100,clustered,25,5,overlap,loosened,zero,0.90,5290491,13062,1958 1800 1022 1017 1709,7755,25
+n100/survey-n100-clustered-t25-a5-overlap-loosened-c1.vrp,100,clustered,25,5,overlap,loosened,positive,0.90,5290491,13062,1958 1800 1022 1017 1709,7755,25
+n100/survey-n100-clustered-t25-a10-apart-fixed-c0.vrp,100,clustered,25,10,apart,fixed,zero,0.50,5290491,13062,1088 770 502 465 723 467 21 34 254 15,7755,25
+n100/survey-n100-clustered-t25-a10-apart-fixed-c1.vrp,100,clustered,25,10,apart,fixed,positive,0.50,5290491,13062,1088 770 502 465 723 467 21 34 254 15,7755,25
+n100/survey-n100-clustered-t25-a10-overlap-fixed-c0.vrp,100,clustered,25,10,overlap,fixed,zero,0.50,5290491,13062,1088 1000 568 565 949 625 1814 1601 296 634,7755,25
+n100/survey-n100-clustered-t25-a10-overlap-fixed-c1.vrp,100,clustered,25,10,overlap,fixed,positive,0.50,5290491,13062,1088 1000 568 565 949 625 1814 1601 296 634,7755,25
+n100/survey-n100-clustered-t25-a10-apart-loosened-c0.vrp,100,clustered,25,10,apart,loosened,zero,0.95,5290491,13062,2067 1463 953 884 1374 887 39 64 483 28,7755,25
+n100/survey-n100-clustered-t25-a10-apart-loosened-c1.vrp,100,clustered,25,10,apart,loosened,positive,0.95,5290491,13062,2067 1463 953 884 1374 887 39 64 483 28,7755,25
+n100/survey-n100-clustered-t25-a10-overlap-loosened-c0.vrp,100,clustered,25,10,overlap,loosened,zero,0.95,5290491,13062,2067 1900 1079 1074 1804 1188 3446 3042 562 1204,7755,25
+n100/survey-n100-clustered-t25-a10-overlap-loosened-c1.vrp,100,clustered,25,10,overlap,loosened,positive,0.95,5290491,13062,2067 1900 1079 1074 1804 1188 3446 3042 562 1204,7755,25
+n100/survey-n100-clustered-t50-a0-c0.vrp,100,clustered,50,0,,,zero,0.50,10566641,26124,,7905,51
+n100/survey-n100-clustered-t50-a0-c1.vrp,100,clustered,50,0,,,positive,0.50,10566641,26124,,7905,51
+n100/survey-n100-clustered-t50-a1-c0.vrp,100,clustered,50,1,,,zero,0.50,10566641,26124,865,7905,51
+n100/survey-n100-clustered-t50-a1-c1.vrp,100,clustered,50,1,,,positive,0.50,10566641,26124,865,7905,51
+n100/survey-n100-clustered-t50-a2-apart-fixed-c0.vrp,100,clustered,50,2,apart,fixed,zero,0.50,10566641,26124,865 315,7905,51
+n100/survey-n100-clustered-t50-a2-apart-fixed-c1.vrp,100,clustered,50,2,apart,fixed,positive,0.50,10566641,26124,865 315,7905,51
+n100/survey-n100-clustered-t50-a2-overlap-fixed-c0.vrp,100,clustered,50,2,overlap,fixed,zero,0.50,10566641,26124,865 1076,7905,51
+n100/survey-n100-clustered-t50-a2-overlap-fixed-c1.vrp,100,clustered,50,2,overlap,fixed,positive,0.50,10566641,26124,865 1076,7905,51
+n100/survey-n100-clustered-t50-a2-apart-loosened-c0.vrp,100,clustered,50,2,apart,loosened,zero,0.75,10566641,26124,1297 472,7905,51
+n100/survey-n100-clustered-t50-a2-apart-loosened-c1.vrp,100,clustered,50,2,apart,loosened,positive,0.75,10566641,26124,1297 472,7905,51
+n100/survey-n100-clustered-t50-a2-overlap-loosened-c0.vrp,100,clustered,50,2,overlap,loosened,zero,0.75,10566641,26124,1297 1614,7905,51
+n100/survey-n100-clustered-t50-a2-overlap-loosened-c1.vrp,100,clustered,50,2,overlap,loosened,positive,0.75,10566641,26124,1297 1614,7905,51
+n100/survey-n100-clustered-t50-a5-apart-fixed-c0.vrp,100,clustered,50,5,apart,fixed,zero,0.50,10566641,26124,865 315 387 305 493,7905,51
+n100/survey-n100-clustered-t50-a5-apart-fixed-c1.vrp,100,clustered,50,5,apart,fixed,positive,0.50,10566641,26124,865 315 387 305 493,7905,51
+n100/survey-n100-clustered-t50-a5-overlap-fixed-c0.vrp,100,clustered,50,5,overlap,fixed,zero,0.50,10566641,26124,865 1076 412 243 1617,7905,51
+n100/survey-n100-clustered-t50-a5-overlap-fixed-c1.vrp,100,clustered,50,5,overlap,fixed,positive,0.50,10566641,26124,865 1076 412 243 1617,7905,51
+n100/survey-n100-clustered-t50-a5-apart-loosened-c0.vrp,100,clustered,50,5,apart,loosened,zero,0.90,10566641,26124,1557 567 697 549 887,7905,51
+n100/survey-n100-clustered-t50-a5-apart-loosened-c1.vrp,100,clustered,50,5,apart,loosened,positive,0.90,10566641,26124,1557 567 697 549 887,7905,51
+n100/survey-n100-clustered-t50-a5-overlap-loosened-c0.vrp,100,clustered,50,5,overlap,loosened,zero,0.90,10566641,26124,1557 1937 742 437 2911,7905,51
+n100/survey-n100-clustered-t50-a5-overlap-loosened-c1.vrp,100,clustered,50,5,overlap,loosened,positive,0.90,10566641,26124,1557 1937 742 437 2911,7905,51
+n100/survey-n100-clustered-t50-a10-apart-fixed-c0.vrp,100,clustered,50,10,apart,fixed,zero,0.50,10566641,26124,865 315 387 305 493 203 154 1620 278 896,7905,51
+n100/survey-n100-clustered-t50-a10-apart-fixed-c1.vrp,100,clustered,50,10,apart,fixed,positive,0.50,10566641,26124,865 315 387 305 493 203 154 1620 278 896,7905,51
+n100/survey-n100-clustered-t50-a10-overlap-fixed-c0.vrp,100,clustered,50,10,overlap,fixed,zero,0.50,10566641,26124,865 1076 412 243 1617 250 1397 139 924 249,7905,51
+n100/survey-n100-clustered-t50-a10-overlap-fixed-c1.vrp,100,clustered,50,10,overlap,fixed,positive,0.50,10566641,26124,865 1076 412 243 1617 250 1397 139 924 249,7905,51
+n100/survey-n100-clustered-t50-a10-apart-loosened-c0.vrp,100,clustered,50,10,apart,loosened,zero,0.95,10566641,26124,1643 598 736 579 936 385 293 3078 529 1702,7905,51
+n100/survey-n100-clustered-t50-a10-apart-loosened-c1.vrp,100,clustered,50,10,apart,loosened,positive,0.95,10566641,26124,1643 598 736 579 936 385 293 3078 529 1702,7905,51
+n100/survey-n100-clustered-t50-a10-overlap-loosened-c0.vrp,100,clustered,50,10,overlap,loosened,zero,0.95,10566641,26124,1643 2045 783 461 3073 475 2654 265 1755 473,7905,51
+n100/survey-n100-clustered-t50-a10-overlap-loosened-c1.vrp,100,clustered,50,10,overlap,loosened,positive,0.95,10566641,26124,1643 2045 783 461 3073 475 2654 265 1755 473,7905,51
+n150/survey-n150-uniform-t10-a0-c0.vrp,150,uniform,10,0,,,zero,0.50,5027657,7558,,15020,15
+n150/survey-n150-uniform-t10-a0-c1.vrp,150,uniform,10,0,,,positive,0.50,5027657,7558,,15020,15
+n150/survey-n150-uniform-t10-a1-c0.vrp,150,uniform,10,1,,,zero,0.50,5027657,7558,516,15020,15
+n150/survey-n150-uniform-t10-a1-c1.vrp,150,uniform,10,1,,,positive,0.50,5027657,7558,516,15020,15
+n150/survey-n150-uniform-t10-a2-apart-fixed-c0.vrp,150,uniform,10,2,apart,fixed,zero,0.50,5027657,7558,516 828,15020,15
+n150/survey-n150-uniform-t10-a2-apart-fixed-c1.vrp,150,uniform,10,2,apart,fixed,positive,0.50,5027657,7558,516 828,15020,15
+n150/survey-n150-uniform-t10-a2-overlap-fixed-c0.vrp,150,uniform,10,2,overlap,fixed,zero,0.50,5027657,7558,516 331,15020,15
+n150/survey-n150-uniform-t10-a2-overlap-fixed-c1.vrp,150,uniform,10,2,overlap,fixed,positive,0.50,5027657,7558,516 331,15020,15
+n150/survey-n150-uniform-t10-a2-apart-loosened-c0.vrp,150,uniform,10,2,apart,loosened,zero,0.75,5027657,7558,774 1242,15020,15
+n150/survey-n150-uniform-t10-a2-apart-loosened-c1.vrp,150,uniform,10,2,apart,loosened,positive,0.75,5027657,7558,774 1242,15020,15
+n150/survey-n150-uniform-t10-a2-overlap-loosened-c0.vrp,150,uniform,10,2,overlap,loosened,zero,0.75,5027657,7558,774 496,15020,15
+n150/survey-n150-uniform-t10-a2-overlap-loosened-c1.vrp,150,uniform,10,2,overlap,loosened,positive,0.75,5027657,7558,774 496,15020,15
+n150/survey-n150-uniform-t10-a5-apart-fixed-c0.vrp,150,uniform,10,5,apart,fixed,zero,0.50,5027657,7558,516 828 518 482 130,15020,15
+n150/survey-n150-uniform-t10-a5-apart-fixed-c1.vrp,150,uniform,10,5,apart,fixed,positive,0.50,5027657,7558,516 828 518 482 130,15020,15
+n150/survey-n150-uniform-t10-a5-overlap-fixed-c0.vrp,150,uniform,10,5,overlap,fixed,zero,0.50,5027657,7558,516 331 901 1505 281,15020,15
+n150/survey-n150-uniform-t10-a5-overlap-fixed-c1.vrp,150,uniform,10,5,overlap,fixed,positive,0.50,5027657,7558,516 331 901 1505 281,15020,15
+n150/survey-n150-uniform-t10-a5-apart-loosened-c0.vrp,150,uniform,10,5,apart,loosened,zero,0.90,5027657,7558,928 1490 933 868 234,15020,15
+n150/survey-n150-uniform-t10-a5-apart-loosened-c1.vrp,150,uniform,10,5,apart,loosened,positive,0.90,5027657,7558,928 1490 933 868 234,15020,15
+n150/survey-n150-uniform-t10-a5-overlap-loosened-c0.vrp,150,uniform,10,5,overlap,loosened,zero,0.90,5027657,7558,928 595 1622 2709 506,15020,15
+n150/survey-n150-uniform-t10-a5-overlap-loosened-c1.vrp,150,uniform,10,5,overlap,loosened,positive,0.90,5027657,7558,928 595 1622 2709 506,15020,15
+n150/survey-n150-uniform-t10-a10-apart-fixed-c0.vrp,150,uniform,10,10,apart,fixed,zero,0.50,5027657,7558,516 828 518 482 130 49 114 17 104 47,15020,15
+n150/survey-n150-uniform-t10-a10-apart-fixed-c1.vrp,150,uniform,10,10,apart,fixed,positive,0.50,5027657,7558,516 828 518 482 130 49 114 17 104 47,15020,15
+n150/survey-n150-uniform-t10-a10-overlap-fixed-c0.vrp,150,uniform,10,10,overlap,fixed,zero,0.50,5027657,7558,516 331 901 1505 281 276 518 1026 620 789,15020,15
+n150/survey-n150-uniform-t10-a10-overlap-fixed-c1.vrp,150,uniform,10,10,overlap,fixed,positive,0.50,5027657,7558,516 331 901 1505 281 276 518 1026 620 789,15020,15
+n150/survey-n150-uniform-t10-a10-apart-loosened-c0.vrp,150,uniform,10,10,apart,loosened,zero,0.95,5027657,7558,980 1573 985 916 247 93 216 33 197 89,15020,15
+n150/survey-n150-uniform-t10-a10-apart-loosened-c1.vrp,150,uniform,10,10,apart,loosened,positive,0.95,5027657,7558,980 1573 985 916 247 93 216 33 197 89,15020,15
+n150/survey-n150-uniform-t10-a10-overlap-loosened-c0.vrp,150,uniform,10,10,overlap,loosened,zero,0.95,5027657,7558,980 628 1712 2860 534 524 985 1949 1178 1499,15020,15
+n150/survey-n150-uniform-t10-a10-overlap-loosened-c1.vrp,150,uniform,10,10,overlap,loosened,positive,0.95,5027657,7558,980 628 1712 2860 534 524 985 1949 1178 1499,15020,15
+n150/survey-n150-uniform-t25-a0-c0.vrp,150,uniform,25,0,,,zero,0.50,10323006,19147,,13521,36
+n150/survey-n150-uniform-t25-a0-c1.vrp,150,uniform,25,0,,,positive,0.50,10323006,19147,,13521,36
+n150/survey-n150-uniform-t25-a1-c0.vrp,150,uniform,25,1,,,zero,0.50,10323006,19147,239,13521,36
+n150/survey-n150-uniform-t25-a1-c1.vrp,150,uniform,25,1,,,positive,0.50,10323006,19147,239,13521,36
+n150/survey-n150-uniform-t25-a2-apart-fixed-c0.vrp,150,uniform,25,2,apart,fixed,zero,0.50,10323006,19147,239 725,13521,36
+n150/survey-n150-uniform-t25-a2-apart-fixed-c1.vrp,150,uniform,25,2,apart,fixed,positive,0.50,10323006,19147,239 725,13521,36
+n150/survey-n150-uniform-t25-a2-overlap-fixed-c0.vrp,150,uniform,25,2,overlap,fixed,zero,0.50,10323006,19147,239 121,13521,36
+n150/survey-n150-uniform-t25-a2-overlap-fixed-c1.vrp,150,uniform,25,2,overlap,fixed,positive,0.50,10323006,19147,239 121,13521,36
+n150/survey-n150-uniform-t25-a2-apart-loosened-c0.vrp,150,uniform,25,2,apart,loosened,zero,0.75,10323006,19147,359 1088,13521,36
+n150/survey-n150-uniform-t25-a2-apart-loosened-c1.vrp,150,uniform,25,2,apart,loosened,positive,0.75,10323006,19147,359 1088,13521,36
+n150/survey-n150-uniform-t25-a2-overlap-loosened-c0.vrp,150,uniform,25,2,overlap,loosened,zero,0.75,10323006,19147,359 181,13521,36
+n150/survey-n150-uniform-t25-a2-overlap-loosened-c1.vrp,150,uniform,25,2,overlap,loosened,positive,0.75,10323006,19147,359 181,13521,36
+n150/survey-n150-uniform-t25-a5-apart-fixed-c0.vrp,150,uniform,25,5,apart,fixed,zero,0.50,10323006,19147,239 725 720 309 1137,13521,36
+n150/survey-n150-uniform-t25-a5-apart-fixed-c1.vrp,150,uniform,25,5,apart,fixed,positive,0.50,10323006,19147,239 725 720 309 1137,13521,36
+n150/survey-n150-uniform-t25-a5-overlap-fixed-c0.vrp,150,uniform,25,5,overlap,fixed,zero,0.50,10323006,19147,239 121 346 541 227,13521,36
+n150/survey-n150-uniform-t25-a5-overlap-fixed-c1.vrp,150,uniform,25,5,overlap,fixed,positive,0.50,10323006,19147,239 121 346 541 227,13521,36
+n150/survey-n150-uniform-t25-a5-apart-loosened-c0.vrp,150,uniform,25,5,apart,loosened,zero,0.90,10323006,19147,431 1305 1296 557 2046,13521,36
+n150/survey-n150-uniform-t25-a5-apart-loosened-c1.vrp,150,uniform,25,5,apart,loosened,positive,0.90,10323006,19147,431 1305 1296 557 2046,13521,36
+n150/survey-n150-uniform-t25-a5-overlap-loosened-c0.vrp,150,uniform,25,5,overlap,loosened,zero,0.90,10323006,19147,431 217 622 973 409,13521,36
+n150/survey-n150-uniform-t25-a5-overlap-loosened-c1.vrp,150,uniform,25,5,overlap,loosened,positive,0.90,10323006,19147,431 217 622 973 409,13521,36
+n150/survey-n150-uniform-t25-a10-apart-fixed-c0.vrp,150,uniform,25,10,apart,fixed,zero,0.50,10323006,19147,239 725 720 309 1137 559 1243 391 192 348,13521,36
+n150/survey-n150-uniform-t25-a10-apart-fixed-c1.vrp,150,uniform,25,10,apart,fixed,positive,0.50,10323006,19147,239 725 720 309 1137 559 1243 391 192 348,13521,36
+n150/survey-n150-uniform-t25-a10-overlap-fixed-c0.vrp,150,uniform,25,10,overlap,fixed,zero,0.50,10323006,19147,239 121 346 541 227 548 357 1171 787 946,13521,36
+n150/survey-n150-uniform-t25-a10-overlap-fixed-c1.vrp,150,uniform,25,10,overlap,fixed,positive,0.50,10323006,19147,239 121 346 541 227 548 357 1171 787 946,13521,36
+n150/survey-n150-uniform-t25-a10-apart-loosened-c0.vrp,150,uniform,25,10,apart,loosened,zero,0.95,10323006,19147,455 1378 1368 588 2160 1062 2362 743 364 662,13521,36
+n150/survey-n150-uniform-t25-a10-apart-loosened-c1.vrp,150,uniform,25,10,apart,loosened,positive,0.95,10323006,19147,455 1378 1368 588 2160 1062 2362 743 364 662,13521,36
+n150/survey-n150-uniform-t25-a10-overlap-loosened-c0.vrp,150,uniform,25,10,overlap,loosened,zero,0.95,10323006,19147,455 229 657 1027 432 1041 678 2225 1496 1798,13521,36
+n150/survey-n150-uniform-t25-a10-overlap-loosened-c1.vrp,150,uniform,25,10,overlap,loosened,positive,0.95,10323006,19147,455 229 657 1027 432 1041 678 2225 1496 1798,13521,36
+n150/survey-n150-uniform-t50-a0-c0.vrp,150,uniform,50,0,,,zero,0.50,23509327,37790,,15310,81
+n150/survey-n150-uniform-t50-a0-c1.vrp,150,uniform,50,0,,,positive,0.50,23509327,37790,,15310,81
+n150/survey-n150-uniform-t50-a1-c0.vrp,150,uniform,50,1,,,zero,0.50,23509327,37790,1418,15310,81
+n150/survey-n150-uniform-t50-a1-c1.vrp,150,uniform,50,1,,,positive,0.50,23509327,37790,1418,15310,81
+n150/survey-n150-uniform-t50-a2-apart-fixed-c0.vrp,150,uniform,50,2,apart,fixed,zero,0.50,23509327,37790,1418 368,15310,81
+n150/survey-n150-uniform-t50-a2-apart-fixed-c1.vrp,150,uniform,50,2,apart,fixed,positive,0.50,23509327,37790,1418 368,15310,81
+n150/survey-n150-uniform-t50-a2-overlap-fixed-c0.vrp,150,uniform,50,2,overlap,fixed,zero,0.50,23509327,37790,1418 2294,15310,81
+n150/survey-n150-uniform-t50-a2-overlap-fixed-c1.vrp,150,uniform,50,2,overlap,fixed,positive,0.50,23509327,37790,1418 2294,15310,81
+n150/survey-n150-uniform-t50-a2-apart-loosened-c0.vrp,150,uniform,50,2,apart,loosened,zero,0.75,23509327,37790,2127 552,15310,81
+n150/survey-n150-uniform-t50-a2-apart-loosened-c1.vrp,150,uniform,50,2,apart,loosened,positive,0.75,23509327,37790,2127 552,15310,81
+n150/survey-n150-uniform-t50-a2-overlap-loosened-c0.vrp,150,uniform,50,2,overlap,loosened,zero,0.75,23509327,37790,2127 3441,15310,81
+n150/survey-n150-uniform-t50-a2-overlap-loosened-c1.vrp,150,uniform,50,2,overlap,loosened,positive,0.75,23509327,37790,2127 3441,15310,81
+n150/survey-n150-uniform-t50-a5-apart-fixed-c0.vrp,150,uniform,50,5,apart,fixed,zero,0.50,23509327,37790,1418 368 745 1335 651,15310,81
+n150/survey-n150-uniform-t50-a5-apart-fixed-c1.vrp,150,uniform,50,5,apart,fixed,positive,0.50,23509327,37790,1418 368 745 1335 651,15310,81
+n150/survey-n150-uniform-t50-a5-overlap-fixed-c0.vrp,150,uniform,50,5,overlap,fixed,zero,0.50,23509327,37790,1418 2294 916 947 896,15310,81
+n150/survey-n150-uniform-t50-a5-overlap-fixed-c1.vrp,150,uniform,50,5,overlap,fixed,positive,0.50,23509327,37790,1418 2294 916 947 896,15310,81
+n150/survey-n150-uniform-t50-a5-apart-loosened-c0.vrp,150,uniform,50,5,apart,loosened,zero,0.90,23509327,37790,2553 662 1341 2403 1172,15310,81
+n150/survey-n150-uniform-t50-a5-apart-loosened-c1.vrp,150,uniform,50,5,apart,loosened,positive,0.90,23509327,37790,2553 662 1341 2403 1172,15310,81
+n150/survey-n150-uniform-t50-a5-overlap-loosened-c0.vrp,150,uniform,50,5,overlap,loosened,zero,0.90,23509327,37790,2553 4130 1649 1705 1613,15310,81
+n150/survey-n150-uniform-t50-a5-overlap-loosened-c1.vrp,150,uniform,50,5,overlap,loosened,positive,0.90,23509327,37790,2553 4130 1649 1705 1613,15310,81
+n150/survey-n150-uniform-t50-a10-apart-fixed-c0.vrp,150,uniform,50,10,apart,fixed,zero,0.50,23509327,37790,1418 368 745 1335 651 299 930 1505 714 460,15310,81
+n150/survey-n150-uniform-t50-a10-apart-fixed-c1.vrp,150,uniform,50,10,apart,fixed,positive,0.50,23509327,37790,1418 368 745 1335 651 299 930 1505 714 460,15310,81
+n150/survey-n150-uniform-t50-a10-overlap-fixed-c0.vrp,150,uniform,50,10,overlap,fixed,zero,0.50,23509327,37790,1418 2294 916 947 896 600 605 1564 633 1527,15310,81
+n150/survey-n150-uniform-t50-a10-overlap-fixed-c1.vrp,150,uniform,50,10,overlap,fixed,positive,0.50,23509327,37790,1418 2294 916 947 896 600 605 1564 633 1527,15310,81
+n150/survey-n150-uniform-t50-a10-apart-loosened-c0.vrp,150,uniform,50,10,apart,loosened,zero,0.95,23509327,37790,2695 699 1415 2536 1237 568 1767 2859 1357 874,15310,81
+n150/survey-n150-uniform-t50-a10-apart-loosened-c1.vrp,150,uniform,50,10,apart,loosened,positive,0.95,23509327,37790,2695 699 1415 2536 1237 568 1767 2859 1357 874,15310,81
+n150/survey-n150-uniform-t50-a10-overlap-loosened-c0.vrp,150,uniform,50,10,overlap,loosened,zero,0.95,23509327,37790,2695 4359 1741 1800 1703 1140 1149 2972 1202 2901,15310,81
+n150/survey-n150-uniform-t50-a10-overlap-loosened-c1.vrp,150,uniform,50,10,overlap,loosened,positive,0.95,23509327,37790,2695 4359 1741 1800 1703 1140 1149 2972 1202 2901,15310,81
+n150/survey-n150-clustered-t10-a0-c0.vrp,150,clustered,10,0,,,zero,0.50,3320376,7915,,7777,16
+n150/survey-n150-clustered-t10-a0-c1.vrp,150,clustered,10,0,,,positive,0.50,3320376,7915,,7777,16
+n150/survey-n150-clustered-t10-a1-c0.vrp,150,clustered,10,1,,,zero,0.50,3320376,7915,863,7777,16
+n150/survey-n150-clustered-t10-a1-c1.vrp,150,clustered,10,1,,,positive,0.50,3320376,7915,863,7777,16
+n150/survey-n150-clustered-t10-a2-apart-fixed-c0.vrp,150,clustered,10,2,apart,fixed,zero,0.50,3320376,7915,863 410,7777,16
+n150/survey-n150-clustered-t10-a2-apart-fixed-c1.vrp,150,clustered,10,2,apart,fixed,positive,0.50,3320376,7915,863 410,7777,16
+n150/survey-n150-clustered-t10-a2-overlap-fixed-c0.vrp,150,clustered,10,2,overlap,fixed,zero,0.50,3320376,7915,863 585,7777,16
+n150/survey-n150-clustered-t10-a2-overlap-fixed-c1.vrp,150,clustered,10,2,overlap,fixed,positive,0.50,3320376,7915,863 585,7777,16
+n150/survey-n150-clustered-t10-a2-apart-loosened-c0.vrp,150,clustered,10,2,apart,loosened,zero,0.75,3320376,7915,1294 615,7777,16
+n150/survey-n150-clustered-t10-a2-apart-loosened-c1.vrp,150,clustered,10,2,apart,loosened,positive,0.75,3320376,7915,1294 615,7777,16
+n150/survey-n150-clustered-t10-a2-overlap-loosened-c0.vrp,150,clustered,10,2,overlap,loosened,zero,0.75,3320376,7915,1294 877,7777,16
+n150/survey-n150-clustered-t10-a2-overlap-loosened-c1.vrp,150,clustered,10,2,overlap,loosened,positive,0.75,3320376,7915,1294 877,7777,16
+n150/survey-n150-clustered-t10-a5-apart-fixed-c0.vrp,150,clustered,10,5,apart,fixed,zero,0.50,3320376,7915,863 410 186 484 211,7777,16
+n150/survey-n150-clustered-t10-a5-apart-fixed-c1.vrp,150,clustered,10,5,apart,fixed,positive,0.50,3320376,7915,863 410 186 484 211,7777,16
+n150/survey-n150-clustered-t10-a5-overlap-fixed-c0.vrp,150,clustered,10,5,overlap,fixed,zero,0.50,3320376,7915,863 585 293 1237 1153,7777,16
+n150/survey-n150-clustered-t10-a5-overlap-fixed-c1.vrp,150,clustered,10,5,overlap,fixed,positive,0.50,3320376,7915,863 585 293 1237 1153,7777,16
+n150/survey-n150-clustered-t10-a5-apart-loosened-c0.vrp,150,clustered,10,5,apart,loosened,zero,0.90,3320376,7915,1553 738 334 872 379,7777,16
+n150/survey-n150-clustered-t10-a5-apart-loosened-c1.vrp,150,clustered,10,5,apart,loosened,positive,0.90,3320376,7915,1553 738 334 872 379,7777,16
+n150/survey-n150-clustered-t10-a5-overlap-loosened-c0.vrp,150,clustered,10,5,overlap,loosened,zero,0.90,3320376,7915,1553 1053 528 2227 2076,7777,16
+n150/survey-n150-clustered-t10-a5-overlap-loosened-c1.vrp,150,clustered,10,5,overlap,loosened,positive,0.90,3320376,7915,1553 1053 528 2227 2076,7777,16
+n150/survey-n150-clustered-t10-a10-apart-fixed-c0.vrp,150,clustered,10,10,apart,fixed,zero,0.50,3320376,7915,863 410 186 484 211 52 44 19 22 30,7777,16
+n150/survey-n150-clustered-t10-a10-apart-fixed-c1.vrp,150,clustered,10,10,apart,fixed,positive,0.50,3320376,7915,863 410 186 484 211 52 44 19 22 30,7777,16
+n150/survey-n150-clustered-t10-a10-overlap-fixed-c0.vrp,150,clustered,10,10,overlap,fixed,zero,0.50,3320376,7915,863 585 293 1237 1153 1219 782 315 710 553,7777,16
+n150/survey-n150-clustered-t10-a10-overlap-fixed-c1.vrp,150,clustered,10,10,overlap,fixed,positive,0.50,3320376,7915,863 585 293 1237 1153 1219 782 315 710 553,7777,16
+n150/survey-n150-clustered-t10-a10-apart-loosened-c0.vrp,150,clustered,10,10,apart,loosened,zero,0.95,3320376,7915,1639 779 353 920 400 98 84 37 42 57,7777,16
+n150/survey-n150-clustered-t10-a10-apart-loosened-c1.vrp,150,clustered,10,10,apart,loosened,positive,0.95,3320376,7915,1639 779 353 920 400 98 84 37 42 57,7777,16
+n150/survey-n150-clustered-t10-a10-overlap-loosened-c0.vrp,150,clustered,10,10,overlap,loosened,zero,0.95,3320376,7915,1639 1111 557 2351 2191 2316 1486 599 1349 1051,7777,16
+n150/survey-n150-clustered-t10-a10-overlap-loosened-c1.vrp,150,clustered,10,10,overlap,loosened,positive,0.95,3320376,7915,1639 1111 557 2351 2191 2316 1486 599 1349 1051,7777,16
+n150/survey-n150-clustered-t25-a0-c0.vrp,150,clustered,25,0,,,zero,0.50,7730567,20050,,7972,39
+n150/survey-n150-clustered-t25-a0-c1.vrp,150,clustered,25,0,,,positive,0.50,7730567,20050,,7972,39
+n150/survey-n150-clustered-t25-a1-c0.vrp,150,clustered,25,1,,,zero,0.50,7730567,20050,862,7972,39
+n150/survey-n150-clustered-t25-a1-c1.vrp,150,clustered,25,1,,,positive,0.50,7730567,20050,862,7972,39
+n150/survey-n150-clustered-t25-a2-apart-fixed-c0.vrp,150,clustered,25,2,apart,fixed,zero,0.50,7730567,20050,862 399,7972,39
+n150/survey-n150-clustered-t25-a2-apart-fixed-c1.vrp,150,clustered,25,2,apart,fixed,positive,0.50,7730567,20050,862 399,7972,39
+n150/survey-n150-clustered-t25-a2-overlap-fixed-c0.vrp,150,clustered,25,2,overlap,fixed,zero,0.50,7730567,20050,862 1216,7972,39
+n150/survey-n150-clustered-t25-a2-overlap-fixed-c1.vrp,150,clustered,25,2,overlap,fixed,positive,0.50,7730567,20050,862 1216,7972,39
+n150/survey-n150-clustered-t25-a2-apart-loosened-c0.vrp,150,clustered,25,2,apart,loosened,zero,0.75,7730567,20050,1293 599,7972,39
+n150/survey-n150-clustered-t25-a2-apart-loosened-c1.vrp,150,clustered,25,2,apart,loosened,positive,0.75,7730567,20050,1293 599,7972,39
+n150/survey-n150-clustered-t25-a2-overlap-loosened-c0.vrp,150,clustered,25,2,overlap,loosened,zero,0.75,7730567,20050,1293 1824,7972,39
+n150/survey-n150-clustered-t25-a2-overlap-loosened-c1.vrp,150,clustered,25,2,overlap,loosened,positive,0.75,7730567,20050,1293 1824,7972,39
+n150/survey-n150-clustered-t25-a5-apart-fixed-c0.vrp,150,clustered,25,5,apart,fixed,zero,0.50,7730567,20050,862 399 242 1233 525,7972,39
+n150/survey-n150-clustered-t25-a5-apart-fixed-c1.vrp,150,clustered,25,5,apart,fixed,positive,0.50,7730567,20050,862 399 242 1233 525,7972,39
+n150/survey-n150-clustered-t25-a5-overlap-fixed-c0.vrp,150,clustered,25,5,overlap,fixed,zero,0.50,7730567,20050,862 1216 1324 290 785,7972,39
+n150/survey-n150-clustered-t25-a5-overlap-fixed-c1.vrp,150,clustered,25,5,overlap,fixed,positive,0.50,7730567,20050,862 1216 1324 290 785,7972,39
+n150/survey-n150-clustered-t25-a5-apart-loosened-c0.vrp,150,clustered,25,5,apart,loosened,zero,0.90,7730567,20050,1552 719 436 2219 945,7972,39
+n150/survey-n150-clustered-t25-a5-apart-loosened-c1.vrp,150,clustered,25,5,apart,loosened,positive,0.90,7730567,20050,1552 719 436 2219 945,7972,39
+n150/survey-n150-clustered-t25-a5-overlap-loosened-c0.vrp,150,clustered,25,5,overlap,loosened,zero,0.90,7730567,20050,1552 2189 2384 522 1413,7972,39
+n150/survey-n150-clustered-t25-a5-overlap-loosened-c1.vrp,150,clustered,25,5,overlap,loosened,positive,0.90,7730567,20050,1552 2189 2384 522 1413,7972,39
+n150/survey-n150-clustered-t25-a10-apart-fixed-c0.vrp,150,clustered,25,10,apart,fixed,zero,0.50,7730567,20050,862 399 242 1233 525 357 455 523 111 257,7972,39
+n150/survey-n150-clustered-t25-a10-apart-fixed-c1.vrp,150,clustered,25,10,apart,fixed,positive,0.50,7730567,20050,862 399 242 1233 525 357 455 523 111 257,7972,39
+n150/survey-n150-clustered-t25-a10-overlap-fixed-c0.vrp,150,clustered,25,10,overlap,fixed,zero,0.50,7730567,20050,862 1216 1324 290 785 327 420 831 295 370,7972,39
+n150/survey-n150-clustered-t25-a10-overlap-fixed-c1.vrp,150,clustered,25,10,overlap,fixed,positive,0.50,7730567,20050,862 1216 1324 290 785 327 420 831 295 370,7972,39
+n150/survey-n150-clustered-t25-a10-apart-loosened-c0.vrp,150,clustered,25,10,apart,loosened,zero,0.95,7730567,20050,1638 759 460 2342 997 679 865 994 210 488,7972,39
+n150/survey-n150-clustered-t25-a10-apart-loosened-c1.vrp,150,clustered,25,10,apart,loosened,positive,0.95,7730567,20050,1638 759 460 2342 997 679 865 994 210 488,7972,39
+n150/survey-n150-clustered-t25-a10-overlap-loosened-c0.vrp,150,clustered,25,10,overlap,loosened,zero,0.95,7730567,20050,1638 2311 2516 551 1492 622 798 1579 560 703,7972,39
+n150/survey-n150-clustered-t25-a10-overlap-loosened-c1.vrp,150,clustered,25,10,overlap,loosened,positive,0.95,7730567,20050,1638 2311 2516 551 1492 622 798 1579 560 703,7972,39
+n150/survey-n150-clustered-t50-a0-c0.vrp,150,clustered,50,0,,,zero,0.50,15114235,39572,,8608,78
+n150/survey-n150-clustered-t50-a0-c1.vrp,150,clustered,50,0,,,positive,0.50,15114235,39572,,8608,78
+n150/survey-n150-clustered-t50-a1-c0.vrp,150,clustered,50,1,,,zero,0.50,15114235,39572,421,8608,78
+n150/survey-n150-clustered-t50-a1-c1.vrp,150,clustered,50,1,,,positive,0.50,15114235,39572,421,8608,78
+n150/survey-n150-clustered-t50-a2-apart-fixed-c0.vrp,150,clustered,50,2,apart,fixed,zero,0.50,15114235,39572,421 322,8608,78
+n150/survey-n150-clustered-t50-a2-apart-fixed-c1.vrp,150,clustered,50,2,apart,fixed,positive,0.50,15114235,39572,421 322,8608,78
+n150/survey-n150-clustered-t50-a2-overlap-fixed-c0.vrp,150,clustered,50,2,overlap,fixed,zero,0.50,15114235,39572,421 404,8608,78
+n150/survey-n150-clustered-t50-a2-overlap-fixed-c1.vrp,150,clustered,50,2,overlap,fixed,positive,0.50,15114235,39572,421 404,8608,78
+n150/survey-n150-clustered-t50-a2-apart-loosened-c0.vrp,150,clustered,50,2,apart,loosened,zero,0.75,15114235,39572,631 483,8608,78
+n150/survey-n150-clustered-t50-a2-apart-loosened-c1.vrp,150,clustered,50,2,apart,loosened,positive,0.75,15114235,39572,631 483,8608,78
+n150/survey-n150-clustered-t50-a2-overlap-loosened-c0.vrp,150,clustered,50,2,overlap,loosened,zero,0.75,15114235,39572,631 606,8608,78
+n150/survey-n150-clustered-t50-a2-overlap-loosened-c1.vrp,150,clustered,50,2,overlap,loosened,positive,0.75,15114235,39572,631 606,8608,78
+n150/survey-n150-clustered-t50-a5-apart-fixed-c0.vrp,150,clustered,50,5,apart,fixed,zero,0.50,15114235,39572,421 322 426 290 313,8608,78
+n150/survey-n150-clustered-t50-a5-apart-fixed-c1.vrp,150,clustered,50,5,apart,fixed,positive,0.50,15114235,39572,421 322 426 290 313,8608,78
+n150/survey-n150-clustered-t50-a5-overlap-fixed-c0.vrp,150,clustered,50,5,overlap,fixed,zero,0.50,15114235,39572,421 404 1193 1586 334,8608,78
+n150/survey-n150-clustered-t50-a5-overlap-fixed-c1.vrp,150,clustered,50,5,overlap,fixed,positive,0.50,15114235,39572,421 404 1193 1586 334,8608,78
+n150/survey-n150-clustered-t50-a5-apart-loosened-c0.vrp,150,clustered,50,5,apart,loosened,zero,0.90,15114235,39572,757 579 766 522 564,8608,78
+n150/survey-n150-clustered-t50-a5-apart-loosened-c1.vrp,150,clustered,50,5,apart,loosened,positive,0.90,15114235,39572,757 579 766 522 564,8608,78
+n150/survey-n150-clustered-t50-a5-overlap-loosened-c0.vrp,150,clustered,50,5,overlap,loosened,zero,0.90,15114235,39572,757 727 2147 2854 601,8608,78
+n150/survey-n150-clustered-t50-a5-overlap-loosened-c1.vrp,150,clustered,50,5,overlap,loosened,positive,0.90,15114235,39572,757 727 2147 2854 601,8608,78
+n150/survey-n150-clustered-t50-a10-apart-fixed-c0.vrp,150,clustered,50,10,apart,fixed,zero,0.50,15114235,39572,421 322 426 290 313 1130 303 732 781 202,8608,78
+n150/survey-n150-clustered-t50-a10-apart-fixed-c1.vrp,150,clustered,50,10,apart,fixed,positive,0.50,15114235,39572,421 322 426 290 313 1130 303 732 781 202,8608,78
+n150/survey-n150-clustered-t50-a10-overlap-fixed-c0.vrp,150,clustered,50,10,overlap,fixed,zero,0.50,15114235,39572,421 404 1193 1586 334 794 701 903 196 794,8608,78
+n150/survey-n150-clustered-t50-a10-overlap-fixed-c1.vrp,150,clustered,50,10,overlap,fixed,positive,0.50,15114235,39572,421 404 1193 1586 334 794 701 903 196 794,8608,78
+n150/survey-n150-clustered-t50-a10-apart-loosened-c0.vrp,150,clustered,50,10,apart,loosened,zero,0.95,15114235,39572,799 611 809 551 595 2147 576 1390 1483 383,8608,78
+n150/survey-n150-clustered-t50-a10-apart-loosened-c1.vrp,150,clustered,50,10,apart,loosened,positive,0.95,15114235,39572,799 611 809 551 595 2147 576 1390 1483 383,8608,78
+n150/survey-n150-clustered-t50-a10-overlap-loosened-c0.vrp,150,clustered,50,10,overlap,loosened,zero,0.95,15114235,39572,799 767 2266 3013 634 1508 1332 1716 373 1508,8608,78
+n150/survey-n150-clustered-t50-a10-overlap-loosened-c1.vrp,150,clustered,50,10,overlap,loosened,positive,0.95,15114235,39572,799 767 2266 3013 634 1508 1332 1716 373 1508,8608,78
+n200/survey-n200-uniform-t10-a0-c0.vrp,200,uniform,10,0,,,zero,0.50,5462288,10794,,13881,20
+n200/survey-n200-uniform-t10-a0-c1.vrp,200,uniform,10,0,,,positive,0.50,5462288,10794,,13881,20
+n200/survey-n200-uniform-t10-a1-c0.vrp,200,uniform,10,1,,,zero,0.50,5462288,10794,1030,13881,20
+n200/survey-n200-uniform-t10-a1-c1.vrp,200,uniform,10,1,,,positive,0.50,5462288,10794,1030,13881,20
+n200/survey-n200-uniform-t10-a2-apart-fixed-c0.vrp,200,uniform,10,2,apart,fixed,zero,0.50,5462288,10794,1030 427,13881,20
+n200/survey-n200-uniform-t10-a2-apart-fixed-c1.vrp,200,uniform,10,2,apart,fixed,positive,0.50,5462288,10794,1030 427,13881,20
+n200/survey-n200-uniform-t10-a2-overlap-fixed-c0.vrp,200,uniform,10,2,overlap,fixed,zero,0.50,5462288,10794,1030 377,13881,20
+n200/survey-n200-uniform-t10-a2-overlap-fixed-c1.vrp,200,uniform,10,2,overlap,fixed,positive,0.50,5462288,10794,1030 377,13881,20
+n200/survey-n200-uniform-t10-a2-apart-loosened-c0.vrp,200,uniform,10,2,apart,loosened,zero,0.75,5462288,10794,1545 641,13881,20
+n200/survey-n200-uniform-t10-a2-apart-loosened-c1.vrp,200,uniform,10,2,apart,loosened,positive,0.75,5462288,10794,1545 641,13881,20
+n200/survey-n200-uniform-t10-a2-overlap-loosened-c0.vrp,200,uniform,10,2,overlap,loosened,zero,0.75,5462288,10794,1545 565,13881,20
+n200/survey-n200-uniform-t10-a2-overlap-loosened-c1.vrp,200,uniform,10,2,overlap,loosened,positive,0.75,5462288,10794,1545 565,13881,20
+n200/survey-n200-uniform-t10-a5-apart-fixed-c0.vrp,200,uniform,10,5,apart,fixed,zero,0.50,5462288,10794,1030 427 354 389 71,13881,20
+n200/survey-n200-uniform-t10-a5-apart-fixed-c1.vrp,200,uniform,10,5,apart,fixed,positive,0.50,5462288,10794,1030 427 354 389 71,13881,20
+n200/survey-n200-uniform-t10-a5-overlap-fixed-c0.vrp,200,uniform,10,5,overlap,fixed,zero,0.50,5462288,10794,1030 377 394 865 1098,13881,20
+n200/survey-n200-uniform-t10-a5-overlap-fixed-c1.vrp,200,uniform,10,5,overlap,fixed,positive,0.50,5462288,10794,1030 377 394 865 1098,13881,20
+n200/survey-n200-uniform-t10-a5-apart-loosened-c0.vrp,200,uniform,10,5,apart,loosened,zero,0.90,5462288,10794,1854 769 637 700 128,13881,20
+n200/survey-n200-uniform-t10-a5-apart-loosened-c1.vrp,200,uniform,10,5,apart,loosened,positive,0.90,5462288,10794,1854 769 637 700 128,13881,20
+n200/survey-n200-uniform-t10-a5-overlap-loosened-c0.vrp,200,uniform,10,5,overlap,loosened,zero,0.90,5462288,10794,1854 678 709 1557 1977,13881,20
+n200/survey-n200-uniform-t10-a5-overlap-loosened-c1.vrp,200,uniform,10,5,overlap,loosened,positive,0.90,5462288,10794,1854 678 709 1557 1977,13881,20
+n200/survey-n200-uniform-t10-a10-apart-fixed-c0.vrp,200,uniform,10,10,apart,fixed,zero,0.50,5462288,10794,1030 427 354 389 71 498 389 56 35 45,13881,20
+n200/survey-n200-uniform-t10-a10-apart-fixed-c1.vrp,200,uniform,10,10,apart,fixed,positive,0.50,5462288,10794,1030 427 354 389 71 498 389 56 35 45,13881,20
+n200/survey-n200-uniform-t10-a10-overlap-fixed-c0.vrp,200,uniform,10,10,overlap,fixed,zero,0.50,5462288,10794,1030 377 394 865 1098 1316 947 848 382 992,13881,20
+n200/survey-n200-uniform-t10-a10-overlap-fixed-c1.vrp,200,uniform,10,10,overlap,fixed,positive,0.50,5462288,10794,1030 377 394 865 1098 1316 947 848 382 992,13881,20
+n200/survey-n200-uniform-t10-a10-apart-loosened-c0.vrp,200,uniform,10,10,apart,loosened,zero,0.95,5462288,10794,1957 812 672 739 135 946 740 107 66 85,13881,20
+n200/survey-n200-uniform-t10-a10-apart-loosened-c1.vrp,200,uniform,10,10,apart,loosened,positive,0.95,5462288,10794,1957 812 672 739 135 946 740 107 66 85,13881,20
+n200/survey-n200-uniform-t10-a10-overlap-loosened-c0.vrp,200,uniform,10,10,overlap,loosened,zero,0.95,5462288,10794,1957 716 748 1643 2087 2500 1799 1612 726 1884,13881,20
+n200/survey-n200-uniform-t10-a10-overlap-loosened-c1.vrp,200,uniform,10,10,overlap,loosened,positive,0.95,5462288,10794,1957 716 748 1643 2087 2500 1799 1612 726 1884,13881,20
+n200/survey-n200-uniform-t25-a0-c0.vrp,200,uniform,25,0,,,zero,0.50,12770009,26983,,13429,48
+n200/survey-n200-uniform-t25-a0-c1.vrp,200,uniform,25,0,,,positive,0.50,12770009,26983,,13429,48
+n200/survey-n200-uniform-t25-a1-c0.vrp,200,uniform,25,1,,,zero,0.50,12770009,26983,1386,13429,48
+n200/survey-n200-uniform-t25-a1-c1.vrp,200,uniform,25,1,,,positive,0.50,12770009,26983,1386,13429,48
+n200/survey-n200-uniform-t25-a2-apart-fixed-c0.vrp,200,uniform,25,2,apart,fixed,zero,0.50,12770009,26983,1386 250,13429,48
+n200/survey-n200-uniform-t25-a2-apart-fixed-c1.vrp,200,uniform,25,2,apart,fixed,positive,0.50,12770009,26983,1386 250,13429,48
+n200/survey-n200-uniform-t25-a2-overlap-fixed-c0.vrp,200,uniform,25,2,overlap,fixed,zero,0.50,12770009,26983,1386 366,13429,48
+n200/survey-n200-uniform-t25-a2-overlap-fixed-c1.vrp,200,uniform,25,2,overlap,fixed,positive,0.50,12770009,26983,1386 366,13429,48
+n200/survey-n200-uniform-t25-a2-apart-loosened-c0.vrp,200,uniform,25,2,apart,loosened,zero,0.75,12770009,26983,2079 375,13429,48
+n200/survey-n200-uniform-t25-a2-apart-loosened-c1.vrp,200,uniform,25,2,apart,loosened,positive,0.75,12770009,26983,2079 375,13429,48
+n200/survey-n200-uniform-t25-a2-overlap-loosened-c0.vrp,200,uniform,25,2,overlap,loosened,zero,0.75,12770009,26983,2079 549,13429,48
+n200/survey-n200-uniform-t25-a2-overlap-loosened-c1.vrp,200,uniform,25,2,overlap,loosened,positive,0.75,12770009,26983,2079 549,13429,48
+n200/survey-n200-uniform-t25-a5-apart-fixed-c0.vrp,200,uniform,25,5,apart,fixed,zero,0.50,12770009,26983,1386 250 548 653 248,13429,48
+n200/survey-n200-uniform-t25-a5-apart-fixed-c1.vrp,200,uniform,25,5,apart,fixed,positive,0.50,12770009,26983,1386 250 548 653 248,13429,48
+n200/survey-n200-uniform-t25-a5-overlap-fixed-c0.vrp,200,uniform,25,5,overlap,fixed,zero,0.50,12770009,26983,1386 366 413 614 1067,13429,48
+n200/survey-n200-uniform-t25-a5-overlap-fixed-c1.vrp,200,uniform,25,5,overlap,fixed,positive,0.50,12770009,26983,1386 366 413 614 1067,13429,48
+n200/survey-n200-uniform-t25-a5-apart-loosened-c0.vrp,200,uniform,25,5,apart,loosened,zero,0.90,12770009,26983,2495 450 987 1175 447,13429,48
+n200/survey-n200-uniform-t25-a5-apart-loosened-c1.vrp,200,uniform,25,5,apart,loosened,positive,0.90,12770009,26983,2495 450 987 1175 447,13429,48
+n200/survey-n200-uniform-t25-a5-overlap-loosened-c0.vrp,200,uniform,25,5,overlap,loosened,zero,0.90,12770009,26983,2495 658 743 1105 1921,13429,48
+n200/survey-n200-uniform-t25-a5-overlap-loosened-c1.vrp,200,uniform,25,5,overlap,loosened,positive,0.90,12770009,26983,2495 658 743 1105 1921,13429,48
+n200/survey-n200-uniform-t25-a10-apart-fixed-c0.vrp,200,uniform,25,10,apart,fixed,zero,0.50,12770009,26983,1386 250 548 653 248 422 785 316 366 572,13429,48
+n200/survey-n200-uniform-t25-a10-apart-fixed-c1.vrp,200,uniform,25,10,apart,fixed,positive,0.50,12770009,26983,1386 250 548 653 248 422 785 316 366 572,13429,48
+n200/survey-n200-uniform-t25-a10-overlap-fixed-c0.vrp,200,uniform,25,10,overlap,fixed,zero,0.50,12770009,26983,1386 366 413 614 1067 571 472 468 887 643,13429,48
+n200/survey-n200-uniform-t25-a10-overlap-fixed-c1.vrp,200,uniform,25,10,overlap,fixed,positive,0.50,12770009,26983,1386 366 413 614 1067 571 472 468 887 643,13429,48
+n200/survey-n200-uniform-t25-a10-apart-loosened-c0.vrp,200,uniform,25,10,apart,loosened,zero,0.95,12770009,26983,2634 475 1042 1240 472 801 1491 601 696 1086,13429,48
+n200/survey-n200-uniform-t25-a10-apart-loosened-c1.vrp,200,uniform,25,10,apart,loosened,positive,0.95,12770009,26983,2634 475 1042 1240 472 801 1491 601 696 1086,13429,48
+n200/survey-n200-uniform-t25-a10-overlap-loosened-c0.vrp,200,uniform,25,10,overlap,loosened,zero,0.95,12770009,26983,2634 695 784 1166 2028 1084 897 890 1686 1221,13429,48
+n200/survey-n200-uniform-t25-a10-overlap-loosened-c1.vrp,200,uniform,25,10,overlap,loosened,positive,0.95,12770009,26983,2634 695 784 1166 2028 1084 897 890 1686 1221,13429,48
+n200/survey-n200-uniform-t50-a0-c0.vrp,200,uniform,50,0,,,zero,0.50,24332282,53966,,13033,100
+n200/survey-n200-uniform-t50-a0-c1.vrp,200,uniform,50,0,,,positive,0.50,24332282,53966,,13033,100
+n200/survey-n200-uniform-t50-a1-c0.vrp,200,uniform,50,1,,,zero,0.50,24332282,53966,294,13033,100
+n200/survey-n200-uniform-t50-a1-c1.vrp,200,uniform,50,1,,,positive,0.50,24332282,53966,294,13033,100
+n200/survey-n200-uniform-t50-a2-apart-fixed-c0.vrp,200,uniform,50,2,apart,fixed,zero,0.50,24332282,53966,294 1507,13033,100
+n200/survey-n200-uniform-t50-a2-apart-fixed-c1.vrp,200,uniform,50,2,apart,fixed,positive,0.50,24332282,53966,294 1507,13033,100
+n200/survey-n200-uniform-t50-a2-overlap-fixed-c0.vrp,200,uniform,50,2,overlap,fixed,zero,0.50,24332282,53966,294 751,13033,100
+n200/survey-n200-uniform-t50-a2-overlap-fixed-c1.vrp,200,uniform,50,2,overlap,fixed,positive,0.50,24332282,53966,294 751,13033,100
+n200/survey-n200-uniform-t50-a2-apart-loosened-c0.vrp,200,uniform,50,2,apart,loosened,zero,0.75,24332282,53966,441 2260,13033,100
+n200/survey-n200-uniform-t50-a2-apart-loosened-c1.vrp,200,uniform,50,2,apart,loosened,positive,0.75,24332282,53966,441 2260,13033,100
+n200/survey-n200-uniform-t50-a2-overlap-loosened-c0.vrp,200,uniform,50,2,overlap,loosened,zero,0.75,24332282,53966,441 1127,13033,100
+n200/survey-n200-uniform-t50-a2-overlap-loosened-c1.vrp,200,uniform,50,2,overlap,loosened,positive,0.75,24332282,53966,441 1127,13033,100
+n200/survey-n200-uniform-t50-a5-apart-fixed-c0.vrp,200,uniform,50,5,apart,fixed,zero,0.50,24332282,53966,294 1507 250 1247 1148,13033,100
+n200/survey-n200-uniform-t50-a5-apart-fixed-c1.vrp,200,uniform,50,5,apart,fixed,positive,0.50,24332282,53966,294 1507 250 1247 1148,13033,100
+n200/survey-n200-uniform-t50-a5-overlap-fixed-c0.vrp,200,uniform,50,5,overlap,fixed,zero,0.50,24332282,53966,294 751 578 381 1150,13033,100
+n200/survey-n200-uniform-t50-a5-overlap-fixed-c1.vrp,200,uniform,50,5,overlap,fixed,positive,0.50,24332282,53966,294 751 578 381 1150,13033,100
+n200/survey-n200-uniform-t50-a5-apart-loosened-c0.vrp,200,uniform,50,5,apart,loosened,zero,0.90,24332282,53966,529 2712 450 2244 2066,13033,100
+n200/survey-n200-uniform-t50-a5-apart-loosened-c1.vrp,200,uniform,50,5,apart,loosened,positive,0.90,24332282,53966,529 2712 450 2244 2066,13033,100
+n200/survey-n200-uniform-t50-a5-overlap-loosened-c0.vrp,200,uniform,50,5,overlap,loosened,zero,0.90,24332282,53966,529 1352 1041 685 2070,13033,100
+n200/survey-n200-uniform-t50-a5-overlap-loosened-c1.vrp,200,uniform,50,5,overlap,loosened,positive,0.90,24332282,53966,529 1352 1041 685 2070,13033,100
+n200/survey-n200-uniform-t50-a10-apart-fixed-c0.vrp,200,uniform,50,10,apart,fixed,zero,0.50,24332282,53966,294 1507 250 1247 1148 635 673 775 898 457,13033,100
+n200/survey-n200-uniform-t50-a10-apart-fixed-c1.vrp,200,uniform,50,10,apart,fixed,positive,0.50,24332282,53966,294 1507 250 1247 1148 635 673 775 898 457,13033,100
+n200/survey-n200-uniform-t50-a10-overlap-fixed-c0.vrp,200,uniform,50,10,overlap,fixed,zero,0.50,24332282,53966,294 751 578 381 1150 615 1448 1484 1042 2084,13033,100
+n200/survey-n200-uniform-t50-a10-overlap-fixed-c1.vrp,200,uniform,50,10,overlap,fixed,positive,0.50,24332282,53966,294 751 578 381 1150 615 1448 1484 1042 2084,13033,100
+n200/survey-n200-uniform-t50-a10-apart-loosened-c0.vrp,200,uniform,50,10,apart,loosened,zero,0.95,24332282,53966,558 2863 475 2369 2181 1206 1279 1472 1707 868,13033,100
+n200/survey-n200-uniform-t50-a10-apart-loosened-c1.vrp,200,uniform,50,10,apart,loosened,positive,0.95,24332282,53966,558 2863 475 2369 2181 1206 1279 1472 1707 868,13033,100
+n200/survey-n200-uniform-t50-a10-overlap-loosened-c0.vrp,200,uniform,50,10,overlap,loosened,zero,0.95,24332282,53966,558 1427 1099 723 2185 1168 2752 2819 1979 3960,13033,100
+n200/survey-n200-uniform-t50-a10-overlap-loosened-c1.vrp,200,uniform,50,10,overlap,loosened,positive,0.95,24332282,53966,558 1427 1099 723 2185 1168 2752 2819 1979 3960,13033,100
+n200/survey-n200-clustered-t10-a0-c0.vrp,200,clustered,10,0,,,zero,0.50,3759062,10837,,5839,22
+n200/survey-n200-clustered-t10-a0-c1.vrp,200,clustered,10,0,,,positive,0.50,3759062,10837,,5839,22
+n200/survey-n200-clustered-t10-a1-c0.vrp,200,clustered,10,1,,,zero,0.50,3759062,10837,450,5839,22
+n200/survey-n200-clustered-t10-a1-c1.vrp,200,clustered,10,1,,,positive,0.50,3759062,10837,450,5839,22
+n200/survey-n200-clustered-t10-a2-apart-fixed-c0.vrp,200,clustered,10,2,apart,fixed,zero,0.50,3759062,10837,450 426,5839,22
+n200/survey-n200-clustered-t10-a2-apart-fixed-c1.vrp,200,clustered,10,2,apart,fixed,positive,0.50,3759062,10837,450 426,5839,22
+n200/survey-n200-clustered-t10-a2-overlap-fixed-c0.vrp,200,clustered,10,2,overlap,fixed,zero,0.50,3759062,10837,450 906,5839,22
+n200/survey-n200-clustered-t10-a2-overlap-fixed-c1.vrp,200,clustered,10,2,overlap,fixed,positive,0.50,3759062,10837,450 906,5839,22
+n200/survey-n200-clustered-t10-a2-apart-loosened-c0.vrp,200,clustered,10,2,apart,loosened,zero,0.75,3759062,10837,675 639,5839,22
+n200/survey-n200-clustered-t10-a2-apart-loosened-c1.vrp,200,clustered,10,2,apart,loosened,positive,0.75,3759062,10837,675 639,5839,22
+n200/survey-n200-clustered-t10-a2-overlap-loosened-c0.vrp,200,clustered,10,2,overlap,loosened,zero,0.75,3759062,10837,675 1359,5839,22
+n200/survey-n200-clustered-t10-a2-overlap-loosened-c1.vrp,200,clustered,10,2,overlap,loosened,positive,0.75,3759062,10837,675 1359,5839,22
+n200/survey-n200-clustered-t10-a5-apart-fixed-c0.vrp,200,clustered,10,5,apart,fixed,zero,0.50,3759062,10837,450 426 1269 208 537,5839,22
+n200/survey-n200-clustered-t10-a5-apart-fixed-c1.vrp,200,clustered,10,5,apart,fixed,positive,0.50,3759062,10837,450 426 1269 208 537,5839,22
+n200/survey-n200-clustered-t10-a5-overlap-fixed-c0.vrp,200,clustered,10,5,overlap,fixed,zero,0.50,3759062,10837,450 906 468 843 1140,5839,22
+n200/survey-n200-clustered-t10-a5-overlap-fixed-c1.vrp,200,clustered,10,5,overlap,fixed,positive,0.50,3759062,10837,450 906 468 843 1140,5839,22
+n200/survey-n200-clustered-t10-a5-apart-loosened-c0.vrp,200,clustered,10,5,apart,loosened,zero,0.90,3759062,10837,810 766 2285 374 967,5839,22
+n200/survey-n200-clustered-t10-a5-apart-loosened-c1.vrp,200,clustered,10,5,apart,loosened,positive,0.90,3759062,10837,810 766 2285 374 967,5839,22
+n200/survey-n200-clustered-t10-a5-overlap-loosened-c0.vrp,200,clustered,10,5,overlap,loosened,zero,0.90,3759062,10837,810 1630 843 1518 2052,5839,22
+n200/survey-n200-clustered-t10-a5-overlap-loosened-c1.vrp,200,clustered,10,5,overlap,loosened,positive,0.90,3759062,10837,810 1630 843 1518 2052,5839,22
+n200/survey-n200-clustered-t10-a10-apart-fixed-c0.vrp,200,clustered,10,10,apart,fixed,zero,0.50,3759062,10837,450 426 1269 208 537 237 22 11 76 20,5839,22
+n200/survey-n200-clustered-t10-a10-apart-fixed-c1.vrp,200,clustered,10,10,apart,fixed,positive,0.50,3759062,10837,450 426 1269 208 537 237 22 11 76 20,5839,22
+n200/survey-n200-clustered-t10-a10-overlap-fixed-c0.vrp,200,clustered,10,10,overlap,fixed,zero,0.50,3759062,10837,450 906 468 843 1140 668 1334 267 952 235,5839,22
+n200/survey-n200-clustered-t10-a10-overlap-fixed-c1.vrp,200,clustered,10,10,overlap,fixed,positive,0.50,3759062,10837,450 906 468 843 1140 668 1334 267 952 235,5839,22
+n200/survey-n200-clustered-t10-a10-apart-loosened-c0.vrp,200,clustered,10,10,apart,loosened,zero,0.95,3759062,10837,855 809 2412 395 1021 451 42 20 144 38,5839,22
+n200/survey-n200-clustered-t10-a10-apart-loosened-c1.vrp,200,clustered,10,10,apart,loosened,positive,0.95,3759062,10837,855 809 2412 395 1021 451 42 20 144 38,5839,22
+n200/survey-n200-clustered-t10-a10-overlap-loosened-c0.vrp,200,clustered,10,10,overlap,loosened,zero,0.95,3759062,10837,855 1721 890 1602 2166 1269 2534 507 1809 447,5839,22
+n200/survey-n200-clustered-t10-a10-overlap-loosened-c1.vrp,200,clustered,10,10,overlap,loosened,positive,0.95,3759062,10837,855 1721 890 1602 2166 1269 2534 507 1809 447,5839,22
+n200/survey-n200-clustered-t25-a0-c0.vrp,200,clustered,25,0,,,zero,0.50,9480084,27093,,7778,52
+n200/survey-n200-clustered-t25-a0-c1.vrp,200,clustered,25,0,,,positive,0.50,9480084,27093,,7778,52
+n200/survey-n200-clustered-t25-a1-c0.vrp,200,clustered,25,1,,,zero,0.50,9480084,27093,726,7778,52
+n200/survey-n200-clustered-t25-a1-c1.vrp,200,clustered,25,1,,,positive,0.50,9480084,27093,726,7778,52
+n200/survey-n200-clustered-t25-a2-apart-fixed-c0.vrp,200,clustered,25,2,apart,fixed,zero,0.50,9480084,27093,726 423,7778,52
+n200/survey-n200-clustered-t25-a2-apart-fixed-c1.vrp,200,clustered,25,2,apart,fixed,positive,0.50,9480084,27093,726 423,7778,52
+n200/survey-n200-clustered-t25-a2-overlap-fixed-c0.vrp,200,clustered,25,2,overlap,fixed,zero,0.50,9480084,27093,726 152,7778,52
+n200/survey-n200-clustered-t25-a2-overlap-fixed-c1.vrp,200,clustered,25,2,overlap,fixed,positive,0.50,9480084,27093,726 152,7778,52
+n200/survey-n200-clustered-t25-a2-apart-loosened-c0.vrp,200,clustered,25,2,apart,loosened,zero,0.75,9480084,27093,1089 634,7778,52
+n200/survey-n200-clustered-t25-a2-apart-loosened-c1.vrp,200,clustered,25,2,apart,loosened,positive,0.75,9480084,27093,1089 634,7778,52
+n200/survey-n200-clustered-t25-a2-overlap-loosened-c0.vrp,200,clustered,25,2,overlap,loosened,zero,0.75,9480084,27093,1089 228,7778,52
+n200/survey-n200-clustered-t25-a2-overlap-loosened-c1.vrp,200,clustered,25,2,overlap,loosened,positive,0.75,9480084,27093,1089 228,7778,52
+n200/survey-n200-clustered-t25-a5-apart-fixed-c0.vrp,200,clustered,25,5,apart,fixed,zero,0.50,9480084,27093,726 423 393 192 171,7778,52
+n200/survey-n200-clustered-t25-a5-apart-fixed-c1.vrp,200,clustered,25,5,apart,fixed,positive,0.50,9480084,27093,726 423 393 192 171,7778,52
+n200/survey-n200-clustered-t25-a5-overlap-fixed-c0.vrp,200,clustered,25,5,overlap,fixed,zero,0.50,9480084,27093,726 152 263 332 439,7778,52
+n200/survey-n200-clustered-t25-a5-overlap-fixed-c1.vrp,200,clustered,25,5,overlap,fixed,positive,0.50,9480084,27093,726 152 263 332 439,7778,52
+n200/survey-n200-clustered-t25-a5-apart-loosened-c0.vrp,200,clustered,25,5,apart,loosened,zero,0.90,9480084,27093,1307 761 708 346 307,7778,52
+n200/survey-n200-clustered-t25-a5-apart-loosened-c1.vrp,200,clustered,25,5,apart,loosened,positive,0.90,9480084,27093,1307 761 708 346 307,7778,52
+n200/survey-n200-clustered-t25-a5-overlap-loosened-c0.vrp,200,clustered,25,5,overlap,loosened,zero,0.90,9480084,27093,1307 273 474 597 791,7778,52
+n200/survey-n200-clustered-t25-a5-overlap-loosened-c1.vrp,200,clustered,25,5,overlap,loosened,positive,0.90,9480084,27093,1307 273 474 597 791,7778,52
+n200/survey-n200-clustered-t25-a10-apart-fixed-c0.vrp,200,clustered,25,10,apart,fixed,zero,0.50,9480084,27093,726 423 393 192 171 1038 774 392 704 513,7778,52
+n200/survey-n200-clustered-t25-a10-apart-fixed-c1.vrp,200,clustered,25,10,apart,fixed,positive,0.50,9480084,27093,726 423 393 192 171 1038 774 392 704 513,7778,52
+n200/survey-n200-clustered-t25-a10-overlap-fixed-c0.vrp,200,clustered,25,10,overlap,fixed,zero,0.50,9480084,27093,726 152 263 332 439 90 209 684 223 140,7778,52
+n200/survey-n200-clustered-t25-a10-overlap-fixed-c1.vrp,200,clustered,25,10,overlap,fixed,positive,0.50,9480084,27093,726 152 263 332 439 90 209 684 223 140,7778,52
+n200/survey-n200-clustered-t25-a10-apart-loosened-c0.vrp,200,clustered,25,10,apart,loosened,zero,0.95,9480084,27093,1380 803 747 365 324 1973 1470 744 1338 974,7778,52
+n200/survey-n200-clustered-t25-a10-apart-loosened-c1.vrp,200,clustered,25,10,apart,loosened,positive,0.95,9480084,27093,1380 803 747 365 324 1973 1470 744 1338 974,7778,52
+n200/survey-n200-clustered-t25-a10-overlap-loosened-c0.vrp,200,clustered,25,10,overlap,loosened,zero,0.95,9480084,27093,1380 288 500 630 835 171 398 1300 424 266,7778,52
+n200/survey-n200-clustered-t25-a10-overlap-loosened-c1.vrp,200,clustered,25,10,overlap,loosened,positive,0.95,9480084,27093,1380 288 500 630 835 171 398 1300 424 266,7778,52
+n200/survey-n200-clustered-t50-a0-c0.vrp,200,clustered,50,0,,,zero,0.50,18852612,54185,,7547,99
+n200/survey-n200-clustered-t50-a0-c1.vrp,200,clustered,50,0,,,positive,0.50,18852612,54185,,7547,99
+n200/survey-n200-clustered-t50-a1-c0.vrp,200,clustered,50,1,,,zero,0.50,18852612,54185,472,7547,99
+n200/survey-n200-clustered-t50-a1-c1.vrp,200,clustered,50,1,,,positive,0.50,18852612,54185,472,7547,99
+n200/survey-n200-clustered-t50-a2-apart-fixed-c0.vrp,200,clustered,50,2,apart,fixed,zero,0.50,18852612,54185,472 783,7547,99
+n200/survey-n200-clustered-t50-a2-apart-fixed-c1.vrp,200,clustered,50,2,apart,fixed,positive,0.50,18852612,54185,472 783,7547,99
+n200/survey-n200-clustered-t50-a2-overlap-fixed-c0.vrp,200,clustered,50,2,overlap,fixed,zero,0.50,18852612,54185,472 1203,7547,99
+n200/survey-n200-clustered-t50-a2-overlap-fixed-c1.vrp,200,clustered,50,2,overlap,fixed,positive,0.50,18852612,54185,472 1203,7547,99
+n200/survey-n200-clustered-t50-a2-apart-loosened-c0.vrp,200,clustered,50,2,apart,loosened,zero,0.75,18852612,54185,708 1174,7547,99
+n200/survey-n200-clustered-t50-a2-apart-loosened-c1.vrp,200,clustered,50,2,apart,loosened,positive,0.75,18852612,54185,708 1174,7547,99
+n200/survey-n200-clustered-t50-a2-overlap-loosened-c0.vrp,200,clustered,50,2,overlap,loosened,zero,0.75,18852612,54185,708 1805,7547,99
+n200/survey-n200-clustered-t50-a2-overlap-loosened-c1.vrp,200,clustered,50,2,overlap,loosened,positive,0.75,18852612,54185,708 1805,7547,99
+n200/survey-n200-clustered-t50-a5-apart-fixed-c0.vrp,200,clustered,50,5,apart,fixed,zero,0.50,18852612,54185,472 783 236 903 272,7547,99
+n200/survey-n200-clustered-t50-a5-apart-fixed-c1.vrp,200,clustered,50,5,apart,fixed,positive,0.50,18852612,54185,472 783 236 903 272,7547,99
+n200/survey-n200-clustered-t50-a5-overlap-fixed-c0.vrp,200,clustered,50,5,overlap,fixed,zero,0.50,18852612,54185,472 1203 1238 440 681,7547,99
+n200/survey-n200-clustered-t50-a5-overlap-fixed-c1.vrp,200,clustered,50,5,overlap,fixed,positive,0.50,18852612,54185,472 1203 1238 440 681,7547,99
+n200/survey-n200-clustered-t50-a5-apart-loosened-c0.vrp,200,clustered,50,5,apart,loosened,zero,0.90,18852612,54185,849 1409 424 1625 489,7547,99
+n200/survey-n200-clustered-t50-a5-apart-loosened-c1.vrp,200,clustered,50,5,apart,loosened,positive,0.90,18852612,54185,849 1409 424 1625 489,7547,99
+n200/survey-n200-clustered-t50-a5-overlap-loosened-c0.vrp,200,clustered,50,5,overlap,loosened,zero,0.90,18852612,54185,849 2166 2228 792 1226,7547,99
+n200/survey-n200-clustered-t50-a5-overlap-loosened-c1.vrp,200,clustered,50,5,overlap,loosened,positive,0.90,18852612,54185,849 2166 2228 792 1226,7547,99
+n200/survey-n200-clustered-t50-a10-apart-fixed-c0.vrp,200,clustered,50,10,apart,fixed,zero,0.50,18852612,54185,472 783 236 903 272 814 331 516 685 319,7547,99
+n200/survey-n200-clustered-t50-a10-apart-fixed-c1.vrp,200,clustered,50,10,apart,fixed,positive,0.50,18852612,54185,472 783 236 903 272 814 331 516 685 319,7547,99
+n200/survey-n200-clustered-t50-a10-overlap-fixed-c0.vrp,200,clustered,50,10,overlap,fixed,zero,0.50,18852612,54185,472 1203 1238 440 681 220 924 393 373 594,7547,99
+n200/survey-n200-clustered-t50-a10-overlap-fixed-c1.vrp,200,clustered,50,10,overlap,fixed,positive,0.50,18852612,54185,472 1203 1238 440 681 220 924 393 373 594,7547,99
+n200/survey-n200-clustered-t50-a10-apart-loosened-c0.vrp,200,clustered,50,10,apart,loosened,zero,0.95,18852612,54185,896 1487 448 1715 516 1546 629 981 1301 606,7547,99
+n200/survey-n200-clustered-t50-a10-apart-loosened-c1.vrp,200,clustered,50,10,apart,loosened,positive,0.95,18852612,54185,896 1487 448 1715 516 1546 629 981 1301 606,7547,99
+n200/survey-n200-clustered-t50-a10-overlap-loosened-c0.vrp,200,clustered,50,10,overlap,loosened,zero,0.95,18852612,54185,896 2286 2352 836 1294 418 1755 747 709 1128,7547,99
+n200/survey-n200-clustered-t50-a10-overlap-loosened-c1.vrp,200,clustered,50,10,overlap,loosened,positive,0.95,18852612,54185,896 2286 2352 836 1294 418 1755 747 709 1128,7547,99
