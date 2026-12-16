@@ -139,6 +139,7 @@ if(CPTP_BUILD_TESTS)
     add_executable(cptp_tests
         tests/test_edge_rows.cpp
         tests/test_hyperplane.cpp
+        tests/test_io_edge_rows.cpp
         tests/test_model.cpp
         tests/test_multicap.cpp
         tests/test_nested_submip.cpp

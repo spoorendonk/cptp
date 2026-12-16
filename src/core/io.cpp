@@ -1,5 +1,7 @@
 #include "core/io.h"
 
+#include "sep/separator.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -14,6 +16,7 @@
 #include <string_view>
 #include <system_error>
 #include <unordered_map>
+#include <utility>
 
 namespace cptp::io {
 
@@ -43,7 +46,7 @@ bool starts_with(const std::string& s, const std::string& prefix) {
 /// TSPLIB's specification keywords: the keys of the "key : value" lines that
 /// are read inside a data section too. Any other line there is the section's,
 /// so DEPOT_SECTION still rejects one that is not an id.
-constexpr std::array<std::string_view, 10> kKeywords = {
+constexpr std::array<std::string_view, 13> kKeywords = {
     "NAME",
     "TYPE",
     "COMMENT",
@@ -54,11 +57,20 @@ constexpr std::array<std::string_view, 10> kKeywords = {
     "EDGE_DATA_FORMAT",
     "NODE_COORD_TYPE",
     "DISPLAY_DATA_TYPE",
+    "EDGE_LIMIT",
+    "COST_LIMIT",
+    "TRAVEL_COST_SCALE",
 };
 
+/// The keywords that define the edge resource rows and the travel cost (#243):
+/// each may be given once, as a second would replace the first.
+constexpr std::array<std::string_view, 3> kEdgeRowKeywords = {"EDGE_LIMIT", "COST_LIMIT",
+                                                              "TRAVEL_COST_SCALE"};
+
 /// The keywords load_tsplib uses: without its colon, such a line is an error.
-constexpr std::array<std::string_view, 4> kUsedKeywords = {"NAME", "DIMENSION", "CAPACITY",
-                                                           "EDGE_WEIGHT_FORMAT"};
+constexpr std::array<std::string_view, 7> kUsedKeywords = {
+    "NAME",       "DIMENSION",  "CAPACITY",         "EDGE_WEIGHT_FORMAT",
+    "EDGE_LIMIT", "COST_LIMIT", "TRAVEL_COST_SCALE"};
 
 /// The line's leading identifier ("CAPACITY" of "CAPACITY=100"). ASCII only:
 /// isalnum follows the host's locale, where a byte of a no-break space after a
@@ -125,9 +137,10 @@ bool names_data_section(std::string_view line) {
             key += c;
         }
     }
-    constexpr std::array<std::string_view, 6> kNames = {"NODECOORDSECTION",  "DEMANDSECTION",
-                                                        "DEPOTSECTION",      "EDGEWEIGHTSECTION",
-                                                        "NODEWEIGHTSECTION", "PROFITSECTION"};
+    constexpr std::array<std::string_view, 9> kNames = {
+        "NODECOORDSECTION",  "DEMANDSECTION",       "DEPOTSECTION",
+        "EDGEWEIGHTSECTION", "NODEWEIGHTSECTION",   "PROFITSECTION",
+        "NODESCORESECTION",  "EDGERESOURCESECTION", "NODEAMOUNTSECTION"};
     return std::ranges::any_of(kNames, [&](std::string_view name) { return key.contains(name); });
 }
 
@@ -318,6 +331,101 @@ std::vector<double> parse_capacities(std::string_view val) {
     return capacities;
 }
 
+/// The values of an EDGE_LIMIT, COST_LIMIT or TRAVEL_COST_SCALE line: every
+/// field a finite number >= 0, at least one, and exactly one unless `many`.
+std::vector<double> parse_edge_row_values(const std::string& line, const std::string& key,
+                                          const std::string& val, bool many) {
+    const auto tokens = fields(val);
+    if (tokens.empty() || (!many && tokens.size() > 1)) {
+        throw std::runtime_error("TSPLIB: line \"" + line + "\" is not \"" + key + " : " +
+                                 (many ? "L_1 .. L_R" : "value") + "\"");
+    }
+    const auto not_a_number = [&](const std::string& token) {
+        return std::runtime_error("TSPLIB: line \"" + line + "\" has \"" + token +
+                                  "\", not a number");
+    };
+    std::vector<double> values;
+    values.reserve(tokens.size());
+    for (const auto& token : tokens) {
+        const auto v = parse_number(token);
+        if (!v) {
+            throw not_a_number(token);
+        }
+        if (*v < 0.0) {
+            throw std::runtime_error("TSPLIB: line \"" + line + "\" has a negative value");
+        }
+        values.push_back(*v);
+    }
+    return values;
+}
+
+/// An EDGE_RESOURCE_SECTION line: "r SCALE f" (row r's amounts are f times the
+/// distance) or "r i j l" (the amount of edge {i, j} in row r), ids 1-based.
+/// The ids are checked once DIMENSION and the rows are known.
+struct EdgeAmountLine {
+    std::string line;
+    int32_t row = 0;
+    bool scale = false;
+    int32_t i = 0;
+    int32_t j = 0;
+    double amount = 0.0;
+};
+
+EdgeAmountLine parse_edge_amount_line(const std::string& line) {
+    const auto reject = [&] {
+        return std::runtime_error("TSPLIB: EDGE_RESOURCE_SECTION line \"" + line +
+                                  R"(" is not "r SCALE f" or "r i j amount")");
+    };
+    const auto tokens = fields(line);
+    EdgeAmountLine out{.line = line};
+    std::optional<int32_t> row;
+    std::optional<double> amount;
+    if (tokens.size() == 3 && tokens[1] == "SCALE") {
+        row = parse_int(tokens[0]);
+        amount = parse_number(tokens[2]);
+        out.scale = true;
+    } else if (tokens.size() == 4) {
+        row = parse_int(tokens[0]);
+        const auto i = parse_int(tokens[1]);
+        const auto j = parse_int(tokens[2]);
+        amount = parse_number(tokens[3]);
+        if (!i || !j) {
+            throw reject();
+        }
+        out.i = *i;
+        out.j = *j;
+    }
+    if (!row || !amount) {
+        throw reject();
+    }
+    if (*amount < 0.0) {
+        throw std::runtime_error("TSPLIB: EDGE_RESOURCE_SECTION line \"" + line +
+                                 "\" has a negative amount");
+    }
+    out.row = *row;
+    out.amount = *amount;
+    return out;
+}
+
+/// A NODE_AMOUNT_SECTION line "id a^1 .. a^R", every amount >= 0; the id and
+/// the count are checked once DIMENSION and the rows are known.
+struct NodeAmountLine {
+    std::string line;
+    int32_t id = 0;
+    std::vector<double> amounts;
+};
+
+NodeAmountLine parse_node_amount_line(const std::string& line) {
+    NodeAmountLine out{.line = line};
+    out.amounts = data_numbers(line, /*has_id=*/true);
+    out.id = parse_int(fields(line)[0]).value_or(0);  // data_numbers checked it is an int
+    if (std::ranges::any_of(out.amounts, [](double a) { return a < 0.0; })) {
+        throw std::runtime_error("TSPLIB: NODE_AMOUNT_SECTION line \"" + line +
+                                 "\" has a negative amount");
+    }
+    return out;
+}
+
 /// Detect format by peeking at file content.
 /// TSPLIB files typically start with "NAME" or have keywords like "TYPE",
 /// "DIMENSION", etc. Numeric files start with numeric data.
@@ -391,11 +499,34 @@ Problem load_tsplib(const std::filesystem::path& path) {
     bool edge_weight_section_used = false;
     bool three_coords = false;  // a NODE_COORD_SECTION line with x, y and z
     bool profit_section_used = false;
+    bool node_score_section_used = false;  // OPLib's PROFIT_SECTION
     bool node_weight_section_used = false;
+
+    // Edge resource rows (#243): "EDGE_LIMIT : L_1 .. L_R", or OPLib's
+    // "COST_LIMIT : L" for one row whose amounts are the distances.
+    std::vector<double> edge_limits;
+    std::optional<double> cost_limit;
+    std::optional<double> travel_cost_scale;
+    std::vector<EdgeAmountLine> edge_amount_lines;
+    std::vector<NodeAmountLine> node_amount_lines;
+    bool edge_resource_section_used = false;
+    bool node_amount_section_used = false;
+    std::vector<std::string> edge_row_keys_read;
 
     std::string line;
     // Skip: in one of kSkippedSections.
-    enum class Section { Header, NodeCoord, Demand, Depot, EdgeWeight, NodeWeight, Profit, Skip };
+    enum class Section {
+        Header,
+        NodeCoord,
+        Demand,
+        Depot,
+        EdgeWeight,
+        NodeWeight,
+        Profit,
+        EdgeResource,
+        NodeAmount,
+        Skip
+    };
     auto section = Section::Header;
     std::vector<std::vector<double>> edge_weight_matrix;
 
@@ -439,6 +570,21 @@ Problem load_tsplib(const std::filesystem::path& path) {
         if (line == "PROFIT_SECTION") {
             section = Section::Profit;
             profit_section_used = true;
+            continue;
+        }
+        if (line == "NODE_SCORE_SECTION") {
+            section = Section::Profit;
+            node_score_section_used = true;
+            continue;
+        }
+        if (line == "EDGE_RESOURCE_SECTION") {
+            section = Section::EdgeResource;
+            edge_resource_section_used = true;
+            continue;
+        }
+        if (line == "NODE_AMOUNT_SECTION") {
+            section = Section::NodeAmount;
+            node_amount_section_used = true;
             continue;
         }
         if (line == "EOF") {
@@ -491,6 +637,20 @@ Problem load_tsplib(const std::filesystem::path& path) {
                 }
                 if (key == "EDGE_WEIGHT_TYPE") {
                     edge_weight_type = val;
+                }
+                if (std::ranges::contains(kEdgeRowKeywords, key)) {
+                    if (std::ranges::contains(edge_row_keys_read, key)) {
+                        throw std::runtime_error("TSPLIB: " + key + " is given twice");
+                    }
+                    edge_row_keys_read.push_back(key);
+                    auto values = parse_edge_row_values(line, key, val, key == "EDGE_LIMIT");
+                    if (key == "EDGE_LIMIT") {
+                        edge_limits = std::move(values);
+                    } else if (key == "COST_LIMIT") {
+                        cost_limit = values[0];
+                    } else {
+                        travel_cost_scale = values[0];
+                    }
                 }
                 if (key == "NAME") {
                 }  // stored in header map
@@ -565,6 +725,16 @@ Problem load_tsplib(const std::filesystem::path& path) {
             edge_weight_matrix.push_back(data_numbers(line, /*has_id=*/false));
             continue;
         }
+
+        if (section == Section::EdgeResource) {
+            edge_amount_lines.push_back(parse_edge_amount_line(line));
+            continue;
+        }
+
+        if (section == Section::NodeAmount) {
+            node_amount_lines.push_back(parse_node_amount_line(line));
+            continue;
+        }
     }
 
     if (dimension == 0) {
@@ -605,6 +775,11 @@ Problem load_tsplib(const std::filesystem::path& path) {
     } else if (three_coords) {
         throw std::runtime_error(
             "TSPLIB: three coordinates in NODE_COORD_SECTION need an EDGE_WEIGHT_SECTION");
+    } else if (!edge_weight_type.empty() && edge_weight_type != "EUC_2D") {
+        // Coordinates give rounded EUC_2D distances only: an ATT or GEO file
+        // would load with wrong ones (#243).
+        throw std::runtime_error("TSPLIB: EDGE_WEIGHT_TYPE " + edge_weight_type +
+                                 " is not supported with NODE_COORD_SECTION (EUC_2D only)");
     }
     // Also with explicit weights, where surplus coordinates are the demands of
     // a section whose name was not recognised.
@@ -616,20 +791,82 @@ Problem load_tsplib(const std::filesystem::path& path) {
     if (depot_section_used && !depot_read) {
         throw std::runtime_error("TSPLIB: DEPOT_SECTION has no depot id");
     }
-    if (profit_section_used && node_weight_section_used) {
-        throw std::runtime_error("TSPLIB: both PROFIT_SECTION and NODE_WEIGHT_SECTION");
+    // The profit sections in use; their values were concatenated, also when
+    // two made up n together.
+    std::vector<std::string> profit_sections;
+    if (profit_section_used) {
+        profit_sections.emplace_back("PROFIT_SECTION");
     }
-    if ((profit_section_used || node_weight_section_used) && profits.size() != n) {
+    if (node_score_section_used) {
+        profit_sections.emplace_back("NODE_SCORE_SECTION");
+    }
+    if (node_weight_section_used) {
+        profit_sections.emplace_back("NODE_WEIGHT_SECTION");
+    }
+    if (profit_sections.size() > 1) {
+        throw std::runtime_error("TSPLIB: both " + profit_sections[0] + " and " +
+                                 profit_sections[1]);
+    }
+    if (!profit_sections.empty() && profits.size() != n) {
+        throw std::runtime_error("TSPLIB: " + profit_sections[0] + " has " +
+                                 std::to_string(profits.size()) + " values, DIMENSION is " +
+                                 std::to_string(dimension));
+    }
+
+    // The edge resource rows: R from EDGE_LIMIT, or one from COST_LIMIT.
+    if (cost_limit && !edge_limits.empty()) {
+        throw std::runtime_error("TSPLIB: both COST_LIMIT and EDGE_LIMIT");
+    }
+    if (cost_limit && edge_resource_section_used) {
         throw std::runtime_error(
-            "TSPLIB: " +
-            std::string(profit_section_used ? "PROFIT_SECTION" : "NODE_WEIGHT_SECTION") + " has " +
-            std::to_string(profits.size()) + " values, DIMENSION is " + std::to_string(dimension));
+            "TSPLIB: both COST_LIMIT and EDGE_RESOURCE_SECTION (COST_LIMIT's row is the "
+            "distances)");
+    }
+    if (cost_limit) {
+        edge_limits = {*cost_limit};
+    }
+    const size_t num_edge_rows = edge_limits.size();
+    if (edge_resource_section_used && num_edge_rows == 0) {
+        throw std::runtime_error("TSPLIB: EDGE_RESOURCE_SECTION without EDGE_LIMIT");
+    }
+    if (node_amount_section_used && num_edge_rows == 0) {
+        throw std::runtime_error("TSPLIB: NODE_AMOUNT_SECTION without EDGE_LIMIT or COST_LIMIT");
+    }
+    // Node amounts: one line per node, ids 1..n in order, R amounts each.
+    for (size_t v = 0; v < node_amount_lines.size(); ++v) {
+        const auto& entry = node_amount_lines[v];
+        if (entry.id < 1 || std::cmp_greater(entry.id, n)) {
+            throw std::runtime_error("TSPLIB: NODE_AMOUNT_SECTION line \"" + entry.line +
+                                     "\" has node id " + std::to_string(entry.id) +
+                                     ", DIMENSION is " + std::to_string(dimension));
+        }
+        if (std::cmp_not_equal(entry.id, v + 1)) {
+            throw std::runtime_error("TSPLIB: NODE_AMOUNT_SECTION line \"" + entry.line +
+                                     "\" has node id " + std::to_string(entry.id) + ", expected " +
+                                     std::to_string(v + 1));
+        }
+        if (entry.amounts.size() != num_edge_rows) {
+            throw std::runtime_error("TSPLIB: NODE_AMOUNT_SECTION line \"" + entry.line +
+                                     "\" has " + std::to_string(entry.amounts.size()) +
+                                     " amounts, there are " + std::to_string(num_edge_rows) +
+                                     " edge rows");
+        }
+    }
+    if (node_amount_section_used && node_amount_lines.size() != n) {
+        throw std::runtime_error("TSPLIB: NODE_AMOUNT_SECTION has " +
+                                 std::to_string(node_amount_lines.size()) +
+                                 " lines, DIMENSION is " + std::to_string(dimension));
     }
 
     // No default: no limit would be a guess, and so would 0 (#203). Before the
-    // n x n matrix, as the plain TSP files this rejects can be large.
+    // n x n matrix, as the plain TSP files this rejects can be large. A file
+    // with edge rows and no demands (OPLib's) has nothing for one to limit: it
+    // gets one zero-demand row with no limit.
     if (capacities.empty()) {
-        throw std::runtime_error("TSPLIB: missing CAPACITY");
+        if (num_edge_rows == 0 || demand_section_used) {
+            throw std::runtime_error("TSPLIB: missing CAPACITY");
+        }
+        capacities = {sep::kInfiniteCapacity};
     }
 
     // Build distance matrix
@@ -664,10 +901,100 @@ Problem load_tsplib(const std::filesystem::path& path) {
     edges.reserve(n * (n - 1) / 2);
     edge_costs.reserve(n * (n - 1) / 2);
 
+    // The travel cost is the distance times TRAVEL_COST_SCALE; under COST_LIMIT
+    // the distances are the limited amount alone, as in OPLib.
+    const double cost_scale = travel_cost_scale.value_or(cost_limit ? 0.0 : 1.0);
     for (int32_t i = 0; i < dimension; ++i) {
         for (int32_t j = i + 1; j < dimension; ++j) {
             edges.push_back({i, j});
-            edge_costs.push_back(dist[i][j]);
+            edge_costs.push_back(cost_scale * dist[i][j]);
+        }
+    }
+
+    // Edge resource rows. A row is "r SCALE f" or a list of edges; an edge it
+    // does not list has amount 0.
+    std::vector<EdgeResourceRow> edge_rows(num_edge_rows);
+    if (cost_limit) {
+        // Its row is "1 SCALE 1"; no line of the file, so line stays empty.
+        edge_amount_lines.push_back({.row = 1, .scale = true, .amount = 1.0});
+    }
+    enum class RowForm : uint8_t { None, Scale, Edges };
+    std::vector<RowForm> forms(num_edge_rows, RowForm::None);
+    std::vector<std::vector<bool>> listed(num_edge_rows);
+    const auto edge_index = [&](size_t i, size_t j) {  // i < j, 0-based
+        return (i * ((2 * n) - i - 1) / 2) + (j - i - 1);
+    };
+    for (const auto& entry : edge_amount_lines) {
+        const auto where = entry.line.empty()
+                               ? std::string("TSPLIB: COST_LIMIT ")
+                               : "TSPLIB: EDGE_RESOURCE_SECTION line \"" + entry.line + "\" ";
+        if (entry.row < 1 || std::cmp_greater(entry.row, num_edge_rows)) {
+            throw std::runtime_error(where + "names row " + std::to_string(entry.row) +
+                                     ", EDGE_LIMIT has " + std::to_string(num_edge_rows) +
+                                     " values");
+        }
+        const auto r = static_cast<size_t>(entry.row - 1);
+        auto& row = edge_rows[r];
+        const auto form = entry.scale ? RowForm::Scale : RowForm::Edges;
+        if (forms[r] != RowForm::None && forms[r] != form) {
+            throw std::runtime_error(where + "mixes SCALE and edge lines in row " +
+                                     std::to_string(entry.row));
+        }
+        if (entry.scale) {
+            if (forms[r] == RowForm::Scale) {
+                throw std::runtime_error(where + "gives row " + std::to_string(entry.row) +
+                                         " a second SCALE");
+            }
+            forms[r] = RowForm::Scale;
+            row.edge_amounts.resize(edges.size());
+            for (size_t e = 0; e < edges.size(); ++e) {
+                const double amount = entry.amount * dist[edges[e].tail][edges[e].head];
+                if (!std::isfinite(amount) || amount < 0.0) {
+                    throw std::runtime_error(
+                        where + "gives edge {" + std::to_string(edges[e].tail + 1) + ", " +
+                        std::to_string(edges[e].head + 1) + "} the amount " +
+                        std::to_string(amount) + ", which is not finite and >= 0");
+                }
+                row.edge_amounts[e] = amount;
+            }
+            continue;
+        }
+        if (entry.i < 1 || entry.j < 1 || std::cmp_greater(entry.i, n) ||
+            std::cmp_greater(entry.j, n)) {
+            throw std::runtime_error(where + "has a node id outside 1.." +
+                                     std::to_string(dimension));
+        }
+        if (entry.i == entry.j) {
+            throw std::runtime_error(where + "names no edge: its two nodes are the same");
+        }
+        if (forms[r] == RowForm::None) {
+            forms[r] = RowForm::Edges;
+            row.edge_amounts.assign(edges.size(), 0.0);
+            listed[r].assign(edges.size(), false);
+        }
+        const auto lo = static_cast<size_t>(std::min(entry.i, entry.j) - 1);
+        const auto hi = static_cast<size_t>(std::max(entry.i, entry.j) - 1);
+        const size_t e = edge_index(lo, hi);
+        if (listed[r][e]) {
+            throw std::runtime_error(where + "repeats edge {" + std::to_string(lo + 1) + ", " +
+                                     std::to_string(hi + 1) + "} of row " +
+                                     std::to_string(entry.row));
+        }
+        listed[r][e] = true;
+        row.edge_amounts[e] = entry.amount;
+    }
+    for (size_t r = 0; r < num_edge_rows; ++r) {
+        if (forms[r] == RowForm::None) {
+            throw std::runtime_error("TSPLIB: EDGE_RESOURCE_SECTION has no line for row " +
+                                     std::to_string(r + 1) + " (a row of node amounts only is \"" +
+                                     std::to_string(r + 1) + " SCALE 0\")");
+        }
+        edge_rows[r].limit = edge_limits[r];
+        if (node_amount_section_used) {
+            edge_rows[r].node_amounts.resize(n);
+            for (size_t v = 0; v < n; ++v) {
+                edge_rows[r].node_amounts[v] = node_amount_lines[v].amounts[r];
+            }
         }
     }
 
@@ -692,8 +1019,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
     // node weights are costs (positive = cost, negative = profit).
     // profit = -node_weight for all nodes, including depot.
     // Depot's y variable is fixed to 1, so its profit acts as a constant offset.
-    // PROFIT_SECTION values are already positive profits — no negation needed.
-    if (!profits.empty() && !profit_section_used) {
+    // PROFIT_SECTION and NODE_SCORE_SECTION values are already positive
+    // profits — no negation needed.
+    if (node_weight_section_used) {
         for (int i = 0; i < dimension; ++i) {
             profits[i] = -profits[i];  // negate: negative weight → positive profit
         }
@@ -712,7 +1040,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
     Problem prob;
     prob.name = header.contains("NAME") ? header["NAME"] : path.stem().string();
     prob.build(dimension, edges, std::move(edge_costs), std::move(profits), std::move(demand_rows),
-               std::move(capacities), depot, depot);
+               std::move(capacities), depot, depot, std::move(edge_rows));
     return prob;
 }
 

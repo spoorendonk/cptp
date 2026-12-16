@@ -65,6 +65,12 @@ Reference: [C++](cpp.md), [Python](https://spoorendonk.dk/cptp/autoapi/cptp/inde
 `.vrp`, `.tsp` and `.sppcc` files are read as TSPLIB, any other file as TSPLIB when its content is, else as numeric.
 
 - **Numeric (`.txt`)**: `num_nodes num_arcs [m]`; per node `id profit d_1 .. d_m`; per arc `tail head cost`; the capacities `Q_1 .. Q_m`; optionally `source target` ([`tests/data/tiny4.txt`](https://github.com/spoorendonk/cptp/blob/main/tests/data/tiny4.txt)).
-- **TSPLIB (`.vrp`, `.tsp`)**: the CVRP format over the complete graph, profits in a `PROFIT_SECTION` (or a negated `NODE_WEIGHT_SECTION`), `CAPACITY : Q_1 .. Q_m` and `DEMAND_SECTION` lines `id d_1 .. d_m`; node ids 1-based.
+- **TSPLIB (`.vrp`, `.tsp`)**: the CVRP format over the complete graph, profits in a `PROFIT_SECTION` (or a negated `NODE_WEIGHT_SECTION`), `CAPACITY : Q_1 .. Q_m` and `DEMAND_SECTION` lines `id d_1 .. d_m`; node ids 1-based. The distances are an `EDGE_WEIGHT_SECTION`, or rounded Euclidean ones from a `NODE_COORD_SECTION`, whose `EDGE_WEIGHT_TYPE` must then be `EUC_2D` or absent (`ATT`, `GEO` and the others are refused). [Edge resource rows](method.md#edge-resource-rows) take:
+  - `EDGE_LIMIT : L_1 .. L_R`: the R rows' limits, each a number >= 0 (1e17 or more is no limit).
+  - `EDGE_RESOURCE_SECTION`: per row either `r SCALE f`, the amounts f times the distance, or lines `r i j l`, edge {i, j}'s amount, every edge not listed 0. Every row needs a line: `r SCALE 0` for a row of node amounts only.
+  - `NODE_AMOUNT_SECTION`, optional: lines `id a^1 .. a^R`, one per node in order, the depot's amount counted too.
+  - `TRAVEL_COST_SCALE : c`, optional: the travel cost is c times the distance, 1 by default; `SCALE` amounts are of the distance before it.
+  - Such a file may leave out `CAPACITY` when it has no `DEMAND_SECTION`: it gets one zero-demand row with no limit.
+- **OPLib (`.oplib`)**: [OPLib](https://github.com/bcamath-ds/OPLib)'s orienteering files, read as TSPLIB. `COST_LIMIT : L` is `EDGE_LIMIT : L` with `1 SCALE 1` and a travel cost of 0 (unless `TRAVEL_COST_SCALE` says otherwise), so the objective is minus the score; `NODE_SCORE_SECTION` is read as `PROFIT_SECTION`. `COST_LIMIT` with `EDGE_LIMIT` or an `EDGE_RESOURCE_SECTION` is an error. `CPTP_OPLIB=1 uv run pytest tests/python/test_oplib.py` downloads four of them and checks their published optima.
 - **SPPCC (`.sppcc`)**: SPPRCLIB's subproblem format, read as TSPLIB with explicit weights and `NODE_WEIGHT_SECTION` profits.
 - **Benchmarks**: [`benchmarks/instances/`](https://github.com/spoorendonk/cptp/tree/main/benchmarks/instances) holds SPPRCLIB, Roberti and their `multicap/` versions with m = 2, 5 and 10.

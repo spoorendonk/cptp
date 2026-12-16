@@ -136,6 +136,56 @@ def test_load_tsplib() -> None:
     assert result.has_solution()
 
 
+def test_load_tsplib_edge_rows(tmp_path: Path) -> None:
+    """cptp.load reads EDGE_LIMIT, EDGE_RESOURCE_SECTION and NODE_AMOUNT_SECTION (#243)."""
+    # A 3 x 4 rectangle: EUC_2D distances 3 4 5 5 4 3 on edges {1,2} {1,3}
+    # {1,4} {2,3} {2,4} {3,4}.
+    path = tmp_path / "edge_rows.vrp"
+    path.write_text(
+        "NAME : edge_rows\nDIMENSION : 4\nCAPACITY : 7\n"
+        "EDGE_LIMIT : 10 4\nTRAVEL_COST_SCALE : 0.5\n"
+        "NODE_COORD_SECTION\n1 0 0\n2 3 0\n3 0 4\n4 3 4\n"
+        "DEMAND_SECTION\n1 0\n2 1\n3 1\n4 1\n"
+        "PROFIT_SECTION\n1 0\n2 5\n3 6\n4 10\n"
+        "EDGE_RESOURCE_SECTION\n1 SCALE 1\n2 1 4 2.5\n"
+        "NODE_AMOUNT_SECTION\n1 0 0\n2 0 1\n3 0 1\n4 0 1\nEOF\n"
+    )
+    prob = load(str(path))
+    assert prob.num_edge_rows == 2
+    np.testing.assert_array_equal(prob.edge_limits, [10.0, 4.0])
+    np.testing.assert_array_equal(prob.edge_costs, [1.5, 2.0, 2.5, 2.5, 2.0, 1.5])
+    np.testing.assert_array_equal(
+        prob.edge_amounts, [[3.0, 4.0, 5.0, 5.0, 4.0, 3.0], [0.0, 0.0, 2.5, 0.0, 0.0, 0.0]]
+    )
+    np.testing.assert_array_equal(prob.edge_node_amounts, [[0, 0, 0, 0], [0, 1, 1, 1]])
+
+    # Row 1 allows distance 10: one customer. Node 4 alone (cost 5, profit 10)
+    # breaks row 2 (2 x 2.5 + 1 > 4), so node 2 or 3 alone: 3 - 5 = 4 - 6 = -2.
+    model = Model()
+    model.set_problem(prob)
+    result = model.solve(OPTS)
+    assert result.status == Status.Optimal
+    assert result.objective == pytest.approx(-2.0)
+
+
+def test_load_oplib_cost_limit(tmp_path: Path) -> None:
+    """OPLib's COST_LIMIT and NODE_SCORE_SECTION load without CAPACITY (#243)."""
+    path = tmp_path / "op.oplib"
+    path.write_text(
+        "NAME : op\nTYPE : OP\nDIMENSION : 4\nCOST_LIMIT : 14\nEDGE_WEIGHT_TYPE : EUC_2D\n"
+        "NODE_COORD_SECTION\n1 0 0\n2 3 0\n3 0 4\n4 3 4\n"
+        "NODE_SCORE_SECTION\n1 0\n2 5\n3 6\n4 10\nDEPOT_SECTION\n 1\n -1\nEOF\n"
+    )
+    prob = load(str(path))
+    assert prob.num_edge_rows == 1
+    np.testing.assert_array_equal(prob.edge_costs, np.zeros(6))
+    model = Model()
+    model.set_problem(prob)
+    result = model.solve(OPTS)
+    assert result.status == Status.Optimal
+    assert result.objective == pytest.approx(-21.0)
+
+
 # ---------- Problem class ----------
 
 

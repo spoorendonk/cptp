@@ -364,6 +364,10 @@ int main(int argc, char* argv[]) try {
         if (problem.num_capacities() > 1) {
             std::cout << ", " << problem.num_capacities() << " capacity rows";
         }
+        if (problem.num_edge_rows() > 0) {
+            std::cout << ", " << problem.num_edge_rows() << " edge resource row"
+                      << (problem.num_edge_rows() > 1 ? "s" : "");
+        }
         std::cout << ")\n";
 
         cptp::Model model;
