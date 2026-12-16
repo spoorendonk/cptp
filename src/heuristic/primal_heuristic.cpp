@@ -18,6 +18,34 @@
 namespace cptp::heuristic {
 namespace detail {
 
+EdgeRowSlack::EdgeRowSlack(const Problem& prob, std::span<const int32_t> route) : prob_(&prob) {
+    auto positive = [](double a) { return a > 0.0; };
+    for (int32_t r = 0; r < prob.num_edge_rows(); ++r) {
+        const auto& row = prob.edge_row(r);
+        if (row.limit < kNoEdgeRowLimit && (std::ranges::any_of(row.edge_amounts, positive) ||
+                                            std::ranges::any_of(row.node_amounts, positive))) {
+            rows_.push_back(r);
+        }
+    }
+    if (rows_.empty()) {
+        return;
+    }
+    slack_.resize(rows_.size());
+    delta_.assign(rows_.size(), 0.0);
+    for (size_t i = 0; i < rows_.size(); ++i) {
+        slack_[i] = prob.edge_row(rows_[i]).limit;
+    }
+    for (size_t p = 0; p + 1 < route.size(); ++p) {
+        stage_edge(route[p], route[p + 1], 1.0);
+        stage_node(route[p], 1.0);  // a tour's depot once, at its start
+    }
+    if (!route.empty() && route.back() != route.front()) {
+        stage_node(route.back(), 1.0);  // a path's target
+    }
+    apply_move();
+    begin_move();
+}
+
 double tour_objective(const Problem& prob, const std::vector<int32_t>& tour) {
     double cost = 0.0;
     for (size_t i = 0; i + 1 < tour.size(); ++i) {
@@ -40,6 +68,7 @@ double tour_objective(const Problem& prob, const std::vector<int32_t>& tour) {
 void greedy_insert(const Problem& prob, std::vector<int32_t>& tour, std::vector<bool>& in_tour,
                    Residual& remaining_cap, const std::vector<int32_t>& order,
                    const std::vector<bool>& edge_active) {
+    EdgeRowSlack rows(prob, tour);
     for (int32_t c : order) {
         if (in_tour[c]) {
             continue;
@@ -49,6 +78,7 @@ void greedy_insert(const Problem& prob, std::vector<int32_t>& tour, std::vector<
         }
 
         double best_delta = std::numeric_limits<double>::max();
+        double best_share = std::numeric_limits<double>::infinity();
         size_t best_pos = 0;
 
         for (size_t pos = 1; pos < tour.size(); ++pos) {
@@ -67,19 +97,148 @@ void greedy_insert(const Problem& prob, std::vector<int32_t>& tour, std::vector<
             }
 
             double delta = cost_pc + cost_cn - cost_pn;
-            if (delta < best_delta) {
+            if (!rows.active()) {
+                if (delta < best_delta) {
+                    best_delta = delta;
+                    best_pos = pos;
+                }
+                continue;
+            }
+            // Edge rows: a position that keeps them, the cheapest, and at
+            // equal cost the one taking the least of their slack (#244).
+            rows.begin_move();
+            rows.stage_edge(prev, next, -1.0);
+            rows.stage_edge(prev, c, 1.0);
+            rows.stage_edge(c, next, 1.0);
+            rows.stage_node(c, 1.0);
+            if (!rows.move_fits(kLsEpsImprove)) {
+                continue;
+            }
+            const double share = rows.move_share();
+            if (delta < best_delta - kLsEpsTie ||
+                (delta <= best_delta + kLsEpsTie && share < best_share)) {
                 best_delta = delta;
+                best_share = share;
                 best_pos = pos;
             }
         }
 
         if (best_pos > 0) {
+            if (rows.active()) {
+                rows.begin_move();
+                rows.stage_edge(tour[best_pos - 1], tour[best_pos], -1.0);
+                rows.stage_edge(tour[best_pos - 1], c, 1.0);
+                rows.stage_edge(c, tour[best_pos], 1.0);
+                rows.stage_node(c, 1.0);
+                rows.apply_move();
+            }
             tour.insert(tour.begin() + static_cast<ptrdiff_t>(best_pos), c);
             in_tour[c] = true;
             remaining_cap.take(prob, c);
         }
     }
 }
+
+namespace {
+
+/// Node add under edge rows (#244). Of every customer that fits and every
+/// position that keeps the rows, at an objective change below -kLsEpsImprove,
+/// it adds the one with the largest gain per share of the remaining limits:
+/// the largest share it takes of an edge row's slack or of a capacity row's
+/// remaining capacity. At an equal ratio the smaller share wins, then the
+/// first found. Returns whether it added one. Unlike the plain loop it takes
+/// no add that leaves the objective as it is: that would undo a drop the
+/// local search took for room, and the two would alternate.
+bool add_best_ranked(const Problem& prob, std::vector<int32_t>& tour, std::vector<bool>& in_tour,
+                     Residual& remaining_cap, EdgeRowSlack& rows,
+                     const std::vector<bool>& edge_active) {
+    const int32_t n = prob.num_nodes();
+    const auto& g = prob.graph();
+    // Edge lookups are linear in the degree, and this scans every customer at
+    // every position: each tour edge is looked up once, and each customer's
+    // edges once, into edge_to (indexed by the other endpoint).
+    auto usable_cost = [&](int32_t e) {
+        return (e >= 0 && (edge_active.empty() || edge_active[e]))
+                   ? prob.edge_cost(e)
+                   : std::numeric_limits<double>::max();
+    };
+    std::vector<int32_t> tour_edge(tour.size(), -1);  // [pos]: edge {tour[pos-1], tour[pos]}
+    for (size_t pos = 1; pos < tour.size(); ++pos) {
+        tour_edge[pos] = find_edge(g, tour[pos - 1], tour[pos]);
+    }
+    std::vector<int32_t> edge_to(static_cast<size_t>(n), -1);
+    int32_t best_c = -1;
+    size_t best_pos = 0;
+    double best_ratio = -std::numeric_limits<double>::infinity();
+    double best_share = std::numeric_limits<double>::infinity();
+    for (int32_t c = 0; c < n; ++c) {
+        if (in_tour[c] || !remaining_cap.fits(prob, c)) {
+            continue;
+        }
+        for (int32_t e : g.incident_edges(c)) {
+            edge_to[g.other_endpoint(e, c)] = e;
+        }
+        double capacity_share = 0.0;
+        for (int32_t k = 0; k < remaining_cap.size(); ++k) {
+            const double d = prob.demand(k, c);
+            if (d > 0.0) {
+                capacity_share = std::max(
+                    capacity_share, d / std::max(remaining_cap[k], EdgeRowSlack::kShareFloor));
+            }
+        }
+        for (size_t pos = 1; pos < tour.size(); ++pos) {
+            const int32_t e_pc = edge_to[tour[pos - 1]];
+            const int32_t e_cn = edge_to[tour[pos]];
+            const double cost_pc = usable_cost(e_pc);
+            const double cost_cn = usable_cost(e_cn);
+            if (cost_pc > kBigEdgeCost || cost_cn > kBigEdgeCost) {
+                continue;
+            }
+            double cost_pn = usable_cost(tour_edge[pos]);
+            if (cost_pn > kBigEdgeCost) {
+                cost_pn = 0.0;
+            }
+            const double delta = cost_pc + cost_cn - cost_pn - prob.profit(c);
+            if (!(delta < -kLsEpsImprove)) {
+                continue;
+            }
+            rows.begin_move();
+            rows.stage_edge_id(tour_edge[pos], -1.0);
+            rows.stage_edge_id(e_pc, 1.0);
+            rows.stage_edge_id(e_cn, 1.0);
+            rows.stage_node(c, 1.0);
+            if (!rows.move_fits(kLsEpsImprove)) {
+                continue;
+            }
+            const double share = std::max(capacity_share, rows.move_share());
+            const double ratio = -delta / std::max(share, EdgeRowSlack::kShareFloor);
+            if (ratio > best_ratio || (ratio == best_ratio && share < best_share)) {
+                best_ratio = ratio;
+                best_share = share;
+                best_c = c;
+                best_pos = pos;
+            }
+        }
+        for (int32_t e : g.incident_edges(c)) {
+            edge_to[g.other_endpoint(e, c)] = -1;
+        }
+    }
+    if (best_c < 0) {
+        return false;
+    }
+    rows.begin_move();
+    rows.stage_edge(tour[best_pos - 1], tour[best_pos], -1.0);
+    rows.stage_edge(tour[best_pos - 1], best_c, 1.0);
+    rows.stage_edge(best_c, tour[best_pos], 1.0);
+    rows.stage_node(best_c, 1.0);
+    rows.apply_move();
+    tour.insert(tour.begin() + static_cast<ptrdiff_t>(best_pos), best_c);
+    in_tour[best_c] = true;
+    remaining_cap.take(prob, best_c);
+    return true;
+}
+
+}  // namespace
 
 int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bool>& in_tour,
                  Residual& remaining_cap, const std::vector<bool>& edge_active,
@@ -89,6 +248,27 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
     // tours keep at least [depot, customer, depot] (size 3),
     // paths keep at least [source, target] plus one optional customer (size 3).
     const int32_t min_drop_size = 4;
+
+    // With edge rows (#244) every move keeps them, and a move that leaves the
+    // objective as it is (a tie, as every reordering at zero travel cost)
+    // is taken when it frees room under them (EdgeRoom), so a later add fits.
+    // A tie raises the room, and every other move lowers the objective by
+    // more than kLsEpsImprove (the add too, under edge rows: add_best_ranked),
+    // so they cannot cycle. Without edge rows there are no ties and every
+    // move is the one taken before.
+    EdgeRowSlack rows(prob, tour);
+    // The staged move keeps the rows and, unless it improves, frees room;
+    // then it is applied to the slack.
+    auto take_staged = [&](bool improves) {
+        if (!rows.move_fits(kLsEpsImprove)) {
+            return false;
+        }
+        if (!improves && !rows.room_after_move().more_than(rows.room())) {
+            return false;
+        }
+        rows.apply_move();
+        return true;
+    };
 
     int iterations = 0;
     for (int iter = 0; iter < max_iter_per_start; ++iter) {
@@ -103,11 +283,25 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
                                edge_cost(prob, tour[j], tour[j + 1], edge_active);
                 double new_c = edge_cost(prob, tour[i], tour[j], edge_active) +
                                edge_cost(prob, tour[i + 1], tour[j + 1], edge_active);
-                if (new_c < old_c - kLsEpsImprove) {
-                    std::reverse(tour.begin() + i + 1, tour.begin() + j + 1);
-                    improved = true;
-                    break;
+                const bool improves = new_c < old_c - kLsEpsImprove;
+                const bool tie = rows.active() && !improves && new_c < kBigEdgeCost &&
+                                 new_c <= old_c + kLsEpsTie;
+                if (!improves && !tie) {
+                    continue;
                 }
+                if (rows.active()) {
+                    rows.begin_move();
+                    rows.stage_edge(tour[i], tour[i + 1], -1.0);
+                    rows.stage_edge(tour[j], tour[j + 1], -1.0);
+                    rows.stage_edge(tour[i], tour[j], 1.0);
+                    rows.stage_edge(tour[i + 1], tour[j + 1], 1.0);
+                    if (!take_staged(improves)) {
+                        continue;
+                    }
+                }
+                std::reverse(tour.begin() + i + 1, tour.begin() + j + 1);
+                improved = true;
+                break;
             }
         }
         if (improved) {
@@ -129,13 +323,30 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
                     double insert_add = edge_cost(prob, tour[j - 1], tour[i], edge_active) +
                                         edge_cost(prob, tour[se], tour[j], edge_active) -
                                         edge_cost(prob, tour[j - 1], tour[j], edge_active);
-                    if (insert_add - remove_save < -kLsEpsImprove) {
-                        std::vector<int32_t> seg(tour.begin() + i, tour.begin() + se + 1);
-                        tour.erase(tour.begin() + i, tour.begin() + se + 1);
-                        int32_t ins = (j > se) ? j - cl : j;
-                        tour.insert(tour.begin() + ins, seg.begin(), seg.end());
-                        improved = true;
+                    const bool improves = insert_add - remove_save < -kLsEpsImprove;
+                    const bool tie = rows.active() && !improves && insert_add < kBigEdgeCost &&
+                                     remove_save > -kBigEdgeCost &&
+                                     insert_add - remove_save <= kLsEpsTie;
+                    if (!improves && !tie) {
+                        continue;
                     }
+                    if (rows.active()) {
+                        rows.begin_move();
+                        rows.stage_edge(tour[i - 1], tour[i], -1.0);
+                        rows.stage_edge(tour[se], tour[se + 1], -1.0);
+                        rows.stage_edge(tour[i - 1], tour[se + 1], 1.0);
+                        rows.stage_edge(tour[j - 1], tour[j], -1.0);
+                        rows.stage_edge(tour[j - 1], tour[i], 1.0);
+                        rows.stage_edge(tour[se], tour[j], 1.0);
+                        if (!take_staged(improves)) {
+                            continue;
+                        }
+                    }
+                    std::vector<int32_t> seg(tour.begin() + i, tour.begin() + se + 1);
+                    tour.erase(tour.begin() + i, tour.begin() + se + 1);
+                    int32_t ins = (j > se) ? j - cl : j;
+                    tour.insert(tour.begin() + ins, seg.begin(), seg.end());
+                    improved = true;
                 }
             }
         }
@@ -174,13 +385,28 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
 
                 const double delta = (new_prev + new_next - old_prev - old_next) -
                                      (prob.profit(in) - prob.profit(out));
-                if (delta < -kLsEpsImprove) {
-                    tour[i] = in;
-                    in_tour[out] = false;
-                    in_tour[in] = true;
-                    remaining_cap.swap(prob, out, in);
-                    improved = true;
+                const bool improves = delta < -kLsEpsImprove;
+                const bool tie = rows.active() && !improves && delta <= kLsEpsTie;
+                if (!improves && !tie) {
+                    continue;
                 }
+                if (rows.active()) {
+                    rows.begin_move();
+                    rows.stage_edge(tour[i - 1], out, -1.0);
+                    rows.stage_edge(out, tour[i + 1], -1.0);
+                    rows.stage_edge(tour[i - 1], in, 1.0);
+                    rows.stage_edge(in, tour[i + 1], 1.0);
+                    rows.stage_node(out, -1.0);
+                    rows.stage_node(in, 1.0);
+                    if (!take_staged(improves)) {
+                        continue;
+                    }
+                }
+                tour[i] = in;
+                in_tour[out] = false;
+                in_tour[in] = true;
+                remaining_cap.swap(prob, out, in);
+                improved = true;
             }
         }
         if (improved) {
@@ -193,19 +419,36 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
             double save = edge_cost(prob, tour[i - 1], c, edge_active) +
                           edge_cost(prob, c, tour[i + 1], edge_active) -
                           edge_cost(prob, tour[i - 1], tour[i + 1], edge_active);
-            if (save - prob.profit(c) > kLsEpsImprove) {
-                tour.erase(tour.begin() + i);
-                in_tour[c] = false;
-                remaining_cap.give(prob, c);
-                improved = true;
+            const bool improves = save - prob.profit(c) > kLsEpsImprove;
+            const bool tie = rows.active() && !improves && save > -kBigEdgeCost &&
+                             save - prob.profit(c) >= -kLsEpsTie;
+            if (!improves && !tie) {
+                continue;
             }
+            if (rows.active()) {
+                rows.begin_move();
+                rows.stage_edge(tour[i - 1], c, -1.0);
+                rows.stage_edge(c, tour[i + 1], -1.0);
+                rows.stage_edge(tour[i - 1], tour[i + 1], 1.0);
+                rows.stage_node(c, -1.0);
+                if (!take_staged(improves)) {
+                    continue;
+                }
+            }
+            tour.erase(tour.begin() + i);
+            in_tour[c] = false;
+            remaining_cap.give(prob, c);
+            improved = true;
         }
         if (improved) {
             continue;
         }
 
         // --- Node add ---
-        for (int32_t c = 0; c < n && !improved; ++c) {
+        if (rows.active()) {
+            improved = add_best_ranked(prob, tour, in_tour, remaining_cap, rows, edge_active);
+        }
+        for (int32_t c = 0; c < n && !improved && !rows.active(); ++c) {
             if (in_tour[c]) {
                 continue;
             }
@@ -273,7 +516,8 @@ bool init_seed_state(const Problem& prob, std::span<const int32_t> tour, std::ve
             remaining_cap.take(prob, v);
         }
     }
-    return remaining_cap.at_least(-kLsEpsImprove);
+    return remaining_cap.at_least(-kLsEpsImprove) &&
+           EdgeRowSlack(prob, tour).feasible(kLsEpsImprove);
 }
 
 bool perturb_swap_kick(const Problem& prob, std::vector<int32_t>& tour, std::vector<bool>& in_tour,
@@ -312,6 +556,7 @@ bool perturb_swap_kick(const Problem& prob, std::vector<int32_t>& tour, std::vec
         return false;
     }
 
+    EdgeRowSlack rows(prob, tour);
     for (int32_t trial = 0; trial < kKickTrials; ++trial) {
         const uint64_t key =
             deterministic_kick_key(start_index, round_index, trial, 0xd1b54a32d192ed03ull);
@@ -329,6 +574,18 @@ bool perturb_swap_kick(const Problem& prob, std::vector<int32_t>& tour, std::vec
         const double c2 = edge_cost(prob, in, tour[pos + 1], edge_active);
         if (c1 > kBigEdgeCost || c2 > kBigEdgeCost) {
             continue;
+        }
+        if (rows.active()) {
+            rows.begin_move();
+            rows.stage_edge(tour[pos - 1], out, -1.0);
+            rows.stage_edge(out, tour[pos + 1], -1.0);
+            rows.stage_edge(tour[pos - 1], in, 1.0);
+            rows.stage_edge(in, tour[pos + 1], 1.0);
+            rows.stage_node(out, -1.0);
+            rows.stage_node(in, 1.0);
+            if (!rows.move_fits(kLsEpsImprove)) {
+                continue;
+            }
         }
 
         tour[pos] = in;
@@ -364,6 +621,9 @@ bool perturb_relocate_kick(const Problem& prob, std::vector<int32_t>& tour,
         const int32_t ins = (to > from) ? to - 1 : to;
         moved.insert(moved.begin() + ins, node);
         if (!seed_uses_active_edges(prob, moved, edge_active)) {
+            continue;
+        }
+        if (!EdgeRowSlack(prob, moved).feasible(kLsEpsImprove)) {
             continue;
         }
 
@@ -409,6 +669,19 @@ std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
     int32_t min_construction_size = 2;
 
     while (static_cast<int32_t>(tour.size()) <= min_construction_size && !customers.empty()) {
+        // Only positions that keep the edge rows (#244); every one without.
+        EdgeRowSlack rows(prob, tour);
+        auto keeps_rows = [&](size_t pos, int32_t c) {
+            if (!rows.active()) {
+                return true;
+            }
+            rows.begin_move();
+            rows.stage_edge(tour[pos], tour[pos + 1], -1.0);
+            rows.stage_edge(tour[pos], c, 1.0);
+            rows.stage_edge(c, tour[pos + 1], 1.0);
+            rows.stage_node(c, 1.0);
+            return rows.move_fits(kLsEpsImprove);
+        };
         double bd = std::numeric_limits<double>::max();
         int32_t bn = -1;
         for (int32_t c : customers) {
@@ -420,6 +693,9 @@ std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
             }
             double best_delta = std::numeric_limits<double>::max();
             for (size_t pos = 0; pos + 1 < tour.size(); ++pos) {
+                if (!keeps_rows(pos, c)) {
+                    continue;
+                }
                 double delta = edge_cost(prob, tour[pos], c, edge_active) +
                                edge_cost(prob, c, tour[pos + 1], edge_active) -
                                edge_cost(prob, tour[pos], tour[pos + 1], edge_active) -
@@ -437,6 +713,9 @@ std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
         size_t best_pos = 1;
         double best_delta = std::numeric_limits<double>::max();
         for (size_t pos = 0; pos + 1 < tour.size(); ++pos) {
+            if (!keeps_rows(pos, bn)) {
+                continue;
+            }
             double delta = edge_cost(prob, tour[pos], bn, edge_active) +
                            edge_cost(prob, bn, tour[pos + 1], edge_active) -
                            edge_cost(prob, tour[pos], tour[pos + 1], edge_active);
@@ -454,8 +733,14 @@ std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
         local_search(prob, tour, in_tour, remaining_cap, edge_active);
     }
 
-    double obj = (static_cast<int32_t>(tour.size()) >= min_valid_size) ? tour_objective(prob, tour)
-                                                                       : kNoSolution;
+    // The start [source, target] of a path, when nothing that fits came in
+    // (as under edge rows, #244), may have no edge or break an edge row: it
+    // is then no solution.
+    double obj =
+        (static_cast<int32_t>(tour.size()) >= min_valid_size &&
+         seed_uses_active_edges(prob, tour) && EdgeRowSlack(prob, tour).feasible(kLsEpsImprove))
+            ? tour_objective(prob, tour)
+            : kNoSolution;
     return {std::move(tour), obj};
 }
 
@@ -487,6 +772,9 @@ std::vector<int32_t> fallback_feasible(const Problem& prob, const std::vector<bo
                 continue;
             }
             const std::vector<int32_t> cand = {source, c, source};
+            if (!EdgeRowSlack(prob, cand).feasible(kLsEpsImprove)) {
+                continue;
+            }
             const double obj = tour_objective(prob, cand);
             if (obj < best_obj) {
                 best_obj = obj;
@@ -500,7 +788,8 @@ std::vector<int32_t> fallback_feasible(const Problem& prob, const std::vector<bo
     }
 
     const double direct = edge_cost(prob, source, target, edge_active);
-    if (direct <= kBig) {
+    if (direct <= kBig &&
+        EdgeRowSlack(prob, std::vector<int32_t>{source, target}).feasible(kLsEpsImprove)) {
         return {source, target};
     }
 
@@ -519,6 +808,9 @@ std::vector<int32_t> fallback_feasible(const Problem& prob, const std::vector<bo
             continue;
         }
         const std::vector<int32_t> cand = {source, c, target};
+        if (!EdgeRowSlack(prob, cand).feasible(kLsEpsImprove)) {
+            continue;
+        }
         const double obj = tour_objective(prob, cand);
         if (obj < best_obj) {
             best_obj = obj;
@@ -569,6 +861,9 @@ std::vector<TourCandidate> enumerate_small_seed_candidates(const Problem& prob,
             return;
         }
         if (!seed_uses_active_edges(prob, seed, edge_active)) {
+            return;
+        }
+        if (!EdgeRowSlack(prob, seed).feasible(kLsEpsImprove)) {
             return;
         }
         candidates.push_back(TourCandidate{.tour = std::move(seed), .objective = kNoSolution});
@@ -680,6 +975,10 @@ void validate_tour_or_throw(const Problem& prob, std::span<const int32_t> tour) 
         if (used > prob.capacity(k) + kLsEpsImprove) {
             throw std::runtime_error("Heuristic produced invalid route: capacity violation");
         }
+    }
+    // The heuristics keep the edge resource rows (#244).
+    if (!prob.satisfies_edge_rows(x_values, y_values)) {
+        throw std::runtime_error("Heuristic produced invalid route: edge resource row violation");
     }
 
     // Reuse the solver's incumbent SEC validator for consistency.

@@ -103,11 +103,6 @@ private:
     std::vector<double> rem_;
 };
 
-struct TourCandidate {
-    std::vector<int32_t> tour;
-    double objective = kNoSolution;
-};
-
 /// Find edge index between u and v, or -1 if not found.
 /// When edge_active is non-empty, inactive edges return -1.
 inline int32_t find_edge(const Graph& g, int32_t u, int32_t v,
@@ -128,6 +123,130 @@ inline double edge_cost(const Problem& prob, int32_t u, int32_t v,
     int32_t e = find_edge(prob.graph(), u, v, edge_active);
     return (e >= 0) ? prob.edge_cost(e) : std::numeric_limits<double>::max();
 }
+
+/// How much room a route leaves under the edge resource rows: the tightest
+/// row's relative slack s_r / L_r, then the sum of them. More room is better.
+struct EdgeRoom {
+    double tightest = 0.0;
+    double total = 0.0;
+
+    /// Strictly more room than other, by more than kRoomEps in the tightest
+    /// row or, the tightest within it, in the sum.
+    [[nodiscard]] bool more_than(const EdgeRoom& other) const {
+        constexpr double kRoomEps = 1e-9;
+        if (tightest > other.tightest + kRoomEps) {
+            return true;
+        }
+        return tightest >= other.tightest - kRoomEps && total > other.total + kRoomEps;
+    }
+};
+
+/// Slack of every limited edge resource row of a route (#244): s_r = L_r minus
+/// the row's amounts along the route's edges, a tour's depot edge used twice
+/// counting twice, and at its nodes. A move is staged, edge by edge and node by
+/// node, then tested and applied. Rows without a limit or without a positive
+/// amount are left out; without any row left the slack is inactive, every
+/// test holds and the heuristics do what they do without edge rows.
+class EdgeRowSlack {
+public:
+    EdgeRowSlack() = default;
+
+    /// The slack of route, a node sequence from source to target. Consecutive
+    /// nodes without an edge between them count nothing, as the
+    /// construction's start [source, target] of a path without that edge.
+    EdgeRowSlack(const Problem& prob, std::span<const int32_t> route);
+
+    [[nodiscard]] bool active() const { return !rows_.empty(); }
+
+    /// Every row has s_r >= -eps.
+    [[nodiscard]] bool feasible(double eps) const {
+        return std::ranges::all_of(slack_, [eps](double s) { return s >= -eps; });
+    }
+
+    /// Starts staging a move: no change on any row yet.
+    void begin_move() { std::ranges::fill(delta_, 0.0); }
+
+    /// Stages the edge between u and v as taken out (sign -1) or put in (+1);
+    /// no change when there is no edge between them.
+    void stage_edge(int32_t u, int32_t v, double sign) {
+        stage_edge_id(find_edge(prob_->graph(), u, v), sign);
+    }
+
+    /// Stages edge e as taken out (sign -1) or put in (+1); no change for -1.
+    void stage_edge_id(int32_t e, double sign) {
+        if (e < 0) {
+            return;
+        }
+        for (size_t i = 0; i < rows_.size(); ++i) {
+            delta_[i] += sign * prob_->edge_row(rows_[i]).edge_amounts[e];
+        }
+    }
+
+    /// Stages node v as taken out (sign -1) or put in (+1).
+    void stage_node(int32_t v, double sign) {
+        for (size_t i = 0; i < rows_.size(); ++i) {
+            delta_[i] += sign * prob_->edge_row(rows_[i]).node_amounts[v];
+        }
+    }
+
+    /// After the staged move every row has s_r >= -eps.
+    [[nodiscard]] bool move_fits(double eps) const {
+        for (size_t i = 0; i < rows_.size(); ++i) {
+            if (slack_[i] - delta_[i] < -eps) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void apply_move() {
+        for (size_t i = 0; i < rows_.size(); ++i) {
+            slack_[i] -= delta_[i];
+        }
+    }
+
+    [[nodiscard]] EdgeRoom room() const { return room_of(false); }
+    [[nodiscard]] EdgeRoom room_after_move() const { return room_of(true); }
+
+    /// The largest share of a row's remaining slack the staged move takes:
+    /// max_r delta_r / s_r over the rows it loads (delta_r > 0), 0 if none.
+    [[nodiscard]] double move_share() const {
+        double share = 0.0;
+        for (size_t i = 0; i < rows_.size(); ++i) {
+            if (delta_[i] > 0.0) {
+                share = std::max(share, delta_[i] / std::max(slack_[i], kShareFloor));
+            }
+        }
+        return share;
+    }
+
+    /// Floor of the slack a share divides by, so a row at no slack gives a
+    /// large share, not a division by zero.
+    static constexpr double kShareFloor = 1e-12;
+
+private:
+    [[nodiscard]] EdgeRoom room_of(bool after_move) const {
+        EdgeRoom room{.tightest = std::numeric_limits<double>::infinity(), .total = 0.0};
+        for (size_t i = 0; i < rows_.size(); ++i) {
+            const double s = after_move ? slack_[i] - delta_[i] : slack_[i];
+            const double limit = prob_->edge_row(rows_[i]).limit;
+            const double rel = limit > 0.0 ? s / limit : s;
+            room.tightest = std::min(room.tightest, rel);
+            room.total += rel;
+        }
+        return room;
+    }
+
+    const Problem* prob_ = nullptr;
+    std::vector<int32_t> rows_;  // the rows kept, indices into prob_->edge_rows()
+    std::vector<double> slack_;  // s_r, one per kept row
+    std::vector<double> delta_;  // the staged move's load change, one per kept row
+};
+
+struct TourCandidate {
+    std::vector<int32_t> tour;
+    double objective = kNoSolution;
+};
 
 /// Compute tour/path objective: sum(edge costs) - sum(profits).
 double tour_objective(const Problem& prob, const std::vector<int32_t>& tour);

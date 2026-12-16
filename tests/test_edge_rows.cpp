@@ -356,11 +356,11 @@ TEST_CASE("Edge rows: the optimum equals brute force on random graphs", "[edge_r
     REQUIRE(binding * 2 > cases);
 }
 
-// A warm start that breaks an edge row is never reported (#242): the
-// construction and local search ignore the edge rows, and on tiny4 their best
-// tour is the optimum 0-1-2-0, which the edge row forbids. mip_max_nodes 0
-// stops HiGHS before its root LP, so a warm start would be all there is.
-TEST_CASE("Edge rows: a warm start that breaks one is not reported", "[edge_rows][model]") {
+// The construction and local search keep the edge rows (#244): on tiny4 their
+// best tour without the row is the optimum 0-1-2-0, which the row forbids;
+// with it they find the optimum left, 0-1-3-0. mip_max_nodes 0 stops HiGHS
+// before its root LP, so the warm start is all there is.
+TEST_CASE("Edge rows: the warm start keeps them", "[edge_rows][model]") {
     cptp::Model model;
     set_tiny(model);
     model.add_edge_resource(kForbid12, 0.0);
@@ -381,12 +381,13 @@ TEST_CASE("Edge rows: a warm start that breaks one is not reported", "[edge_rows
         } redirect{std::cout.rdbuf(log.rdbuf())};
         r = model.solve(limited);
     }
-    // The setup: the heuristics' tour broke the row and was dropped.
-    REQUIRE(log.str().contains("breaks an edge resource row: dropped"));
-    REQUIRE_FALSE(log.str().contains("reporting the warm start"));
+    INFO(log.str());
+    REQUIRE(log.str().contains("ub=-1"));  // HiGHS takes the warm start as its incumbent
     REQUIRE(r.nodes == 0);
-    REQUIRE_FALSE(r.has_solution());
-    REQUIRE(r.tour.empty());
+    REQUIRE(r.has_solution());
+    REQUIRE_THAT(r.objective, WithinAbs(-1.0, 1e-6));
+    const Route got = result_route(model.problem(), r);
+    REQUIRE(row_activity(model.problem().edge_row(0), got) == 0.0);
 
     // Solved through, the row holds at the optimum.
     const auto full = model.solve(
@@ -396,15 +397,15 @@ TEST_CASE("Edge rows: a warm start that breaks one is not reported", "[edge_rows
     REQUIRE(full.tour == std::vector<int32_t>{0, 1, 3, 0});
 }
 
-// The LP-guided heuristic ignores the edge rows, so its tours that break one are
-// dropped in the callback, never offered to HiGHS (#242). On B-n52-k7-15, a
-// row capping the tour at 6 edges (5 customers) is broken by the heuristic's
-// capacity-bound tours. As in test_model.cpp's #197 test, a weak root makes
-// the search branch and a node interval of 1 calls the heuristic before
+// The LP-guided heuristic keeps the edge rows (#244), so the tours it offers
+// HiGHS hold them (one that broke a row would throw in tour_to_solution). On
+// B-n52-k7-15, a row caps the tour at 8 edges (7 customers): before #244 its
+// one tour below HiGHS's incumbent broke the row and was dropped; now it
+// offers one that holds it. As in test_model.cpp's #197 test, a weak root
+// makes the search branch and a node interval of 1 calls the heuristic before
 // every dive; heu_ws false leaves no warm start.
-TEST_CASE("Edge rows: the LP-guided heuristic's tours that break one are dropped",
-          "[edge_rows][model]") {
-    constexpr double kMaxEdges = 6.0;
+TEST_CASE("Edge rows: the LP-guided heuristic's tours keep them", "[edge_rows][model]") {
+    constexpr double kMaxEdges = 8.0;
     cptp::Problem prob = cptp::io::load("benchmarks/instances/spprclib/B-n52-k7-15.sppcc");
     std::vector<cptp::Edge> edges;
     const auto& g = prob.graph();
@@ -441,15 +442,15 @@ TEST_CASE("Edge rows: the LP-guided heuristic's tours that break one are dropped
     }
     const std::string text = log.str();
     INFO(text);
-    const std::regex line(R"(edge_row_drops=(\d+))");
+    const std::regex line(R"(Heuristic:  calls=(\d+) .* solutions=(\d+))");
     std::smatch m;
     REQUIRE(std::regex_search(text, m, line));
     REQUIRE(std::stoll(m[1].str()) > 0);
+    REQUIRE(std::stoll(m[2].str()) > 0);
 
-    // Whatever HiGHS reports holds the row (the edges traversed).
-    if (r.has_solution()) {
-        REQUIRE(static_cast<double>(r.tour.size() - 1) <= kMaxEdges);
-    }
+    // What HiGHS reports holds the row (the edges traversed).
+    REQUIRE(r.has_solution());
+    REQUIRE(static_cast<double>(r.tour.size() - 1) <= kMaxEdges);
 }
 
 // extract_result reports a warm start HiGHS never took only if it satisfies
@@ -485,7 +486,8 @@ TEST_CASE("HiGHSBridge: a warm start that breaks an edge row is not reported", "
         start[m + i] = 1.0;
     }
     bridge.complete_solution(start);
-    REQUIRE(bridge.satisfies_edge_rows(start) == !forbid);
+    REQUIRE(prob.satisfies_edge_rows(std::span<const double>(start).subspan(0, m),
+                                     std::span<const double>(start).subspan(m, 4)) == !forbid);
     bridge.set_warm_start_solution(start);
 
     REQUIRE(highs.run() == HighsStatus::kWarning);  // the node limit

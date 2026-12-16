@@ -1294,19 +1294,14 @@ void HiGHSBridge::install_heuristic_callback() {
             // it; and at or below the cutoff, since HiGHS takes a tour above
             // it all the same (addIncumbent compares with its upper_bound,
             // which starts at infinity, not with the cutoff) (#196). The
-            // heuristic ignores the edge resource rows, so a tour that breaks
-            // one is not offered (#242).
+            // heuristic keeps the edge resource rows (#244).
             if (!result.col_values.empty() &&
                 result.objective < data_out->objective_function_value - 1e-6 &&
                 within_cutoff(result.objective)) {
-                if (satisfies_edge_rows(result.col_values)) {
-                    data_in->user_has_solution = true;
-                    complete_solution(result.col_values);
-                    data_in->user_solution = std::move(result.col_values);
-                    stats->heuristic_solutions++;
-                } else {
-                    stats->heuristic_edge_row_drops++;
-                }
+                data_in->user_has_solution = true;
+                complete_solution(result.col_values);
+                data_in->user_solution = std::move(result.col_values);
+                stats->heuristic_solutions++;
             }
             {
                 const auto heuristic_t1 = std::chrono::steady_clock::now();
@@ -1631,11 +1626,9 @@ SolveResult HiGHSBridge::extract_result() const {
     // Print heuristic callback statistics for evaluation.
     if (heuristic_callback_ || stats_->heuristic_calls > 0) {
         const auto& s = *stats_;
-        logger_.log(
-            "Heuristic:  calls={}  with_incumbent={}  solutions={}  time={:.3f}s  "
-            "edge_row_drops={}",
-            s.heuristic_calls, s.heuristic_incumbent_calls, s.heuristic_solutions,
-            s.heuristic_time_seconds, s.heuristic_edge_row_drops);
+        logger_.log("Heuristic:  calls={}  with_incumbent={}  solutions={}  time={:.3f}s",
+                    s.heuristic_calls, s.heuristic_incumbent_calls, s.heuristic_solutions,
+                    s.heuristic_time_seconds);
     }
 
     // Attach separator statistics

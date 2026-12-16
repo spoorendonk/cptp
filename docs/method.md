@@ -420,6 +420,6 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 $$ \sum_{e \in E} l^r_e x_e + \sum_{i \in V} a^r_i y_i \le L_r, \qquad r = 1, \dots, R $$
 
 - **Formulation:** one row each with $L_r < 10^{17}$ and an amount above 0. A tour's depot edge, $x_e = 2$, counts twice; $y_0 = 1$, so $a^r_0$ always counts.
-- **Nothing else uses them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid.
-- **Heuristics:** the warm-start and LP-guided heuristics ignore the rows too, and a tour of theirs that breaks one is dropped, never offered to HiGHS ([#244](https://github.com/spoorendonk/cptp/issues/244) is to make them respect the rows).
+- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid.
+- **Heuristics:** every move of the warm-start and LP-guided heuristics keeps every row. A move that leaves the objective as it is, as every reordering at zero travel cost, is taken when it frees room under the rows (the tightest row's slack relative to its limit, then their sum); insertion breaks cost ties by the smaller share of the remaining limits, and the local search adds the customer with the largest gain per share.
 - **R = 0** (the default) gives the model without them.
