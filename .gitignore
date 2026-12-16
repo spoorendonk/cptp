@@ -8,6 +8,8 @@ benchmarks/__pycache__/
 benchmarks/.pathwyse/
 benchmarks/results/
 benchmarks/logs/
+# convert_drone.py's output: its source states no licence (#245).
+benchmarks/instances/drone/
 benchmarks/*.bak
 .venv/
 .pytest_cache/
