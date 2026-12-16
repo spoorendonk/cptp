@@ -85,6 +85,10 @@ struct CutFamilyFlags {
     bool enable_comb = false;
     bool enable_rglm = false;
     bool enable_spi = false;
+    // Cycle cover and path inequalities of the edge resource rows (#249).
+    // Off until measured.
+    bool enable_cycle_cover = false;
+    bool enable_path_ineq = false;
     // RCI and RGLM also separate on the surrogate row of all bounded rows
     // (#112), next to the capacity rows. Off until measured (#113).
     bool capacity_cut_surrogate = false;
@@ -119,7 +123,7 @@ struct CutFamilyFlags {
 private:
     using Flag = bool CutFamilyFlags::*;
     using Entry = std::pair<std::string_view, Flag>;
-    static std::array<Entry, 8> flags() {
+    static std::array<Entry, 10> flags() {
         return std::to_array<Entry>({
             {"enable_sec", &CutFamilyFlags::enable_sec},
             {"enable_rci", &CutFamilyFlags::enable_rci},
@@ -127,6 +131,8 @@ private:
             {"enable_comb", &CutFamilyFlags::enable_comb},
             {"enable_rglm", &CutFamilyFlags::enable_rglm},
             {"enable_spi", &CutFamilyFlags::enable_spi},
+            {"enable_cycle_cover", &CutFamilyFlags::enable_cycle_cover},
+            {"enable_path_ineq", &CutFamilyFlags::enable_path_ineq},
             {"capacity_cut_surrogate", &CutFamilyFlags::capacity_cut_surrogate},
             {"multistar_largest_side", &CutFamilyFlags::multistar_largest_side},
         });

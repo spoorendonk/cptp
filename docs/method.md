@@ -15,6 +15,8 @@ bookkeeping, which are in the source.
 | [Rounded GLM](#rounded-glm) | `enable_rglm` | `false` | bool |
 | [Comb](#comb) | `enable_comb` | `false` | bool |
 | [Shortest-path inequalities](#shortest-path-inequalities) | `enable_spi` | `false` | bool |
+| [Cycle cover](#cycle-cover) | `enable_cycle_cover` | `false` | bool |
+| [Path inequalities](#path-inequalities) | `enable_path_ineq` | `false` | bool |
 | [Labeling bounds](#labeling-bounds) | `labeling_elim_bounds` | `true` | bool |
 | [All-pairs bounds](#labeling-bounds) | `all_pairs_bounds` | `false` | bool |
 | [2-cycle elimination](#labeling-bounds) | `labeling_2cycle` | `false` | bool |
@@ -202,6 +204,52 @@ $N_{seed}$: `spi_max_seeds` (50); $N_{grow}$: `spi_max_grow_candidates` (40); $N
 - LB is exact Held–Karp dynamic programming, $O(2^{|S|} |S|^2)$.
 - SPI need `all_pairs_bounds true`.
 - A variant of García's (2009) node-incompatibility inequalities, rooted in the shortest-path bounds of Aneja et al. (1983); the Held–Karp bound is cptp's own.
+
+## Cycle cover
+
+Cuts of an [edge resource row](#edge-resource-rows) $l^\top x + a^\top y \le
+L$, with $\mathrm{amt}(F) = l(F) + a(V(F))$, for a path $P = (i_1, \dots,
+i_k)$ off the terminals closed through them into $C$:
+
+$$ \mathrm{amt}(C) > L \;\Longrightarrow\; x(C) - y(V(P)) \le 0 $$
+
+- **Tour:** $C = 0, P, 0$, $k \ge 2$. When the 2-node tour $0 - i_1 - 0$ or $0 - i_k - 0$ fits the row, which the cut would cut off ($x(C) = 2$), it is $x(C) - y(V(P) \setminus \{h\}) \le 1$ instead, $h$ the node of $P$ with the largest $y_h$ other than an end whose 2-node tour fits, or no cut when there is none.
+- **s–t path:** $C = s, P, t$, $k \ge 1$: the tour cut on the tour plus the edge $\{t, s\}$.
+- Kobeaga, Merino and Lozano (2024, eq. 10), after Fischetti, Salazar González and Toth (1998). Only cycles through the depot: without it, the cut is a weakened subtour elimination. The 2-node tours and the s–t paths are cptp's.
+
+## Path inequalities
+
+For the same row and $P$, $k \ge 2$:
+
+$$ x(P) - y(V(P) \setminus \{i_1, i_k\}) - \sum_{v \in W(P)} x_{i_k v} \le 0 $$
+
+$$ W(P) = \{ v \notin V(P) : \mathrm{amt}(P) + l_{i_k v} - a_{i_1} + \min(\delta(v, t) + \delta(s, i_1),\, \delta(v, s) + \delta(t, i_1))\,(-\,a_0) \le L \} $$
+
+the least amount of a route that runs $P$ and leaves $i_k$ for $v$; $\delta(u,
+w)$ is the least $\mathrm{amt}(\pi)$ over $u$–$w$ paths $\pi$, both ends
+counted, and $-a_0$ is for a tour. The sum runs over every edge at $i_k$, not
+only the support.
+
+- Kobeaga et al. (2024, eqs. 12–13), after Fischetti et al. (1998), with $y_{i_1} + y_{i_k}$ for their $y_1 + y_k$, which a tour that avoids $P$ violates.
+- $\delta$ replaces their $d_{1 i_1} + d(P) + d_{i_k v} + d_{v 1}$, a lower bound only under the triangle inequality and without node amounts; on a complete metric graph without them, it is theirs.
+
+```{pcode}
+\begin{algorithm}
+\caption{Cycle cover and path inequalities}
+\begin{algorithmic}
+\For{each node $i \notin \{s, t\}$ with $y_i > \varepsilon$}
+  \State $P \gets (i)$; while some edge $\{u, w\}$ from $P$'s end $u$ to $w \notin P \cup \{s, t\}$ has $x > \varepsilon$, append the $w$ of the largest
+  \For{each row with $L < 10^{17}$}
+    \State evaluate the cut on each prefix of $P$ (an s–t path: both ways)
+    \State add the most violated if violated by $> \varepsilon$ and new
+  \EndFor
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+```
+
+- The two families run separately, each from its own greedy paths; $\delta$ is computed once per row.
+- The separation is cptp's own heuristic: Fischetti et al. (1998), which separates both, could not be read.
 
 ## Labeling bounds
 
@@ -413,13 +461,13 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 | Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row |
 | Join of labeling halves, LP-guided tie-break, cluster seeds | row 1 |
 | Demand and cluster hyperplanes | row 1 and each bounded row with $Q_k > 0$, each only when its demands off $s$ are integer |
-| Subtour elimination, comb | none |
+| Subtour elimination, comb, cycle cover, path inequalities | none |
 
 ## Edge resource rows
 
 $$ \sum_{e \in E} l^r_e x_e + \sum_{i \in V} a^r_i y_i \le L_r, \qquad r = 1, \dots, R $$
 
 - **Formulation:** one row each with $L_r < 10^{17}$ and an amount above 0. A tour's depot edge, $x_e = 2$, counts twice; $y_0 = 1$, so $a^r_0$ always counts.
-- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid.
+- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid. The exceptions are the optional [cycle cover](#cycle-cover) and [path inequalities](#path-inequalities), which cut on each row with $L_r < 10^{17}$.
 - **Heuristics:** every move of the warm-start and LP-guided heuristics keeps every row. A move that leaves the objective as it is, as every reordering at zero travel cost, is taken when it frees room under the rows (the tightest row's slack relative to its limit, then their sum); insertion breaks cost ties by the smaller share of the remaining limits, and the local search adds the customer with the largest gain per share.
 - **R = 0** (the default) gives the model without them.

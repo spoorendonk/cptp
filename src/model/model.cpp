@@ -25,6 +25,7 @@
 #include "mip/HighsUserSeparator.h"
 #include "preprocess/edge_elimination.h"
 #include "sep/comb_separator.h"
+#include "sep/edge_row_cuts.h"
 #include "sep/multistar_separator.h"
 #include "sep/rci_separator.h"
 #include "sep/rglm_separator.h"
@@ -1156,6 +1157,12 @@ SolveResult Model::solve(const SolverOptions& options) {
         spi->set_max_seeds(spi_max_seeds);
         spi->set_max_grow_candidates(spi_max_grow_candidates);
         bridge.add_separator(std::move(spi));
+    }
+    if (cut_flags.enable_cycle_cover) {
+        bridge.add_separator(std::make_unique<sep::CycleCoverSeparator>(problem_));
+    }
+    if (cut_flags.enable_path_ineq) {
+        bridge.add_separator(std::make_unique<sep::PathInequalitySeparator>(problem_));
     }
 
     // Hyperplane branching through auxiliary integer columns, which HiGHS

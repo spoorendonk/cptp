@@ -24,6 +24,7 @@ add_library(cptp
     src/sep/comb_separator.cpp
     src/sep/rglm_separator.cpp
     src/sep/spi_separator.cpp
+    src/sep/edge_row_cuts.cpp
     src/sep/separation_oracle.cpp
     src/sep/cut_cleanup.cpp
     src/preprocess/bound_propagator.cpp
@@ -137,6 +138,7 @@ if(CPTP_BUILD_TESTS)
 
     # HiGHS integration tests (only solver-dependent tests)
     add_executable(cptp_tests
+        tests/test_edge_row_cuts.cpp
         tests/test_edge_rows.cpp
         tests/test_heuristic_edge_rows.cpp
         tests/test_hyperplane.cpp

@@ -51,7 +51,7 @@ $$
 
 1. **Formulation.** The model above goes to HiGHS without its connectivity constraints, which are separated as cuts.
 2. **Cuts** in HiGHS's callbacks, as in Jepsen et al.: subtour elimination (Gomory–Hu trees), comb, and per capacity row rounded capacity, multistar/GLM and rounded GLM.
-   Also shortest-path inequalities after García (2009), with our own Held–Karp bound. Comb, rounded GLM and shortest-path inequalities are off by default.
+   Also shortest-path inequalities after García (2009), with our own Held–Karp bound, and cycle cover and path inequalities of the edge resource rows after Kobeaga, Merino and Lozano (2024). Comb, rounded GLM, shortest-path, cycle cover and path inequalities are off by default.
 3. **Bounds.** A capacity-aware labeling bounds paths from the source and to the target; edges and nodes that cannot beat the incumbent are eliminated.
 4. **Propagation** in the tree: sweep, chain and reduced-cost fixing.
 5. **Primal heuristics**: construction and iterated local search before the solve, and an LP-guided search on reduced graphs in the tree.

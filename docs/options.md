@@ -106,6 +106,10 @@ Separation (per cut family):
   --enable_multistar true/false            Multistar (default true)
   --enable_comb true/false                 Comb (default false)
   --enable_rglm true/false                 RGLM (default false)
+  --enable_cycle_cover true/false          Cycle cover cuts of the edge resource rows
+                                           (default false)
+  --enable_path_ineq true/false            Path inequalities of the edge resource rows
+                                           (default false)
   --capacity_cut_rows all|most_violated|first
                                            Capacity rows RCI, multistar and RGLM cuts come from (default all:
                                            every row with 0 < Q < 1e17; most_violated: per set, the
