@@ -1,5 +1,6 @@
 // Edge resource rows sum_e l^r_e x_e + sum_i a^r_i y_i <= L_r (#242).
 
+#include "core/io.h"
 #include "core/problem.h"
 #include "Highs.h"
 #include "model/highs_bridge.h"
@@ -14,6 +15,7 @@
 #include <iostream>
 #include <limits>
 #include <random>
+#include <regex>
 #include <span>
 #include <sstream>
 #include <stdexcept>
@@ -383,6 +385,62 @@ TEST_CASE("Edge rows: a warm start that breaks one is not reported", "[edge_rows
     REQUIRE(full.is_optimal());
     REQUIRE_THAT(full.objective, WithinAbs(-1.0, 1e-6));
     REQUIRE(full.tour == std::vector<int32_t>{0, 1, 3, 0});
+}
+
+// The LP-guided heuristic ignores the edge rows, so its tours that break one are
+// dropped in the callback, never offered to HiGHS (#242). On B-n52-k7-15, a
+// row capping the tour at 6 edges (5 customers) is broken by the heuristic's
+// capacity-bound tours. As in test_model.cpp's #197 test, a weak root makes
+// the search branch and a node interval of 1 calls the heuristic before
+// every dive; heu_ws false leaves no warm start.
+TEST_CASE("Edge rows: the LP-guided heuristic's tours that break one are dropped",
+          "[edge_rows][model]") {
+    constexpr double kMaxEdges = 6.0;
+    cptp::Problem prob = cptp::io::load("benchmarks/instances/spprclib/B-n52-k7-15.sppcc");
+    std::vector<cptp::Edge> edges;
+    const auto& g = prob.graph();
+    for (auto e : g.edges()) {
+        edges.push_back({g.edge_source(e), g.edge_target(e)});
+    }
+    // Copies first: build() replaces the vectors these refer to.
+    auto edge_costs = prob.edge_costs();
+    auto profits = prob.profits();
+    auto demand_rows = prob.demand_rows();
+    auto capacities = prob.capacities();
+    prob.build(prob.num_nodes(), edges, std::move(edge_costs), std::move(profits),
+               std::move(demand_rows), std::move(capacities), prob.source(), prob.target(),
+               {{std::vector<double>(edges.size(), 1.0), {}, kMaxEdges}});
+
+    cptp::Model model;
+    model.set_problem(std::move(prob));
+
+    std::ostringstream log;
+    cptp::SolveResult r;
+    {
+        struct CoutRedirect {
+            std::streambuf* old;
+            ~CoutRedirect() { std::cout.rdbuf(old); }
+        } redirect{std::cout.rdbuf(log.rdbuf())};
+        r = model.solve({{"output_flag", "true"},
+                         {"time_limit", "60"},
+                         {"threads", "1"},
+                         {"random_seed", "0"},
+                         {"mip_max_nodes", "300"},
+                         {"root_sepa_rounds", "1"},
+                         {"heu_lpg_node_interval", "1"},
+                         {"heu_ws", "false"}});
+    }
+    const std::string text = log.str();
+    INFO(text);
+    const std::regex line(R"(edge_row_drops=(\d+))");
+    std::smatch m;
+    REQUIRE(std::regex_search(text, m, line));
+    REQUIRE(std::stoll(m[1].str()) > 0);
+
+    // Whatever HiGHS reports holds the row (the edges traversed).
+    if (r.has_solution()) {
+        REQUIRE(static_cast<double>(r.tour.size() - 1) <= kMaxEdges);
+    }
 }
 
 // extract_result reports a warm start HiGHS never took only if it satisfies

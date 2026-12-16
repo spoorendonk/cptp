@@ -44,7 +44,8 @@ model = cptp.Model()
 model.set_problem(cptp.load("path/to/instance.txt"))
 result = model.solve([("time_limit", "60")])
 
-# Edge resource rows: sum_e l_e x_e + sum_i a_i y_i <= L, one call per row
+# Edge resource rows: sum_e l_e x_e + sum_i a_i y_i <= L, one call per row, on a
+# model built with its setters (set_graph, ...), not with set_problem
 model.add_edge_resource(edge_amounts, limit, node_amounts)  # node_amounts optional
 # or in solve: l (R, edges), lim (R,), a (R, n)
 rows = dict(edge_amounts=l, edge_limits=lim, edge_node_amounts=a)

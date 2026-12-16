@@ -322,6 +322,10 @@ NB_MODULE(_cptp, m) {
                 auto edge_view = edge_amounts.view();
                 std::span<const double> nodes;
                 if (node_amounts.is_valid()) {
+                    // C++ reads an empty span as all 0; here that is None.
+                    if (node_amounts.shape(0) == 0) {
+                        throw nb::value_error("node_amounts is empty: pass None for all 0");
+                    }
                     auto node_view = node_amounts.view();
                     nodes = {node_view.data(), node_amounts.shape(0)};
                 }

@@ -343,6 +343,7 @@ def test_model_without_edge_rows_has_none() -> None:
 
 
 def test_model_edge_resource_rejects_negative_amounts() -> None:
+    """A negative amount is an error when the model is built."""
     model = tiny4_model()
     model.add_edge_resource(-FORBID_12, 0.0)
     with pytest.raises(ValueError, match="non-negative"):
@@ -384,6 +385,20 @@ def test_solve_wrapper_edge_rows() -> None:
             edge_limits=[1.0],
             edge_node_amounts=np.zeros((2, 4)),
         )
+    with pytest.raises(ValueError, match="one row per edge row"):
+        solve(
+            **common,  # type: ignore[arg-type]
+            edge_amounts=np.array([FORBID_12]),
+            edge_limits=[1.0],
+            edge_node_amounts=np.zeros((1, 0)),
+        )
+
+
+def test_model_edge_resource_rejects_empty_node_amounts() -> None:
+    """An empty node-amount array is an error, not all 0 (None is)."""
+    model = tiny4_model()
+    with pytest.raises(ValueError, match="pass None"):
+        model.add_edge_resource(FORBID_12, 0.0, np.array([]))
 
 
 # ---------- CLI (__main__) ----------

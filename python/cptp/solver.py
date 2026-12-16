@@ -123,7 +123,7 @@ def _add_edge_rows(
         node_amounts = np.zeros((amounts.shape[0], num_nodes))
     else:
         node_amounts = np.asarray(edge_node_amounts, dtype=np.float64)
-        if node_amounts.ndim != 2 or node_amounts.shape[0] != amounts.shape[0]:
+        if node_amounts.shape != (amounts.shape[0], num_nodes):
             raise ValueError("edge_node_amounts must be (R, n), one row per edge row")
     for row, limit, nodes in zip(amounts, limits, node_amounts, strict=True):
         model.add_edge_resource(

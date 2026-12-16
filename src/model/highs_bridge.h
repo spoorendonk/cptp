@@ -60,6 +60,7 @@ struct CallbackStats {
     int64_t heuristic_calls = 0;
     int64_t heuristic_incumbent_calls = 0;  // calls given HiGHS's incumbent
     int64_t heuristic_solutions = 0;
+    int64_t heuristic_edge_row_drops = 0;  // better tours that break an edge row
     double heuristic_time_seconds = 0.0;
 };
 
