@@ -554,9 +554,12 @@ TEST_CASE("Edge row node rows: weights count a tour's depot edge twice", "[edge_
     cptp::Problem prob;
     prob.build(3, edges, std::vector<double>(3, 1.0), std::vector<double>(3, 1.0),
                {std::vector<double>(3, 0.0)}, {1e18}, 0, tour ? 0 : 2,
-               {{{1, 5, 5}, {0, 0, 1}, 2.0}, {{1, 5, 5}, {0, 0, 0}, 1e17}, {{0, 0, 0}, {}, 4.0}});
+               {{{1, 5, 5}, {0, 0, 1}, 2.0},
+                {{1, 5, 5}, {0, 0, 0}, 1e17},
+                {{0, 0, 0}, {}, 4.0},
+                {{1, 5, 5}, {0, 0, 0}, 0.0}});
     const auto rows = cptp::sep::edge_node_rows(prob);
-    // The unlimited row and the all-zero one give none.
+    // The unlimited row, the all-zero one and the one with L = 0 give none.
     REQUIRE(rows.size() == 1);
     const std::vector<double> want =
         tour ? std::vector<double>{1.0, 1.0, 6.0} : std::vector<double>{0.5, 3.0, 3.5};
@@ -711,6 +714,13 @@ TEST_CASE("Edge row node rows: capacity cuts on them cut off no feasible tour or
                             if (p < infeasible.size() && !cuts.empty()) {
                                 ++found[f];
                             }
+                        }
+                        // Capacity row 0 is unbounded, so `first` keeps the
+                        // node rows' cuts as `all` does, multistar's too.
+                        if (rows == CapacityRows::kFirst) {
+                            cptp::sep::MultistarSeparator all_rows(CapacityRows::kAll, true, true);
+                            REQUIRE(multistar.separate(ctx).size() ==
+                                    all_rows.separate(ctx).size());
                         }
                     }
                 }

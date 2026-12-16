@@ -483,8 +483,10 @@ $$ \sum_{i \in V} w_i y_i \le L, \qquad w_i = a_i + \tfrac12 \min(m_{1i} + m_{2i
 
 with $m_{1i} \le m_{2i}$ the two least amounts on the edges at $i$, and $w_i =
 a_i + m_{1i}/2$ at $s$ and $t$ of a path. The term $2\,l_{0i}$ (at the depot:
-$2\,m_{10}$) is for a tour's 2-node tour $0 - i - 0$, which uses the depot edge
-twice; without it the row cuts that tour off. With `capacity_cut_edge_rows`,
+$2\,m_{10}$) is a tour's only, and absent without an edge $0 - i$: it is for
+the 2-node tour $0 - i - 0$, which uses the depot edge twice; without it the
+row cuts that tour off. A path's nodes between $s$ and $t$ have
+$a_i + (m_{1i} + m_{2i})/2$. With `capacity_cut_edge_rows`,
 rounded capacity, multistar and rounded GLM cut on it as on a capacity row,
 under `capacity_cut_rows`. The row itself is not added to the LP.
 

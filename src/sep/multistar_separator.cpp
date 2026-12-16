@@ -60,7 +60,8 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
     // In <= form:
     //   (2/Q)*sum_{i in S} q_i*y_i
     //     - sum_{e in delta(S)} (1 - 2*q_{t(e)}/Q)*x_e <= 0
-    // One cut per row (kAll), or the most violated row's (otherwise).
+    // One cut per row (kAll, kFirst: row 0 and the node rows), or the most
+    // violated row's (kMostViolated).
     // delta(S) is the same for every row, so it is found once (#175).
     auto add_glms = [&](const std::vector<bool>& in_S) {
         boundary.clear();
@@ -108,7 +109,7 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
                 continue;
             }
             cut.violation = lhs;
-            if (rows_ == CapacityRows::kAll) {
+            if (rows_ != CapacityRows::kMostViolated) {
                 all_cuts.push_back(std::move(cut));
             } else if (!have_best || cut.violation > best.violation) {
                 best = std::move(cut);
