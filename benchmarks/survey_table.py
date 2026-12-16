@@ -14,7 +14,8 @@ that of the instance without areas of the same base (n, layout, tour length,
 travel cost): then some exposure row binds at every optimum. A row is
 **tight** at a solution when the solution uses it, and its slack is at most
 ``TIGHT`` of its limit or every insertion of one unvisited site, at any leg,
-that raises the row goes over the limit. The solutions are the best found
+that raises the row goes over the limit; a row with limit 0 is tight when
+some insertion would raise it. The solutions are the best found
 within the time limit, on a machine that may be loaded, so another run may
 find others: the CSV's first line says so.
 
@@ -81,9 +82,15 @@ TIGHT = 0.05
 
 
 def tight(rises: NDArray[np.float64], used: float, limit: float) -> bool:
-    """Used, and the slack is small or fits none of the insertions that raise the row."""
+    """Used, and the slack is small or fits none of the insertions that raise the row.
+
+    A row with limit 0 (an area the reference tour hardly touches: a no-fly
+    zone) is tight when it keeps some insertion out.
+    """
     slack = limit - used
     up = rises[rises > 0]
+    if limit == 0:
+        return bool(up.size)
     return used > 0 and (slack <= TIGHT * limit or (bool(up.size) and not np.any(up <= slack)))
 
 
@@ -127,9 +134,8 @@ def solve_one(task: tuple[Path, str, float]) -> dict[str, str]:
         tour = tour[:-1]
     sites = sorted(set(tour) - {problem.source})
     index = {(min(a, b), max(a, b)): e for e, (a, b) in enumerate(problem.graph_edges())}
-    legs = [index[min(a, b), max(a, b)] for a, b in zip(tour, tour[1:] + tour[:1], strict=True)]
-    if len(tour) <= 1:
-        legs = []
+    closed = zip(tour, tour[1:] + tour[:1], strict=True)
+    legs = [index[min(a, b), max(a, b)] for a, b in closed] if len(tour) > 1 else []
     amounts = problem.edge_amounts
     node_amounts = problem.edge_node_amounts
     used = [

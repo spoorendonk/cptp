@@ -66,7 +66,8 @@ ref, so on (n, layout, tour length), never on k.
 ``EXPOSURE_SHARE`` = 1/2. More rows at that tightness also shorten the tour,
 so the loosened series (k >= 2) gives each of the k rows the share ``1 - (1 -
 EXPOSURE_SHARE) / k`` (0.75, 0.90, 0.95): together they cut off as much of
-ref's exposure as the one row of k = 1.
+ref's exposure as the one row of k = 1. An area ref uses less than 2 of (a
+fallback disc) gets the limit 0 in both series: a no-fly zone.
 
 **Travel cost.** zero: ``TRAVEL_COST_SCALE : 0``; positive: ``1``, a leg costs
 its energy. Profit is ``P v_i`` in both, with ``P = ceil(legs(ref) /

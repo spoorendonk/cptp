@@ -100,15 +100,42 @@ def test_smoke_file_is_feasible_and_solves(rel: str) -> None:
     assert len(tour) >= 2 and _fits(problem, tour)
 
 
-def test_areas_are_nested() -> None:
-    sites = gen_survey.make_sites(50, "uniform")
-    base = gen_survey.build_base(50, "uniform", 25, sites)
-    full = {
-        i.params[4]: i.areas
-        for i in base.instances
-        if i.params[3] == gen_survey.MAX_AREAS and i.params[5] == "fixed"
-    }
-    assert full["apart"][0] == full["overlap"][0]
-    for inst in base.instances:
-        k, overlap = inst.params[3], inst.params[4] or "apart"
-        assert inst.areas == full[overlap][:k], inst.name
+Parts = tuple[list[str], list[str], dict[str, list[str]], list[list[str]]]
+
+
+def _parts(text: str) -> Parts:
+    """AREA lines, EDGE_LIMIT values, resource lines per row and node amount rows."""
+    lines = text.splitlines()
+    areas = [s for s in lines if s.startswith("AREA :")]
+    limits = next(s.split(":", 1)[1].split() for s in lines if s.startswith("EDGE_LIMIT"))
+    res = lines[lines.index("EDGE_RESOURCE_SECTION") + 1 : lines.index("NODE_AMOUNT_SECTION")]
+    by_row: dict[str, list[str]] = {}
+    for s in res:
+        by_row.setdefault(s.split()[0], []).append(s)
+    nodes = lines[lines.index("NODE_AMOUNT_SECTION") + 1 : lines.index("DEPOT_SECTION")]
+    return areas, limits, by_row, [s.split() for s in nodes]
+
+
+@pytest.mark.parametrize("layout", gen_survey.LAYOUTS)
+@pytest.mark.parametrize("tour", gen_survey.TOURS)
+@pytest.mark.parametrize("cost", gen_survey.COSTS)
+def test_area_rows_are_nested(n50: dict[str, bytes], layout: str, tour: int, cost: str) -> None:
+    """k areas are the first k rows of the 10-area file; area 1 the same in both modes."""
+    k_max = gen_survey.MAX_AREAS
+
+    def parts(k: int, overlap: str, series: str) -> Parts:
+        rel = f"n50/{gen_survey.name_of(50, layout, tour, k, overlap, series, cost)}.vrp"
+        return _parts(n50[rel].decode())
+
+    full = {mode: parts(k_max, mode, "fixed") for mode in gen_survey.OVERLAPS}
+    assert full["apart"][0][0] == full["overlap"][0][0]
+    for k in (0, 1, *gen_survey.AREA_COUNTS):
+        for overlap, series, _ in gen_survey.settings_of(k):
+            areas, limits, by_row, nodes = parts(k, overlap, series)
+            f_areas, f_limits, f_rows, f_nodes = full[overlap or "apart"]
+            assert len(areas) == k and areas == f_areas[:k]
+            assert by_row == {r: f_rows[r] for r in f_rows if int(r) <= k + 1}
+            assert nodes == [row[: k + 2] for row in f_nodes]
+            assert len(limits) == k + 1 and limits[0] == f_limits[0]
+            if series != "loosened":
+                assert limits == f_limits[: k + 1]
