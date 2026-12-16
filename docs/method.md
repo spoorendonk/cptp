@@ -240,7 +240,7 @@ only the support.
 \For{each node $i \notin \{s, t\}$ with $y_i > \varepsilon$}
   \State $P \gets (i)$; while some edge $\{u, w\}$ from $P$'s end $u$ to $w \notin P \cup \{s, t\}$ has $x > \varepsilon$, append the $w$ of the largest
   \For{each row with $L < 10^{17}$}
-    \State evaluate the cut on each prefix of $P$ (an s–t path: both ways)
+    \State evaluate the cut on each prefix of $P$, both ways (cycle cover: only on an s–t path)
     \State add the most violated if violated by $> \varepsilon$ and new
   \EndFor
 \EndFor
@@ -248,7 +248,7 @@ only the support.
 \end{algorithm}
 ```
 
-- The two families run separately, each from its own greedy paths; $\delta$ is computed once per row.
+- The two families run separately, each from its own greedy paths; each computes $\delta$ once per row, before the solve.
 - The separation is cptp's own heuristic: Fischetti et al. (1998), which separates both, could not be read.
 
 ## Labeling bounds
