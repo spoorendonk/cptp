@@ -734,13 +734,12 @@ std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
     }
 
     // The start [source, target] of a path, when nothing that fits came in
-    // (as under edge rows, #244), may have no edge or break an edge row: it
-    // is then no solution.
-    double obj =
-        (static_cast<int32_t>(tour.size()) >= min_valid_size &&
-         seed_uses_active_edges(prob, tour) && EdgeRowSlack(prob, tour).feasible(kLsEpsImprove))
-            ? tour_objective(prob, tour)
-            : kNoSolution;
+    // (as under edge rows, #244), may break an edge row: it is then no
+    // solution.
+    double obj = (static_cast<int32_t>(tour.size()) >= min_valid_size &&
+                  EdgeRowSlack(prob, tour).feasible(kLsEpsImprove))
+                     ? tour_objective(prob, tour)
+                     : kNoSolution;
     return {std::move(tour), obj};
 }
 
@@ -910,6 +909,10 @@ std::vector<TourCandidate> enumerate_small_seed_candidates(const Problem& prob,
         return a.tour < b.tour;
     });
     return candidates;
+}
+
+bool route_keeps_rows(const Problem& prob, std::span<const int32_t> tour) {
+    return seed_uses_active_edges(prob, tour) && EdgeRowSlack(prob, tour).feasible(kLsEpsImprove);
 }
 
 void validate_tour_or_throw(const Problem& prob, std::span<const int32_t> tour) {
@@ -1376,7 +1379,7 @@ HeuristicResult run_local_search_from_pool(
 
     detail::TourCandidate best;
     for (const auto& cand : improved) {
-        if (cand.tour.empty()) {
+        if (cand.tour.empty() || !detail::route_keeps_rows(prob, cand.tour)) {
             continue;
         }
         if (!std::isfinite(best.objective) || cand.objective + detail::kLsEpsTie < best.objective ||
@@ -1564,7 +1567,7 @@ HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double>
     std::vector<int32_t> best_tour;
     for (int r = 0; r < total_restarts; ++r) {
         const auto& rr = results[static_cast<size_t>(r)];
-        if (rr.obj < best_obj) {
+        if (rr.obj < best_obj && detail::route_keeps_rows(prob, rr.tour)) {
             best_obj = rr.obj;
             best_tour = rr.tour;
         }

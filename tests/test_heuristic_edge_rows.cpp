@@ -10,6 +10,7 @@
 #include <limits>
 #include <random>
 #include <span>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -177,7 +178,13 @@ TEST_CASE("Heuristics: their tours and paths keep every edge row", "[heuristic][
                         auto order = customers;
                         std::ranges::shuffle(order, rng);
                         const auto [route, obj] = h::detail::single_restart(prob, customers, order);
-                        if (std::isfinite(obj)) {
+                        // A path start [s, t] with no edge, left to the ILS
+                        // kicks to repair as before #244, is the one route
+                        // without an edge; the last pick skips it.
+                        if (!h::detail::seed_uses_active_edges(prob, route)) {
+                            CHECK(route.size() == 2);
+                            CHECK_FALSE(h::detail::route_keeps_rows(prob, route));
+                        } else if (std::isfinite(obj)) {
                             CHECK(keeps_rows(prob, h::detail::tour_to_solution(prob, route)));
                         }
 
@@ -268,6 +275,29 @@ TEST_CASE("Heuristics: LS does not undo a drop taken for room", "[heuristic][edg
     REQUIRE(iterations < 10);
     REQUIRE(tour == std::vector<int32_t>{0, 1, 0});  // the drop, for one edge of room
     REQUIRE(h::detail::tour_objective(prob, tour) == -8.0);
+}
+
+// The last check before a route goes out sums its loads afresh: a route that
+// breaks a row, or a path start with no edge, is skipped, and the validator
+// throws on the row as it does on a capacity.
+TEST_CASE("Heuristics: a route breaking a row or missing an edge is no solution",
+          "[heuristic][edge_rows]") {
+    const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {1, 2}};
+    cptp::Problem tour_prob;
+    tour_prob.build(3, edges, {1.0, 1.0, 1.0}, {0, 10, 10}, {{0, 0, 0}}, {100.0}, 0, 0,
+                    {{{1.0, 1.0, 1.0}, {}, 2.0}});
+    const std::vector<int32_t> both = {0, 1, 2, 0};  // three edges
+    const std::vector<int32_t> one = {0, 1, 0};      // the depot edge twice
+    CHECK_FALSE(h::detail::route_keeps_rows(tour_prob, both));
+    CHECK_THROWS_AS(h::detail::validate_tour_or_throw(tour_prob, both), std::runtime_error);
+    CHECK(h::detail::route_keeps_rows(tour_prob, one));
+    CHECK_NOTHROW(h::detail::validate_tour_or_throw(tour_prob, one));
+
+    const std::vector<cptp::Edge> chain = {{0, 1}, {1, 2}};  // no edge 0-2
+    cptp::Problem path_prob;
+    path_prob.build(3, chain, {1.0, 1.0}, {0, 10, 0}, {{0, 0, 0}}, {100.0}, 0, 2);
+    CHECK_FALSE(h::detail::route_keeps_rows(path_prob, std::vector<int32_t>{0, 2}));
+    CHECK(h::detail::route_keeps_rows(path_prob, std::vector<int32_t>{0, 1, 2}));
 }
 
 // A row without a limit, or without a positive amount, is no row for the

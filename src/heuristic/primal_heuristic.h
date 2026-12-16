@@ -28,6 +28,9 @@ namespace detail {
 inline constexpr double kNoSolution = std::numeric_limits<double>::infinity();
 inline constexpr double kLsEpsImprove = 1e-9;
 inline constexpr double kLsEpsTie = 1e-12;
+// A tie may worsen the objective by kLsEpsTie and an improvement must beat
+// kLsEpsImprove: with the tie no larger, the add never undoes a tie drop.
+static_assert(kLsEpsTie <= kLsEpsImprove);
 inline constexpr double kBigEdgeCost = 1e15;
 inline constexpr int32_t kIlsRounds = 8;
 inline constexpr int32_t kKickTrials = 16;
@@ -327,6 +330,13 @@ std::vector<int32_t> fallback_feasible(const Problem& prob,
 std::vector<TourCandidate> enumerate_small_seed_candidates(
     const Problem& prob, const std::vector<int32_t>& customers,
     const std::vector<bool>& edge_active = {});
+
+/// The route uses only edges of the graph and keeps every edge row, its
+/// loads summed afresh rather than carried through the moves. A heuristic's
+/// last pick skips a route that fails it, so drift in the tracked slack or a
+/// path start [source, target] with no edge is no solution instead of a
+/// throw from validate_tour_or_throw (#244).
+bool route_keeps_rows(const Problem& prob, std::span<const int32_t> tour);
 
 /// Convert a tour (node sequence) to a MIP solution vector.
 void validate_tour_or_throw(const Problem& prob, std::span<const int32_t> tour);

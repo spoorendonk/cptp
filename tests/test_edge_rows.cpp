@@ -382,7 +382,7 @@ TEST_CASE("Edge rows: the warm start keeps them", "[edge_rows][model]") {
         r = model.solve(limited);
     }
     INFO(log.str());
-    REQUIRE(log.str().contains("ub=-1"));  // HiGHS takes the warm start as its incumbent
+    REQUIRE(log.str().contains("ub=-1 "));  // the construction's ub, not -11's 0-1-2-0
     REQUIRE(r.nodes == 0);
     REQUIRE(r.has_solution());
     REQUIRE_THAT(r.objective, WithinAbs(-1.0, 1e-6));
