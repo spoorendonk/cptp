@@ -3,7 +3,7 @@
 ## Multi-capacity results
 
 - **Instances:** ten bases, six from SPPRCLIB and four from Roberti Set 3, at m = 1, 2, 5 and 10 capacity rows.
-- **Runs:** 600 s each, one at a time, on an AMD Ryzen 9 3950X.
+- **Runs:** 600 s each, one at a time, on an AMD Ryzen 9 3950X. The branch-and-cut's are [#198](https://github.com/spoorendonk/cptp/issues/198)'s (2026-11-30, on pinned CPUs), which reran [#190](https://github.com/spoorendonk/cptp/issues/190)'s after #197, so they differ from #190's readout (m = 1: 28.4 s on one thread, 17.4 s on eight).
 - **Branch-and-cut:** cptp after v0.2.0, HiGHS 1.16.0, `capacity_cut_rows=all`, on one thread and on eight.
 - **PathWyse 1.1.0**, on two threads: `PWDefault` (shipped settings) and `PWBucket` (its settings for cyclic networks).
 - **Cell:** instances solved of 10, and the shifted geometric mean time (shift 1 s; an unsolved run counts as 600 s).
@@ -23,6 +23,7 @@
 - Every instance solved by two or more of them gets the same objective from each.
 - 5 branch-and-cut objectives no PathWyse run confirms: B-n57-k7-20 (m = 1, 5, 10), M-n151-k12-15 (m = 10), P-n76-k4-41 (m = 10); all 5 were rechecked on main with the chain fixing fix (one thread, untimed) and hold, proven optimal.
 <!-- findings:end -->
+- Each branch-and-cut time is a single run, so the speedup above rests on one sample per instance; with eight threads, a rerun can differ, as HiGHS's parallel tree search is not deterministic.
 - The branch-and-cut's revision predates the chain fixing fix below, hence the recheck.
 
 ## Known issues
