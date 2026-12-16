@@ -181,6 +181,9 @@ TEST_CASE("TSPLIB edge rows: malformed header values name the line", "[io][edge_
                  R"(line "COST_LIMIT : 1 2" is not "COST_LIMIT : value")");
     rejects_text(kHead + "EDGE_LIMIT : 1\nTRAVEL_COST_SCALE : -0.5\n" + body,
                  R"(line "TRAVEL_COST_SCALE : -0.5" has a negative value)");
+    rejects_text(
+        kHead + "TRAVEL_COST_SCALE : 1e308\n" + kCap + kCoords + "EOF\n",
+        R"(line "TRAVEL_COST_SCALE : 1e308" gives edge {1, 2} the cost inf, which is not finite)");
     for (const std::string key : {"EDGE_LIMIT", "COST_LIMIT", "TRAVEL_COST_SCALE"}) {
         INFO(key);
         // Given twice, also after a data section; without its colon.
@@ -268,6 +271,14 @@ TEST_CASE("TSPLIB edge rows: sections and keys that do not go together", "[io][e
                  "both NODE_SCORE_SECTION and NODE_WEIGHT_SECTION");
     rejects_text("COST_LIMIT : 5\n" + kHead + kCoords + "NODE_SCORE_SECTION\n1 0\n2 5\nEOF\n",
                  "NODE_SCORE_SECTION has 2 values, DIMENSION is 4");
+    // Its ids run 1..n in order: a swap, a repeat or one past n is an error.
+    const std::string score_head = "COST_LIMIT : 5\n" + kHead + kCoords + "NODE_SCORE_SECTION\n";
+    rejects_text(score_head + "1 0\n3 6\n2 5\n4 10\nEOF\n",
+                 R"(NODE_SCORE_SECTION line "3 6" has node id 3, expected 2)");
+    rejects_text(score_head + "1 0\n2 5\n2 6\n4 10\nEOF\n",
+                 R"(NODE_SCORE_SECTION line "2 6" has node id 2, expected 3)");
+    rejects_text(score_head + "1 0\n2 5\n3 6\n9 10\nEOF\n",
+                 R"(NODE_SCORE_SECTION line "9 10" has node id 9, expected 4)");
 
     // CAPACITY may be missing only with edge rows and no demands.
     rejects_text(kHead + kCoords + kScores + "EOF\n", "missing CAPACITY");

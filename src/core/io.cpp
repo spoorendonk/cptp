@@ -507,6 +507,10 @@ Problem load_tsplib(const std::filesystem::path& path) {
     std::vector<double> edge_limits;
     std::optional<double> cost_limit;
     std::optional<double> travel_cost_scale;
+    std::string travel_cost_scale_line;
+    // NODE_SCORE_SECTION's lines and ids, checked to run 1..n in order: unlike
+    // PROFIT_SECTION's, whose ids are read and dropped as before.
+    std::vector<std::pair<std::string, int32_t>> node_score_ids;
     std::vector<EdgeAmountLine> edge_amount_lines;
     std::vector<NodeAmountLine> node_amount_lines;
     bool edge_resource_section_used = false;
@@ -523,6 +527,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
         EdgeWeight,
         NodeWeight,
         Profit,
+        NodeScore,
         EdgeResource,
         NodeAmount,
         Skip
@@ -573,7 +578,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
             continue;
         }
         if (line == "NODE_SCORE_SECTION") {
-            section = Section::Profit;
+            section = Section::NodeScore;
             node_score_section_used = true;
             continue;
         }
@@ -650,6 +655,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
                         cost_limit = values[0];
                     } else {
                         travel_cost_scale = values[0];
+                        travel_cost_scale_line = line;
                     }
                 }
                 if (key == "NAME") {
@@ -718,6 +724,13 @@ Problem load_tsplib(const std::filesystem::path& path) {
         if (section == Section::Profit) {
             // PROFIT_SECTION: id profit (1-indexed, like DEMAND_SECTION)
             profits.push_back(data_numbers(line, /*has_id=*/true, 1, 1)[0]);
+            continue;
+        }
+
+        if (section == Section::NodeScore) {  // read as PROFIT_SECTION, ids kept
+            profits.push_back(data_numbers(line, /*has_id=*/true, 1, 1)[0]);
+            // data_numbers checked the id is an int.
+            node_score_ids.emplace_back(line, parse_int(fields(line)[0]).value_or(0));
             continue;
         }
 
@@ -812,6 +825,14 @@ Problem load_tsplib(const std::filesystem::path& path) {
                                  std::to_string(profits.size()) + " values, DIMENSION is " +
                                  std::to_string(dimension));
     }
+    for (size_t v = 0; v < node_score_ids.size(); ++v) {
+        const auto& [score_line, id] = node_score_ids[v];
+        if (std::cmp_not_equal(id, v + 1)) {
+            throw std::runtime_error("TSPLIB: NODE_SCORE_SECTION line \"" + score_line +
+                                     "\" has node id " + std::to_string(id) + ", expected " +
+                                     std::to_string(v + 1));
+        }
+    }
 
     // The edge resource rows: R from EDGE_LIMIT, or one from COST_LIMIT.
     if (cost_limit && !edge_limits.empty()) {
@@ -904,10 +925,20 @@ Problem load_tsplib(const std::filesystem::path& path) {
     // The travel cost is the distance times TRAVEL_COST_SCALE; under COST_LIMIT
     // the distances are the limited amount alone, as in OPLib.
     const double cost_scale = travel_cost_scale.value_or(cost_limit ? 0.0 : 1.0);
+    // The distances are finite, so only a scale can overflow them.
+    const auto not_finite = [&](int32_t i, int32_t j, double cost) {
+        return std::runtime_error("TSPLIB: line \"" + travel_cost_scale_line + "\" gives edge {" +
+                                  std::to_string(i + 1) + ", " + std::to_string(j + 1) +
+                                  "} the cost " + std::to_string(cost) + ", which is not finite");
+    };
     for (int32_t i = 0; i < dimension; ++i) {
         for (int32_t j = i + 1; j < dimension; ++j) {
             edges.push_back({i, j});
-            edge_costs.push_back(cost_scale * dist[i][j]);
+            const double cost = cost_scale * dist[i][j];
+            if (!std::isfinite(cost)) {
+                throw not_finite(i, j, cost);
+            }
+            edge_costs.push_back(cost);
         }
     }
 
