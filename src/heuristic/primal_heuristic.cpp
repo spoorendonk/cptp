@@ -912,7 +912,24 @@ std::vector<TourCandidate> enumerate_small_seed_candidates(const Problem& prob,
 }
 
 bool route_keeps_rows(const Problem& prob, std::span<const int32_t> tour) {
-    return seed_uses_active_edges(prob, tour) && EdgeRowSlack(prob, tour).feasible(kLsEpsImprove);
+    if (!seed_uses_active_edges(prob, tour)) {
+        return false;
+    }
+    if (prob.num_edge_rows() == 0) {
+        return true;
+    }
+    // The columns validate_tour_or_throw builds, judged by the same
+    // Problem::satisfies_edge_rows: the two cannot disagree (#244).
+    const auto& g = prob.graph();
+    std::vector<double> x_values(static_cast<size_t>(prob.num_edges()), 0.0);
+    std::vector<double> y_values(static_cast<size_t>(prob.num_nodes()), 0.0);
+    for (size_t i = 0; i + 1 < tour.size(); ++i) {
+        x_values[static_cast<size_t>(find_edge(g, tour[i], tour[i + 1]))] += 1.0;
+    }
+    for (const int32_t v : tour) {
+        y_values[static_cast<size_t>(v)] = 1.0;
+    }
+    return prob.satisfies_edge_rows(x_values, y_values);
 }
 
 void validate_tour_or_throw(const Problem& prob, std::span<const int32_t> tour) {

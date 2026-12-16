@@ -134,13 +134,14 @@ struct EdgeRoom {
     double total = 0.0;
 
     /// Strictly more room than other, by more than kRoomEps in the tightest
-    /// row or, the tightest within it, in the sum.
+    /// row or, the tightest no lower, in the sum. (tightest, total) then
+    /// rises along ties, so they cannot cycle.
     [[nodiscard]] bool more_than(const EdgeRoom& other) const {
         constexpr double kRoomEps = 1e-9;
         if (tightest > other.tightest + kRoomEps) {
             return true;
         }
-        return tightest >= other.tightest - kRoomEps && total > other.total + kRoomEps;
+        return tightest >= other.tightest && total > other.total + kRoomEps;
     }
 };
 
@@ -331,11 +332,11 @@ std::vector<TourCandidate> enumerate_small_seed_candidates(
     const Problem& prob, const std::vector<int32_t>& customers,
     const std::vector<bool>& edge_active = {});
 
-/// The route uses only edges of the graph and keeps every edge row, its
-/// loads summed afresh rather than carried through the moves. A heuristic's
-/// last pick skips a route that fails it, so drift in the tracked slack or a
-/// path start [source, target] with no edge is no solution instead of a
-/// throw from validate_tour_or_throw (#244).
+/// The route uses only edges of the graph and keeps every edge row, judged
+/// as validate_tour_or_throw judges it rather than by the slack carried
+/// through the moves. A heuristic's last pick skips a route that fails it,
+/// so drift in the tracked slack or a path start [source, target] with no
+/// edge is no solution instead of a throw from validate_tour_or_throw (#244).
 bool route_keeps_rows(const Problem& prob, std::span<const int32_t> tour);
 
 /// Convert a tour (node sequence) to a MIP solution vector.
@@ -403,15 +404,20 @@ inline HeuristicResult best_construction_solution(const Problem& prob,
                                                   const ConstructionPool& pool) {
     if (pool.candidates.empty()) {
         auto fallback = detail::fallback_feasible(prob, pool.edge_active);
-        if (fallback.empty()) {
+        if (fallback.empty() || !detail::route_keeps_rows(prob, fallback)) {
             return {{}, detail::kNoSolution};
         }
         const double obj = detail::tour_objective(prob, fallback);
         return {detail::tour_to_solution(prob, fallback), obj};
     }
 
-    const auto& best = pool.candidates.front();
-    return {detail::tour_to_solution(prob, best.tour), best.objective};
+    // The best candidate the validator takes (#244); the pool is sorted.
+    for (const auto& best : pool.candidates) {
+        if (detail::route_keeps_rows(prob, best.tour)) {
+            return {detail::tour_to_solution(prob, best.tour), best.objective};
+        }
+    }
+    return {{}, detail::kNoSolution};
 }
 
 /// Local search (with ILS rounds) from num_starts seeds of the pool, best

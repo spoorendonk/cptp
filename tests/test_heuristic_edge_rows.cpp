@@ -300,6 +300,25 @@ TEST_CASE("Heuristics: a route breaking a row or missing an edge is no solution"
     CHECK(h::detail::route_keeps_rows(path_prob, std::vector<int32_t>{0, 1, 2}));
 }
 
+// The path 0-1-2 has no edge 0-2, and customer 1 breaks the row: the only
+// route left is the start [0, 2], which every restart returns. The last pick
+// of the LP-guided heuristic and of the warm start skips it, no throw.
+TEST_CASE("Heuristics: skip the start of a path with no edge, no throw", "[heuristic][edge_rows]") {
+    const std::vector<cptp::Edge> chain = {{0, 1}, {1, 2}};
+    cptp::Problem prob;
+    prob.build(3, chain, {1.0, 1.0}, {0, 10, 0}, {{0, 0, 0}}, {100.0}, 0, 2,
+               {{{0.0, 0.0}, {0.0, 5.0, 0.0}, 1.0}});
+    const std::vector<double> x_lp = {1.0, 1.0};
+    const std::vector<double> y_lp = {1.0, 1.0, 1.0};
+    h::HeuristicResult lpg;
+    REQUIRE_NOTHROW(
+        lpg = h::lp_guided_heuristic(prob, x_lp, y_lp, {}, 0.0, 0, 8, 0, 0.1, 0.5, 0.1, 0.3, 1));
+    CHECK(lpg.col_values.empty());
+    h::HeuristicResult ws;
+    REQUIRE_NOTHROW(ws = warm_start(prob));
+    CHECK(ws.col_values.empty());
+}
+
 // A row without a limit, or without a positive amount, is no row for the
 // heuristics: their tours are the ones without it.
 TEST_CASE("Heuristics: an unlimited or empty edge row changes no tour", "[heuristic][edge_rows]") {
