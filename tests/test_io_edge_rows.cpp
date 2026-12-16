@@ -10,11 +10,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
@@ -184,11 +187,19 @@ TEST_CASE("TSPLIB edge rows: malformed header values name the line", "[io][edge_
     rejects_text(
         kHead + "TRAVEL_COST_SCALE : 1e308\n" + kCap + kCoords + "EOF\n",
         R"(line "TRAVEL_COST_SCALE : 1e308" gives edge {1, 2} the cost inf, which is not finite)");
+    // Coordinates whose distance overflows: an error with the keys of #243,
+    // which set the cost, and loaded as before without them.
+    const std::string far = "DIMENSION : 2\nNODE_COORD_SECTION\n1 -1e200 0\n2 1e200 0\nEOF\n";
+    const std::string far_message =
+        "NODE_COORD_SECTION gives edge {1, 2} the distance inf, which is not finite";
+    rejects_text("NAME : t\nCOST_LIMIT : 5\n" + far, far_message);
+    rejects_text("NAME : t\nCAPACITY : 1\nTRAVEL_COST_SCALE : 2\n" + far, far_message);
+    REQUIRE(std::isinf(load_text("NAME : t\nCAPACITY : 1\n" + far).edge_costs()[0]));
     for (const std::string key : {"EDGE_LIMIT", "COST_LIMIT", "TRAVEL_COST_SCALE"}) {
         INFO(key);
         // Given twice, also after a data section; without its colon.
-        rejects_text(cat({kHead, key, " : 1\n", kCap, kCoords, key, " : 1\nEOF\n"}),
-                     cat({key, " is given twice"}));
+        rejects_text(cat({kHead, key, " : 1\n", kCap, kCoords, key, " : 2\nEOF\n"}),
+                     cat({"line \"", key, " : 2\" gives ", key, " a second time"}));
         rejects_text(cat({kHead, key, " 1\n", kCap, kCoords, "EOF\n"}),
                      cat({"line \"", key, " 1\" is not \"", key, " : value\""}));
     }

@@ -516,6 +516,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
     bool edge_resource_section_used = false;
     bool node_amount_section_used = false;
     std::vector<std::string> edge_row_keys_read;
+    const auto given_twice = [](const std::string& line, const std::string& key) {
+        return std::runtime_error("TSPLIB: line \"" + line + "\" gives " + key + " a second time");
+    };
 
     std::string line;
     // Skip: in one of kSkippedSections.
@@ -645,7 +648,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
                 }
                 if (std::ranges::contains(kEdgeRowKeywords, key)) {
                     if (std::ranges::contains(edge_row_keys_read, key)) {
-                        throw std::runtime_error("TSPLIB: " + key + " is given twice");
+                        throw given_twice(line, key);
                     }
                     edge_row_keys_read.push_back(key);
                     auto values = parse_edge_row_values(line, key, val, key == "EDGE_LIMIT");
@@ -925,18 +928,29 @@ Problem load_tsplib(const std::filesystem::path& path) {
     // The travel cost is the distance times TRAVEL_COST_SCALE; under COST_LIMIT
     // the distances are the limited amount alone, as in OPLib.
     const double cost_scale = travel_cost_scale.value_or(cost_limit ? 0.0 : 1.0);
-    // The distances are finite, so only a scale can overflow them.
-    const auto not_finite = [&](int32_t i, int32_t j, double cost) {
-        return std::runtime_error("TSPLIB: line \"" + travel_cost_scale_line + "\" gives edge {" +
-                                  std::to_string(i + 1) + ", " + std::to_string(j + 1) +
-                                  "} the cost " + std::to_string(cost) + ", which is not finite");
+    // A cost that is not finite: from a TRAVEL_COST_SCALE that overflows a
+    // distance, or from coordinates whose distance overflows (an explicit
+    // weight is a finite number). The latter loaded before #243, so it is an
+    // error only where a key of #243 sets the cost.
+    const bool cost_keys = travel_cost_scale.has_value() || cost_limit.has_value();
+    const auto not_finite = [&](int32_t i, int32_t j, double distance, double cost) {
+        const auto edge = "edge {" + std::to_string(i + 1) + ", " + std::to_string(j + 1) + "}";
+        if (!std::isfinite(distance)) {
+            return std::runtime_error("TSPLIB: NODE_COORD_SECTION gives " + edge +
+                                      " the distance " + std::to_string(distance) +
+                                      ", which is not finite");
+        }
+        return std::runtime_error("TSPLIB: line \"" + travel_cost_scale_line + "\" gives " + edge +
+                                  " the cost " + std::to_string(cost) + ", which is not finite");
     };
     for (int32_t i = 0; i < dimension; ++i) {
         for (int32_t j = i + 1; j < dimension; ++j) {
             edges.push_back({i, j});
             const double cost = cost_scale * dist[i][j];
-            if (!std::isfinite(cost)) {
-                throw not_finite(i, j, cost);
+            // A finite distance with a default scale (0 or 1) gives a finite
+            // cost, so travel_cost_scale_line is a line of the file there.
+            if (!std::isfinite(cost) && (std::isfinite(dist[i][j]) || cost_keys)) {
+                throw not_finite(i, j, dist[i][j], cost);
             }
             edge_costs.push_back(cost);
         }
