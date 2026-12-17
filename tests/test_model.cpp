@@ -286,6 +286,78 @@ TEST_CASE("Heuristic pool local search starts nothing past its deadline (#143)",
     REQUIRE(in_time.col_values == unlimited.col_values);
 }
 
+// A complete graph on n nodes with every customer worth taking: a local search
+// from a one-customer tour takes at most one in per iteration, and runs for
+// minutes before it has them all.
+static cptp::Problem make_slow_local_search_problem(int32_t n) {
+    std::vector<double> x(static_cast<size_t>(n));
+    std::vector<double> y(static_cast<size_t>(n));
+    for (int32_t i = 0; i < n; ++i) {
+        x[i] = std::fmod(i * 0.6180339887, 1.0) * 1000.0;
+        y[i] = std::fmod(i * 0.7548776662, 1.0) * 1000.0;
+    }
+    std::vector<cptp::Edge> edges;
+    std::vector<double> costs;
+    for (int32_t i = 0; i < n; ++i) {
+        for (int32_t j = i + 1; j < n; ++j) {
+            edges.push_back({i, j});
+            costs.push_back(std::hypot(x[i] - x[j], y[i] - y[j]));
+        }
+    }
+    std::vector<double> profits(static_cast<size_t>(n), 5000.0);
+    std::vector<double> demands(static_cast<size_t>(n), 1.0);
+    profits[0] = 0.0;
+    demands[0] = 0.0;
+    cptp::Problem prob;
+    prob.build(n, edges, costs, profits, demands, static_cast<double>(n), 0, 0);
+    return prob;
+}
+
+TEST_CASE("Heuristic local search stops at a deadline passing during the call (#262)",
+          "[heuristic]") {
+    using std::chrono::steady_clock;
+    namespace hd = cptp::heuristic::detail;
+    constexpr int32_t kNodes = 600;
+    const auto prob = make_slow_local_search_problem(kNodes);
+    const std::vector<int32_t> seed = {0, 1, 0};
+
+    // A deadline that has passed takes no iteration.
+    {
+        std::vector<int32_t> tour = seed;
+        std::vector<bool> in_tour;
+        hd::Residual remaining_cap;
+        REQUIRE(hd::init_seed_state(prob, tour, in_tour, remaining_cap));
+        CHECK(hd::local_search(prob, tour, in_tour, remaining_cap, {}, 1'000'000,
+                               steady_clock::now()) == 0);
+        CHECK(tour == seed);
+    }
+
+    // One a little ahead ends the call within a row of a scan past it, long
+    // before the kNodes - 2 iterations that take every customer in.
+    std::vector<int32_t> tour = seed;
+    std::vector<bool> in_tour;
+    hd::Residual remaining_cap;
+    REQUIRE(hd::init_seed_state(prob, tour, in_tour, remaining_cap));
+    const double before = hd::tour_objective(prob, tour);
+    constexpr auto kAhead = std::chrono::milliseconds(200);
+    const auto start = steady_clock::now();
+    const int iterations =
+        hd::local_search(prob, tour, in_tour, remaining_cap, {}, 1'000'000, start + kAhead);
+    const double elapsed = std::chrono::duration<double>(steady_clock::now() - start).count();
+    CHECK(iterations < kNodes - 2);
+    CHECK(static_cast<int32_t>(tour.size()) < kNodes + 1);
+    REQUIRE(elapsed < 2.0);
+
+    // It leaves a route that keeps the capacity, its state up to date, and
+    // no worse than the seed.
+    std::vector<bool> check_in_tour;
+    hd::Residual check_cap;
+    REQUIRE(hd::init_seed_state(prob, tour, check_in_tour, check_cap));
+    CHECK(in_tour == check_in_tour);
+    CHECK_THAT(remaining_cap[0], WithinAbs(check_cap[0], 1e-9));
+    CHECK(hd::tour_objective(prob, tour) <= before + 1e-9);
+}
+
 TEST_CASE("Heuristic conversion throws on invalid route", "[heuristic][validation]") {
     auto prob = make_heuristic_small_tour_problem();
     // Demands: 3 + 4 + 2 > capacity 7.

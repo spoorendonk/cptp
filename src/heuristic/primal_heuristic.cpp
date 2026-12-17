@@ -242,8 +242,21 @@ bool add_best_ranked(const Problem& prob, std::vector<int32_t>& tour, std::vecto
 
 int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bool>& in_tour,
                  Residual& remaining_cap, const std::vector<bool>& edge_active,
-                 int max_iter_per_start) {
+                 int max_iter_per_start, std::chrono::steady_clock::time_point deadline) {
     const int32_t n = prob.num_nodes();
+    // The deadline is checked before every iteration and at every row of a
+    // scan (each row is O(n) edge lookups), not only between calls (#262):
+    // one iteration on a large complete graph takes seconds. Once it has
+    // passed, every scan ends at once and no move is taken. Without one the
+    // search is the one before.
+    const bool has_deadline = deadline != std::chrono::steady_clock::time_point::max();
+    bool out_of_time = false;
+    auto past_deadline = [&] {
+        if (!out_of_time && has_deadline) {
+            out_of_time = std::chrono::steady_clock::now() >= deadline;
+        }
+        return out_of_time;
+    };
     // Minimum size before allowing node drop:
     // tours keep at least [depot, customer, depot] (size 3),
     // paths keep at least [source, target] plus one optional customer (size 3).
@@ -271,13 +284,13 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
     };
 
     int iterations = 0;
-    for (int iter = 0; iter < max_iter_per_start; ++iter) {
+    for (int iter = 0; iter < max_iter_per_start && !past_deadline(); ++iter) {
         iterations++;
         bool improved = false;
         auto len = static_cast<int32_t>(tour.size());
 
         // --- 2-opt ---
-        for (int32_t i = 0; i < len - 2 && !improved; ++i) {
+        for (int32_t i = 0; i < len - 2 && !improved && !past_deadline(); ++i) {
             for (int32_t j = i + 2; j < len - 1; ++j) {
                 double old_c = edge_cost(prob, tour[i], tour[i + 1], edge_active) +
                                edge_cost(prob, tour[j], tour[j + 1], edge_active);
@@ -304,13 +317,13 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
                 break;
             }
         }
-        if (improved) {
+        if (improved || out_of_time) {
             continue;
         }
 
         // --- Or-opt (chains of 1, 2, 3) ---
         for (int cl = 1; cl <= 3 && !improved; ++cl) {
-            for (int32_t i = 1; i + cl < len - 1 && !improved; ++i) {
+            for (int32_t i = 1; i + cl < len - 1 && !improved && !past_deadline(); ++i) {
                 int32_t se = i + cl - 1;
                 double remove_save = edge_cost(prob, tour[i - 1], tour[i], edge_active) +
                                      edge_cost(prob, tour[se], tour[se + 1], edge_active) -
@@ -350,13 +363,13 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
                 }
             }
         }
-        if (improved) {
+        if (improved || out_of_time) {
             continue;
         }
 
         // --- Swap (1,1): exchange one visited customer with one unvisited customer
         // ---
-        for (int32_t i = 1; i < len - 1 && !improved; ++i) {
+        for (int32_t i = 1; i < len - 1 && !improved && !past_deadline(); ++i) {
             const int32_t out = tour[i];
             if (out == prob.source() || out == prob.target()) {
                 continue;
@@ -409,7 +422,7 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
                 improved = true;
             }
         }
-        if (improved) {
+        if (improved || out_of_time) {
             continue;
         }
 
@@ -448,7 +461,7 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
         if (rows.active()) {
             improved = add_best_ranked(prob, tour, in_tour, remaining_cap, rows, edge_active);
         }
-        for (int32_t c = 0; c < n && !improved && !rows.active(); ++c) {
+        for (int32_t c = 0; c < n && !improved && !rows.active() && !past_deadline(); ++c) {
             if (in_tour[c]) {
                 continue;
             }
@@ -633,10 +646,9 @@ bool perturb_relocate_kick(const Problem& prob, std::vector<int32_t>& tour,
     return false;
 }
 
-std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
-                                                       const std::vector<int32_t>& customers,
-                                                       const std::vector<int32_t>& order,
-                                                       const std::vector<bool>& edge_active) {
+std::pair<std::vector<int32_t>, double> single_restart(
+    const Problem& prob, const std::vector<int32_t>& customers, const std::vector<int32_t>& order,
+    const std::vector<bool>& edge_active, std::chrono::steady_clock::time_point deadline) {
     const int32_t n = prob.num_nodes();
     const int32_t source = prob.source();
     const int32_t target = prob.target();
@@ -730,7 +742,8 @@ std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
     }
 
     if (tour.size() > 2) {
-        local_search(prob, tour, in_tour, remaining_cap, edge_active);
+        local_search(prob, tour, in_tour, remaining_cap, edge_active, kDefaultLsMaxIterPerStart,
+                     deadline);
     }
 
     // The start [source, target] of a path, when nothing that fits came in
@@ -1336,12 +1349,14 @@ HeuristicResult run_local_search_from_pool(
                 }
 
                 // Deterministic contract (without a deadline, which stops
-                // starts and rounds at wall-clock time, #143):
+                // starts, rounds and local searches at wall-clock time,
+                // #143, #262):
                 // - fixed move order in local_search()
                 // - fixed number of ILS rounds
                 // - deterministic kick candidate order derived from (start, round)
-                ls_iters_for_start += detail::local_search(prob, tour, in_tour, remaining_cap,
-                                                           edge_active, ls_max_iter_per_start);
+                ls_iters_for_start +=
+                    detail::local_search(prob, tour, in_tour, remaining_cap, edge_active,
+                                         ls_max_iter_per_start, deadline);
                 detail::TourCandidate best_local{.tour = tour,
                                                  .objective = detail::tour_objective(prob, tour)};
 
@@ -1368,7 +1383,7 @@ HeuristicResult run_local_search_from_pool(
                     }
                     ls_iters_for_start +=
                         detail::local_search(prob, kicked, kicked_in_tour, kicked_remaining_cap,
-                                             edge_active, ls_max_iter_per_start);
+                                             edge_active, ls_max_iter_per_start, deadline);
                     const double kicked_obj = detail::tour_objective(prob, kicked);
                     if (kicked_obj + detail::kLsEpsTie < best_local.objective ||
                         (std::abs(kicked_obj - best_local.objective) <= detail::kLsEpsTie &&
@@ -1445,8 +1460,9 @@ HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double>
     const int32_t source = prob.source();
     const int32_t target = prob.target();
     // A positive budget is a deadline from this call on: no restart starts,
-    // and no ILS round, once it has passed (as run_local_search_from_pool,
-    // #143); so does the solve's deadline (#260), whichever comes first.
+    // and no ILS round, once it has passed, and a local search under way
+    // stops (as run_local_search_from_pool, #143, #262); so does the solve's
+    // deadline (#260), whichever comes first.
     // Without either (budget 0, the default, and no time limit) the work is
     // fixed and the result deterministic (#217). A budget past kMaxBudgetMs
     // (about 30 years), whose deadline the clock could not hold, is no limit
@@ -1543,7 +1559,7 @@ HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double>
                 std::shuffle(order.begin(), order.end(), rng);
             }
 
-            auto [tour, obj] = detail::single_restart(prob, customers, order, ea);
+            auto [tour, obj] = detail::single_restart(prob, customers, order, ea, deadline);
             if (tour.empty() || !std::isfinite(obj)) {
                 results[static_cast<size_t>(r)] = {std::move(tour), obj};
                 return;
@@ -1571,7 +1587,7 @@ HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double>
                     continue;
                 }
                 detail::local_search(prob, kicked, kicked_in_tour, kicked_remaining_cap, ea,
-                                     kDefaultLsMaxIterPerStart);
+                                     kDefaultLsMaxIterPerStart, deadline);
                 const double kicked_obj = detail::tour_objective(prob, kicked);
                 if (kicked_obj + detail::kLsEpsTie < best_local.objective ||
                     (std::abs(kicked_obj - best_local.objective) <= detail::kLsEpsTie &&

@@ -262,10 +262,15 @@ void greedy_insert(const Problem& prob, std::vector<int32_t>& tour, std::vector<
                    const std::vector<bool>& edge_active = {});
 
 /// Run local search neighborhoods until no improvement or iteration limit.
-/// When edge_active is non-empty, only active edges are considered.
-int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bool>& in_tour,
-                 Residual& remaining_cap, const std::vector<bool>& edge_active = {},
-                 int max_iter_per_start = kDefaultLsMaxIterPerStart);
+/// When edge_active is non-empty, only active edges are considered. Once
+/// `deadline` has passed it stops within one row of a neighborhood scan
+/// (#262), leaving the tour as the last move left it; it returns the
+/// iterations begun.
+int local_search(
+    const Problem& prob, std::vector<int32_t>& tour, std::vector<bool>& in_tour,
+    Residual& remaining_cap, const std::vector<bool>& edge_active = {},
+    int max_iter_per_start = kDefaultLsMaxIterPerStart,
+    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max());
 
 inline bool seed_uses_active_edges(const Problem& prob, std::span<const int32_t> tour,
                                    const std::vector<bool>& edge_active = {}) {
@@ -316,11 +321,12 @@ inline bool perturb_deterministic(const Problem& prob, std::vector<int32_t>& tou
     return perturb_relocate_kick(prob, tour, edge_active, start_index, round_index);
 }
 
-/// Single restart: construct + local search, return (tour, objective).
-std::pair<std::vector<int32_t>, double> single_restart(const Problem& prob,
-                                                       const std::vector<int32_t>& customers,
-                                                       const std::vector<int32_t>& order,
-                                                       const std::vector<bool>& edge_active = {});
+/// Single restart: construct + local search, return (tour, objective). The
+/// local search stops at `deadline` (#262).
+std::pair<std::vector<int32_t>, double> single_restart(
+    const Problem& prob, const std::vector<int32_t>& customers, const std::vector<int32_t>& order,
+    const std::vector<bool>& edge_active = {},
+    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max());
 
 /// Deterministic fallback constructor used when restart search finds no
 /// feasible tour/path.
@@ -422,8 +428,8 @@ inline HeuristicResult best_construction_solution(const Problem& prob,
 
 /// Local search (with ILS rounds) from num_starts seeds of the pool, best
 /// result kept. No start or ILS round begins once `deadline` has passed
-/// (#143): the result is then the best of the work done so far, none if
-/// no start got that far.
+/// (#143), and a local search under way stops at it (#262): the result is
+/// then the best of the work done so far, none if no start got that far.
 HeuristicResult run_local_search_from_pool(
     const Problem& prob, const ConstructionPool& pool, int num_starts,
     int ls_max_iter_per_start = kDefaultLsMaxIterPerStart, int32_t max_workers = 0,
@@ -456,8 +462,9 @@ inline HeuristicResult build_warm_start(
 /// values and runs combinatorial construction + local search on them. Its
 /// restarts run on at most `num_threads` threads, the calling one included.
 /// A positive time_budget_ms is a deadline from the call on: no restart and
-/// no ILS round starts past it, so a budget that runs out before the first
-/// restart finds no solution. 0 (or less) is no limit. `solve_deadline`, the
+/// no ILS round starts past it, and a local search under way stops at it
+/// (#262), so a budget that runs out before the first restart finds no
+/// solution. 0 (or less) is no limit. `solve_deadline`, the
 /// solve's time limit (#260), stops it the same way, whichever comes first.
 /// With neither the work is fixed and the result deterministic (#217).
 HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double> x_lp,

@@ -2303,8 +2303,8 @@ TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left
                               std::regex(R"(HiGHS start offset \(preprocessing\): ([0-9.]+)s)")));
     const double highs_start = std::stod(m[1].str());
     // Not cut close under a loaded ctest -j: the local search runs past its
-    // deadline by up to one local_search() call, and the formulation is built
-    // after it; HiGHS started at kLimit or later before.
+    // deadline by up to one row of a local_search() scan (#262), and the
+    // formulation is built after it; HiGHS started at kLimit or later before.
     REQUIRE(highs_start >= 0.4 * kLimit);
     REQUIRE(highs_start < 0.9 * kLimit);
 }
