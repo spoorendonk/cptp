@@ -1439,22 +1439,27 @@ HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double>
                                     double time_budget_ms, int strategy, int max_restarts,
                                     uint32_t restart_seed, double lpg_edge_threshold,
                                     double lpg_node_threshold, double lpg_lp_threshold,
-                                    double lpg_seed_threshold, int32_t num_threads) {
+                                    double lpg_seed_threshold, int32_t num_threads,
+                                    std::chrono::steady_clock::time_point solve_deadline) {
     const int32_t n = prob.num_nodes();
     const int32_t source = prob.source();
     const int32_t target = prob.target();
     // A positive budget is a deadline from this call on: no restart starts,
     // and no ILS round, once it has passed (as run_local_search_from_pool,
-    // #143). Without one (0, the default) the work is fixed and the result
-    // deterministic (#217). A budget past kMaxBudgetMs (about 30 years),
-    // whose deadline the clock could not hold, is no limit either.
+    // #143); so does the solve's deadline (#260), whichever comes first.
+    // Without either (budget 0, the default, and no time limit) the work is
+    // fixed and the result deterministic (#217). A budget past kMaxBudgetMs
+    // (about 30 years), whose deadline the clock could not hold, is no limit
+    // either.
     constexpr double kMaxBudgetMs = 1e12;
     const auto call_start = std::chrono::steady_clock::now();
-    const bool has_deadline = time_budget_ms > 0.0 && time_budget_ms < kMaxBudgetMs;
-    const auto deadline =
-        has_deadline ? call_start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                                        std::chrono::duration<double, std::milli>(time_budget_ms))
-                     : std::chrono::steady_clock::time_point::max();
+    const bool has_budget = time_budget_ms > 0.0 && time_budget_ms < kMaxBudgetMs;
+    const auto budget_deadline =
+        has_budget ? call_start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                      std::chrono::duration<double, std::milli>(time_budget_ms))
+                   : std::chrono::steady_clock::time_point::max();
+    const auto deadline = std::min(budget_deadline, solve_deadline);
+    const bool has_deadline = deadline != std::chrono::steady_clock::time_point::max();
     auto past_deadline = [&] {
         return has_deadline && std::chrono::steady_clock::now() >= deadline;
     };

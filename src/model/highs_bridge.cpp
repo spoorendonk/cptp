@@ -1184,11 +1184,12 @@ void HiGHSBridge::install_heuristic_callback() {
     double lpg_node_threshold = heu_lpg_node_threshold_;
     double lpg_lp_threshold = heu_lpg_lp_threshold_;
     double lpg_seed_threshold = heu_lpg_seed_threshold_;
-    double budget_ms = heuristic_budget_ms_;  // 0 = no limit (#217)
+    double budget_ms = heuristic_budget_ms_;    // 0 = no limit (#217)
+    const auto deadline = heuristic_deadline_;  // the solve's time limit (#260)
     highs_.setCallback(
         [this, heuristic_enabled, cached_x, cached_y, cache_mtx, stats, last_node_count, strategy,
          node_interval, deterministic_restarts, lpg_edge_threshold, lpg_node_threshold,
-         lpg_lp_threshold, lpg_seed_threshold, budget_ms](
+         lpg_lp_threshold, lpg_seed_threshold, budget_ms, deadline](
             int callback_type, const std::string& message, const HighsCallbackOutput* data_out,
             HighsCallbackInput* data_in, void* /*user_data*/) {
             if (callback_type == static_cast<int>(HighsCallbackType::kCallbackLogging)) {
@@ -1282,12 +1283,13 @@ void HiGHSBridge::install_heuristic_callback() {
             // HiGHS queries user solutions on its main thread, never inside a
             // batch of tree-search work, so the heuristic takes the thread
             // budget (#159), less HiGHS's root tasks pending beside a
-            // root query (#163).
+            // root query (#163). It stops at the solve's deadline, since
+            // HiGHS checks its time limit only between its own steps (#260).
             heuristic::HeuristicResult result = heuristic::lp_guided_heuristic(
                 prob_, x_lp, y_lp, incumbent, budget_ms, strategy, deterministic_restarts,
                 static_cast<uint32_t>(current_nodes), lpg_edge_threshold, lpg_node_threshold,
                 lpg_lp_threshold, lpg_seed_threshold,
-                threads_beside_root_tasks(threads_, *pending_root_tasks_));
+                threads_beside_root_tasks(threads_, *pending_root_tasks_), deadline);
 
             // Better than the incumbent itself, not than mip_primal_bound,
             // which is capped at the cutoff and so would turn away a tour at

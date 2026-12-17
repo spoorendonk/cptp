@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -222,6 +223,11 @@ public:
 
     /// Set time budget for each heuristic callback invocation (ms); 0 = no limit.
     void set_heuristic_budget_ms(double ms) { heuristic_budget_ms_ = ms; }
+    /// When every heuristic callback stops, budget or not: the solve's time
+    /// limit (#260), so one call cannot carry the solve past it.
+    void set_heuristic_deadline(std::chrono::steady_clock::time_point deadline) {
+        heuristic_deadline_ = deadline;
+    }
 
     /// Set heuristic strategy: 0=all, 1=LP-threshold, 2=RINS, 3=neighborhood.
     void set_heuristic_strategy(int s) { heuristic_strategy_ = s; }
@@ -330,7 +336,9 @@ private:
     // Heuristic callback: LP-guided primal heuristic
     bool heuristic_callback_ = true;
     double heuristic_budget_ms_ = 0.0;  // per call; 0 = no limit (#217)
-    int heuristic_strategy_ = 0;        // 0=all, 1=threshold, 2=RINS, 3=neighborhood
+    std::chrono::steady_clock::time_point heuristic_deadline_ =
+        std::chrono::steady_clock::time_point::max();  // none (#260)
+    int heuristic_strategy_ = 0;                       // 0=all, 1=threshold, 2=RINS, 3=neighborhood
     int64_t heuristic_node_interval_ = 200;
     int32_t heuristic_deterministic_restarts_ = 32;
 

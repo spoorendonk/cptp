@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <chrono>
 #include <cmath>
 #include <memory>
 
@@ -698,6 +699,17 @@ TEST_CASE("LP-guided heuristic: budget 0 is no limit, a positive one bounds the 
     const auto tiny = run(1e-6);
     CHECK(tiny.col_values.empty());
     CHECK_FALSE(std::isfinite(tiny.objective));
+
+    // So does a solve deadline that has passed, and one far ahead changes
+    // nothing (#260).
+    auto run_until = [&](std::chrono::steady_clock::time_point deadline) {
+        return cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, incumbent, 0.0, 0, kRestarts,
+                                                    7, 0.1, 0.5, 0.1, 0.3, 1, deadline);
+    };
+    CHECK(run_until(std::chrono::steady_clock::now()).col_values.empty());
+    const auto far = run_until(std::chrono::steady_clock::now() + std::chrono::hours(1));
+    CHECK(far.objective == unlimited.objective);
+    CHECK(far.col_values == unlimited.col_values);
 }
 
 TEST_CASE("Reduce strategies produce valid subgraphs", "[heuristic]") {

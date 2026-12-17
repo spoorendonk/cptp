@@ -457,14 +457,17 @@ inline HeuristicResult build_warm_start(
 /// restarts run on at most `num_threads` threads, the calling one included.
 /// A positive time_budget_ms is a deadline from the call on: no restart and
 /// no ILS round starts past it, so a budget that runs out before the first
-/// restart finds no solution. 0 (or less) is no limit: the work is then fixed
-/// and the result deterministic (#217).
+/// restart finds no solution. 0 (or less) is no limit. `solve_deadline`, the
+/// solve's time limit (#260), stops it the same way, whichever comes first.
+/// With neither the work is fixed and the result deterministic (#217).
 HeuristicResult lp_guided_heuristic(const Problem& prob, std::span<const double> x_lp,
                                     std::span<const double> y_lp, std::span<const double> incumbent,
                                     double time_budget_ms = 0.0, int strategy = 0,
                                     int max_restarts = 0, uint32_t restart_seed = 0,
                                     double lpg_edge_threshold = 0.1,
                                     double lpg_node_threshold = 0.5, double lpg_lp_threshold = 0.1,
-                                    double lpg_seed_threshold = 0.3, int32_t num_threads = 1);
+                                    double lpg_seed_threshold = 0.3, int32_t num_threads = 1,
+                                    std::chrono::steady_clock::time_point solve_deadline =
+                                        std::chrono::steady_clock::time_point::max());
 
 }  // namespace cptp::heuristic

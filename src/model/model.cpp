@@ -607,10 +607,10 @@ SolveResult Model::solve(const SolverOptions& options) {
         physical_cores, logical_threads, preproc_thread_limit, simd_str);
 
     const auto label_rows = preprocess::parse_label_rows(labeling_rows);
-    // The in-tree labelings (#115, #143) stop at the solve's time limit; the
-    // labelings before HiGHS stop at their share of it (#258), and the stage-4
-    // local search (#143) at its share of what is left when it starts (#259),
-    // so HiGHS keeps the rest.
+    // The in-tree labelings (#115, #143) and LP-guided heuristic (#260) stop
+    // at the solve's time limit; the labelings before HiGHS stop at their
+    // share of it (#258), and the stage-4 local search (#143) at its share of
+    // what is left when it starts (#259), so HiGHS keeps the rest.
     const preprocess::LabelingDeadline labeling_deadline =
         preprocess::labeling_deadline_after(solve_start, user_time_limit);
     const preprocess::LabelingDeadline preprocess_labeling_deadline =
@@ -1194,6 +1194,7 @@ SolveResult Model::solve(const SolverOptions& options) {
     bridge.install_propagator();
     bridge.set_heuristic_callback(heu_lpg);
     bridge.set_heuristic_budget_ms(heu_lpg_budget_ms);
+    bridge.set_heuristic_deadline(labeling_deadline);  // the solve's time limit (#260)
     bridge.set_heuristic_strategy(heu_lpg_strategy);
     bridge.set_heu_lpg_edge_threshold(heu_lpg_edge_threshold);
     bridge.set_heu_lpg_node_threshold(heu_lpg_node_threshold);

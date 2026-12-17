@@ -409,7 +409,7 @@ $k$: `preproc_fast_restarts` (12); $I$: `heu_ws_ls_max_iter` (1000).
 \begin{algorithmic}
 \If{HiGHS asks for a solution, $\ge N$ nodes after the last run}
   \State $(\bar x, \bar y) \gets$ the last separated LP; $\mathcal{G} \gets$ the reduced graphs (below) the strategy names
-  \For{$r = 0, \ldots, R - 1$, on graph $r \bmod |\mathcal{G}|$, until $B$ ms have passed}
+  \For{$r = 0, \ldots, R - 1$, on graph $r \bmod |\mathcal{G}|$, until $B$ ms have passed or the time limit}
     \State order $\gets$ customers by $\bar y$ descending (ties by profit/demand) on a graph's first restart, else shuffled
     \State $P \gets$ cheapest insertion in that order, then \Call{LocalSearch}{} (1000 iterations) and 8 kicks as above
   \EndFor
@@ -419,7 +419,7 @@ $k$: `preproc_fast_restarts` (12); $I$: `heu_ws_ls_max_iter` (1000).
 \end{algorithm}
 ```
 
-$N$: `heu_lpg_node_interval` (200); strategy: `heu_lpg_strategy` (0: all); $R$: `heu_lpg_deterministic_restarts` (32); $B$: `heu_lpg_budget_ms` (0: no limit, deterministic).
+$N$: `heu_lpg_node_interval` (200); strategy: `heu_lpg_strategy` (0: all); $R$: `heu_lpg_deterministic_restarts` (32); $B$: `heu_lpg_budget_ms` (0: no limit). No restart or kick starts past $B$ or `time_limit`, since HiGHS checks its limit only between its own steps; with neither the result is deterministic.
 
 - *LP threshold*: in edge order, edges with $\bar x_e > \theta_e$ or both ends active ($s$, $t$, $\bar y > \theta_n$, or an end of an edge taken before).
 - *RINS*: the incumbent's edges and edges with $\bar x_e > \theta_{lp}$; before an incumbent, LP threshold with $\theta_e = 0.1$, $\theta_n = 0.5$.

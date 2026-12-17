@@ -2224,27 +2224,12 @@ TEST_CASE("Multicap: the labelings before HiGHS leave it half the time_limit (#2
     REQUIRE(highs_start < 0.75 * kLimit);
 }
 
-TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left (#259)",
-          "[multicap][heuristic][model]") {
-    using cptp::preprocess::kNoLabelingDeadline;
-    using cptp::preprocess::share_of_time_left;
-    using std::chrono::milliseconds;
-    const auto now = std::chrono::steady_clock::now();
-    REQUIRE(cptp::preprocess::kWarmStartLsShare == 0.5);
-    REQUIRE(share_of_time_left(now, now + milliseconds(3000), 0.5) - now == milliseconds(1500));
-    REQUIRE(share_of_time_left(now, kNoLabelingDeadline, 0.5) == kNoLabelingDeadline);
-    // A deadline that has passed stays as it is: the local search does no start.
-    REQUIRE(share_of_time_left(now, now - milliseconds(10), 0.5) == now - milliseconds(10));
-    REQUIRE(share_of_time_left(now, now, 0.5) == now);
+namespace {
 
-    // A survey-like instance (#246) on 200 nodes: zero travel cost, a capacity
-    // that does not bind, and the distances on an edge resource row (the
-    // battery) good for 5 of the longest legs. The local search's 12 starts
-    // take far longer than the limit here; the labeling's tiny pop budget ends
-    // it at once. The local search then stops at half the limit, before its
-    // last start, and HiGHS starts with most of the other half; it started at
-    // the limit, with 0.1 s, when the local search had all of it.
-    constexpr double kLimit = 4.0;
+/// A survey-like instance (#246) on 200 nodes: zero travel cost, a capacity
+/// that does not bind, and the distances on an edge resource row (the
+/// battery) good for 5 of the longest legs.
+cptp::Problem make_survey_like_n200() {
     constexpr double kLegs = 5.0;
     const auto loaded = cptp::io::load("benchmarks/instances/roberti/M-n200-k16_a.vrp");
     const auto& g = loaded.graph();
@@ -2266,8 +2251,32 @@ TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left
                {cptp::EdgeResourceRow{.edge_amounts = loaded.edge_costs(),
                                       .node_amounts = {},
                                       .limit = kLegs * longest_leg}});
+    return prob;
+}
+
+}  // namespace
+
+TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left (#259)",
+          "[multicap][heuristic][model]") {
+    using cptp::preprocess::kNoLabelingDeadline;
+    using cptp::preprocess::share_of_time_left;
+    using std::chrono::milliseconds;
+    const auto now = std::chrono::steady_clock::now();
+    REQUIRE(cptp::preprocess::kWarmStartLsShare == 0.5);
+    REQUIRE(share_of_time_left(now, now + milliseconds(3000), 0.5) - now == milliseconds(1500));
+    REQUIRE(share_of_time_left(now, kNoLabelingDeadline, 0.5) == kNoLabelingDeadline);
+    // A deadline that has passed stays as it is: the local search does no start.
+    REQUIRE(share_of_time_left(now, now - milliseconds(10), 0.5) == now - milliseconds(10));
+    REQUIRE(share_of_time_left(now, now, 0.5) == now);
+
+    // On make_survey_like_n200 the local search's 12 starts take far longer
+    // than the limit; the labeling's tiny pop budget ends it at once. The
+    // local search then stops at half the limit, before its last start, and
+    // HiGHS starts with most of the other half; it started at the limit, with
+    // 0.1 s, when the local search had all of it.
+    constexpr double kLimit = 4.0;
     cptp::Model model;
-    model.set_problem(std::move(prob));
+    model.set_problem(make_survey_like_n200());
     std::ostringstream log;
     {
         struct CoutRedirect {
@@ -2297,6 +2306,68 @@ TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left
     // after it; HiGHS started at kLimit or later before.
     REQUIRE(highs_start >= 0.4 * kLimit);
     REQUIRE(highs_start < 0.9 * kLimit);
+}
+
+TEST_CASE("Multicap: an LP-guided heuristic call stops at the solve's deadline (#260)",
+          "[multicap][heuristic]") {
+    using std::chrono::steady_clock;
+    const auto prob = make_survey_like_n200();
+    const auto m = static_cast<size_t>(prob.num_edges());
+    const auto n = static_cast<size_t>(prob.num_nodes());
+    // Every edge and node above the thresholds: the reduced graphs are the
+    // whole graph, where the 32 restarts take about 30 s with no deadline.
+    const std::vector<double> x_lp(m, 0.3);
+    const std::vector<double> y_lp(n, 0.6);
+    const std::vector<double> incumbent;
+    auto run = [&](steady_clock::time_point deadline) {
+        return cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, incumbent, 0.0, 0, 32, 7, 0.1,
+                                                    0.5, 0.1, 0.3, 1, deadline);
+    };
+
+    // A deadline that has passed starts no restart, with no budget set.
+    const auto passed = run(steady_clock::now());
+    CHECK(passed.col_values.empty());
+    CHECK_FALSE(std::isfinite(passed.objective));
+
+    // One a little ahead ends the call within one ILS round of it.
+    constexpr auto kAhead = std::chrono::milliseconds(300);
+    const auto start = steady_clock::now();
+    (void)run(start + kAhead);
+    const double elapsed = std::chrono::duration<double>(steady_clock::now() - start).count();
+    REQUIRE(elapsed < 2.0);
+}
+
+TEST_CASE("Multicap: the in-tree LP-guided heuristic keeps to time_limit (#260)",
+          "[multicap][heuristic][model]") {
+    // HiGHS checks its limit only between its own steps, so the solve ended
+    // as far past it as a heuristic call ran: 38 s on a survey n200 instance.
+    // Here 100000 restarts make one call far longer than the limit (30 s,
+    // ending the solve at 33 s, when it had no deadline), run at the first
+    // node: two threads, since one worker queries user solutions only every
+    // 10000 nodes.
+    constexpr double kLimit = 4.0;
+    cptp::Model model;
+    model.set_problem(cptp::io::load("benchmarks/instances/roberti/E-n76-k10_a.vrp"));
+    std::ostringstream log;
+    {
+        struct CoutRedirect {
+            std::streambuf* old;
+            ~CoutRedirect() { std::cout.rdbuf(old); }
+        } redirect{std::cout.rdbuf(log.rdbuf())};
+        (void)model.solve({{"time_limit", std::to_string(kLimit)},
+                           {"output_flag", "true"},
+                           {"threads", "2"},
+                           {"heu_lpg_node_interval", "1"},
+                           {"heu_lpg_deterministic_restarts", "100000"}});
+    }
+    const std::string text = log.str();
+    INFO(text);
+    std::smatch m;
+    REQUIRE(std::regex_search(text, m, std::regex(R"(Heuristic:  calls=([0-9]+) )")));
+    REQUIRE(std::stoi(m[1].str()) >= 1);
+    REQUIRE(std::regex_search(
+        text, m, std::regex(R"(Total elapsed \(preprocessing \+ HiGHS\): ([0-9.]+)s)")));
+    REQUIRE(std::stod(m[1].str()) < kLimit + 2.0);
 }
 
 TEST_CASE("Multicap: the surrogate row needs two bounded rows", "[multicap][labeling]") {
