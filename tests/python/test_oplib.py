@@ -50,6 +50,31 @@ INSTANCES = [
         "693e461e22db818dc848d884d01d4e0cf9413dcd67715ecda4ff0fe6c9923d93",
         2286,
     ),
+    # EDGE_WEIGHT_TYPE ATT and GEO (#254).
+    (
+        "gen1",
+        "att48-gen1-50",
+        "404bb6cfcf9b79b54f6e5cc6d7ef81801d27b90a7373997f69169c5c5185d3d2",
+        31,
+    ),
+    (
+        "gen2",
+        "att48-gen2-50",
+        "0fdd0127d1e6477a6c6a8ea6e5d18f9ad90e17459dfb7e32845d01a496d875a5",
+        1717,
+    ),
+    (
+        "gen1",
+        "gr96-gen1-50",
+        "0a434b18582c8f12d77032a5c467ac82328b8d1f2a8f5009a312514f386f3cea",
+        64,
+    ),
+    (
+        "gen2",
+        "gr96-gen2-50",
+        "cef07a86d76d82c73a2c0d6dc0d2b2af1d643f6eff2d434ee0a4449abc03cce4",
+        3396,
+    ),
 ]
 
 

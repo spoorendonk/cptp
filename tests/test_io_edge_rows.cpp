@@ -7,10 +7,10 @@
 #include "model/model.h"
 #include "sep/separator.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
-#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
@@ -187,14 +187,14 @@ TEST_CASE("TSPLIB edge rows: malformed header values name the line", "[io][edge_
     rejects_text(
         kHead + "TRAVEL_COST_SCALE : 1e308\n" + kCap + kCoords + "EOF\n",
         R"(line "TRAVEL_COST_SCALE : 1e308" gives edge {1, 2} the cost inf, which is not finite)");
-    // Coordinates whose distance overflows: an error with the keys of #243,
-    // which set the cost, and loaded as before without them.
+    // Coordinates whose distance overflows: an error, also without the keys of
+    // #243, which set the cost (#254).
     const std::string far = "DIMENSION : 2\nNODE_COORD_SECTION\n1 -1e200 0\n2 1e200 0\nEOF\n";
     const std::string far_message =
         "NODE_COORD_SECTION gives edge {1, 2} the distance inf, which is not finite";
     rejects_text("NAME : t\nCOST_LIMIT : 5\n" + far, far_message);
     rejects_text("NAME : t\nCAPACITY : 1\nTRAVEL_COST_SCALE : 2\n" + far, far_message);
-    REQUIRE(std::isinf(load_text("NAME : t\nCAPACITY : 1\n" + far).edge_costs()[0]));
+    rejects_text("NAME : t\nCAPACITY : 1\n" + far, far_message);
     for (const std::string key : {"EDGE_LIMIT", "COST_LIMIT", "TRAVEL_COST_SCALE"}) {
         INFO(key);
         // Given twice, also after a data section; without its colon.
@@ -300,16 +300,109 @@ TEST_CASE("TSPLIB edge rows: sections and keys that do not go together", "[io][e
     REQUIRE(no_cap.edge_costs() == kDist);
 }
 
-TEST_CASE("TSPLIB edge rows: coordinates give EUC_2D distances only", "[io][edge_rows]") {
+// The edge costs of a file of the type with these coordinate lines.
+std::vector<double> type_costs(std::string_view type, std::string_view coord_lines) {
+    const auto lines = std::string(coord_lines);
+    const auto dimension = std::ranges::count(lines, '\n');
+    return load_text(cat({"NAME : t\nEDGE_WEIGHT_TYPE : ", type,
+                          "\nDIMENSION : ", std::to_string(dimension), "\n", kCap,
+                          "NODE_COORD_SECTION\n", lines, "EOF\n"}))
+        .edge_costs();
+}
+
+TEST_CASE("TSPLIB coordinates give the distances of TSPLIB 95", "[io]") {
+    // Worked out by hand from the specification's formulas (Reinelt, TSPLIB
+    // 95, section 2), nint rounding halfway cases up. Edges in order {1,2}
+    // {1,3} {1,4} {2,3} {2,4} {3,4}, whose 2-D differences are (3, 4),
+    // (2.5, 0), (30, 10), (0.5, 4), (27, 6) and (27.5, 10).
+    const std::string coords2 = "1 0 0\n2 3 4\n3 2.5 0\n4 30 10\n";
+    // nint(sqrt(xd^2 + yd^2)): 5, nint(2.5), nint(31.62), nint(4.03),
+    // nint(27.66), nint(29.26).
+    const std::vector<double> euc2d = {5, 3, 32, 4, 28, 29};
+    REQUIRE(type_costs("EUC_2D", coords2) == euc2d);
+    REQUIRE(
+        load_text("NAME : t\nDIMENSION : 4\n" + kCap + "NODE_COORD_SECTION\n" + coords2 + "EOF\n")
+            .edge_costs() == euc2d);  // no type
+    // Rounded up: ceil(2.5), ceil(4.03), ceil(29.26).
+    REQUIRE(type_costs("CEIL_2D", coords2) == std::vector<double>{5, 3, 32, 5, 28, 30});
+    // nint(xd + yd): 7, nint(2.5), 40, nint(4.5), 33, nint(37.5).
+    REQUIRE(type_costs("MAN_2D", coords2) == std::vector<double>{7, 3, 40, 5, 33, 38});
+    // max(nint(xd), nint(yd)): 4, nint(2.5), 30, 4, 27, nint(27.5).
+    REQUIRE(type_costs("MAX_2D", coords2) == std::vector<double>{4, 3, 30, 4, 27, 28});
+    // r = sqrt((xd^2 + yd^2) / 10), then nint(r), plus 1 where that is below
+    // r: r = 1.58 gives 2, 0.79 gives 1, exactly 10 gives 10, 1.27 gives 1 + 1,
+    // 8.75 gives 9 and 9.25 gives 9 + 1.
+    REQUIRE(type_costs("ATT", coords2) == std::vector<double>{2, 1, 10, 2, 9, 10});
+
+    // 3-D differences (1, 2, 2), (0.5, 0, 0), (2, 3, 6), (0.5, 2, 2), (1, 1, 4)
+    // and (1.5, 3, 6).
+    const std::string coords3 = "1 0 0 0\n2 1 2 2\n3 0.5 0 0\n4 2 3 6\n";
+    // nint(sqrt(.)): 3, nint(0.5), 7, nint(2.87), nint(4.24), nint(6.87).
+    REQUIRE(type_costs("EUC_3D", coords3) == std::vector<double>{3, 1, 7, 3, 4, 7});
+    // nint(xd + yd + zd): 5, nint(0.5), 11, nint(4.5), 6, nint(10.5).
+    REQUIRE(type_costs("MAN_3D", coords3) == std::vector<double>{5, 1, 11, 5, 6, 11});
+    // max of the rounded differences: 2, nint(0.5), 6, 2, 4, 6.
+    REQUIRE(type_costs("MAX_3D", coords3) == std::vector<double>{2, 1, 6, 2, 4, 6});
+
+    // GEO: coordinates DDD.MM in degrees and minutes, PI = 3.141592, a sphere
+    // of radius RRR = 6378.388 and d = (int) (RRR * angle + 1). On the equator
+    // the angle is the longitude difference. 90 degrees: 6378.388 * 1.5708 =
+    // 10019.15, so 10020. 0.50 is 50 minutes, 0.8333 degrees (not 1 - 0.50 *
+    // 5 / 3 from nint(0.50) = 1): 92.77, so 93; west the same.
+    const auto geo = [](std::string_view a, std::string_view b) {
+        return type_costs("GEO", cat({"1 ", a, "\n2 ", b, "\n"}))[0];
+    };
+    REQUIRE(geo("0 0", "0 90") == 10020);
+    REQUIRE(geo("0 0", "0 0.50") == 93);
+    REQUIRE(geo("0 0", "0 -0.50") == 93);
+    // 0.30 north to 0.30 south on a meridian: 1 degree, 111.32, so 112.
+    REQUIRE(geo("0.30 0", "-0.30 0") == 112);
+    // 60 north and 90 east from (0, 0): q1 = cos 90 = 0 and q2 = q3 = cos 60,
+    // so acos(0.5 * (q2 - q3)) = 90 degrees as on the equator.
+    REQUIRE(geo("0 0", "60 90") == 10020);
+}
+
+TEST_CASE("TSPLIB coordinates: other types and coordinate counts are refused", "[io]") {
     const std::string tail = "DIMENSION : 4\n" + kCap + kCoords + "EOF\n";
-    for (const std::string type : {"ATT", "GEO", "CEIL_2D", "MAN_2D", "EUC_3D"}) {
+    for (const std::string type : {"EXPLICIT", "XRAY1", "XRAY2", "SPECIAL", "euc_2d", "EUC2D"}) {
         rejects_text(cat({"NAME : t\nEDGE_WEIGHT_TYPE : ", type, "\n", tail}),
                      cat({"EDGE_WEIGHT_TYPE ", type,
-                          " is not supported with NODE_COORD_SECTION (EUC_2D only)"}));
+                          " is not supported with NODE_COORD_SECTION (EUC_2D, EUC_3D, MAN_2D, "
+                          "MAN_3D, MAX_2D, MAX_3D, GEO, ATT or CEIL_2D)"}));
     }
-    // EUC_2D or no type: rounded Euclidean distances.
-    REQUIRE(load_text("NAME : t\nEDGE_WEIGHT_TYPE : EUC_2D\n" + tail).edge_costs() == kDist);
-    REQUIRE(load_text("NAME : t\n" + tail).edge_costs() == kDist);
+    // A 2-D type takes two coordinates on every line, a 3-D one three.
+    const std::string mixed =
+        "DIMENSION : 2\n" + kCap + "NODE_COORD_SECTION\n1 0 0\n2 1 0 1\nEOF\n";
+    rejects_text("NAME : t\n" + mixed,
+                 R"(NODE_COORD_SECTION line "2 1 0 1" has three coordinates, EUC_2D (no )"
+                 R"(EDGE_WEIGHT_TYPE) takes two)");
+    for (const std::string type : {"EUC_2D", "MAN_2D", "MAX_2D", "GEO", "ATT", "CEIL_2D"}) {
+        rejects_text(cat({"NAME : t\nEDGE_WEIGHT_TYPE : ", type, "\n", mixed}),
+                     cat({R"(NODE_COORD_SECTION line "2 1 0 1" has three coordinates, )",
+                          "EDGE_WEIGHT_TYPE ", type, " takes two"}));
+    }
+    for (const std::string type : {"EUC_3D", "MAN_3D", "MAX_3D"}) {
+        rejects_text(cat({"NAME : t\nEDGE_WEIGHT_TYPE : ", type, "\n", mixed}),
+                     cat({R"(NODE_COORD_SECTION line "1 0 0" has two coordinates, )",
+                          "EDGE_WEIGHT_TYPE ", type, " takes three"}));
+    }
+    // A distance that overflows is refused for every type that can overflow.
+    for (const std::string type : {"EUC_2D", "MAN_2D", "MAX_2D", "ATT", "CEIL_2D"}) {
+        INFO(type);
+        REQUIRE_THROWS_MATCHES(
+            type_costs(type, "1 -1e308 0\n2 1e308 0\n"), std::runtime_error,
+            Catch::Matchers::Message(
+                "TSPLIB: NODE_COORD_SECTION gives edge {1, 2} the distance inf, which is "
+                "not finite"));
+    }
+    for (const std::string type : {"EUC_3D", "MAN_3D", "MAX_3D"}) {
+        INFO(type);
+        REQUIRE_THROWS_MATCHES(
+            type_costs(type, "1 0 0 -1e308\n2 0 0 1e308\n"), std::runtime_error,
+            Catch::Matchers::Message(
+                "TSPLIB: NODE_COORD_SECTION gives edge {1, 2} the distance inf, which is "
+                "not finite"));
+    }
     // Explicit weights take any type, as before.
     const auto explicit_weights =
         load_text("NAME : t\nEDGE_WEIGHT_TYPE : EXPLICIT\nEDGE_WEIGHT_FORMAT : LOWER_ROW\n" +

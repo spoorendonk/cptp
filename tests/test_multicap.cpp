@@ -1716,7 +1716,8 @@ TEST_CASE("The TSPLIB loader rejects empty sections and surplus profits", "[io]"
         REQUIRE(load_text(text + "EOF\n").edge_costs() == std::vector<double>{1.0, 2.0, 3.0});
     }
     rejects_text(kTsplibHead + coords3 + "EOF\n",
-                 "three coordinates in NODE_COORD_SECTION need an EDGE_WEIGHT_SECTION");
+                 R"(NODE_COORD_SECTION line "1 0 0 1" has three coordinates, EUC_2D (no )"
+                 R"(EDGE_WEIGHT_TYPE) takes two)");
     for (const std::string demand : {"1 0\n2 2\n3 1\n", "1 0 0\n2 2 3\n3 1 4\n"}) {
         std::string text = kTsplibHead;
         text.append(weights).append(kTsplibCoords).append(demand);

@@ -32,11 +32,103 @@ std::string trim(const std::string& s) {
     return s.substr(start, end - start + 1);
 }
 
-/// Euclidean distance rounded to integer.
-double euc2d(double x1, double y1, double x2, double y2) {
-    double dx = x1 - x2;
-    double dy = y1 - y2;
-    return std::round(std::sqrt(dx * dx + dy * dy));
+/// The distance functions of TSPLIB 95 on coordinates (Reinelt, section 2).
+enum class CoordDistance : uint8_t { Euc2d, Euc3d, Man2d, Man3d, Max2d, Max3d, Geo, Att, Ceil2d };
+
+/// EDGE_WEIGHT_TYPE's distance function, or nothing for a type without one
+/// here (EXPLICIT, XRAY1, XRAY2, SPECIAL, or one TSPLIB does not have).
+std::optional<CoordDistance> coord_distance(std::string_view type) {
+    static constexpr std::array<std::pair<std::string_view, CoordDistance>, 9> kTypes = {{
+        {"EUC_2D", CoordDistance::Euc2d},
+        {"EUC_3D", CoordDistance::Euc3d},
+        {"MAN_2D", CoordDistance::Man2d},
+        {"MAN_3D", CoordDistance::Man3d},
+        {"MAX_2D", CoordDistance::Max2d},
+        {"MAX_3D", CoordDistance::Max3d},
+        {"GEO", CoordDistance::Geo},
+        {"ATT", CoordDistance::Att},
+        {"CEIL_2D", CoordDistance::Ceil2d},
+    }};
+    for (const auto& [name, distance] : kTypes) {
+        if (name == type) {
+            return distance;
+        }
+    }
+    return std::nullopt;
+}
+
+/// Whether the distance function takes three coordinates.
+bool three_dimensional(CoordDistance distance) {
+    return distance == CoordDistance::Euc3d || distance == CoordDistance::Man3d ||
+           distance == CoordDistance::Max3d;
+}
+
+/// The specification's nint, to the nearest integer with halfway cases away
+/// from zero, as the TSPLIB FAQ defines it. In a double, as a coordinate's
+/// distance may not fit an int.
+double nint(double x) {
+    return std::round(x);
+}
+
+/// A GEO coordinate DDD.MM (degrees and minutes) in radians. The degrees are
+/// the truncation (int) x of the TSPLIB FAQ's code: the specification's
+/// nint(x) would read 14.55, 14 degrees 55 minutes, as 15 degrees less 0.45.
+double geo_radians(double x) {
+    // The specification's PI, not std::numbers::pi: GEO's distances, and the
+    // published optima of its instances, are of this one.
+    constexpr double kPi = 3.141592;  // NOLINT(modernize-use-std-numbers)
+    const double deg = std::trunc(x);
+    const double min = x - deg;
+    return kPi * (deg + (5.0 * min / 3.0)) / 180.0;
+}
+
+struct Point {
+    double x;
+    double y;
+    double z;  // 0 with two coordinates
+};
+
+/// The distance from a to b, as the specification computes it: a double
+/// that is an integer, or not finite where it overflows.
+double distance_between(CoordDistance distance, const Point& a, const Point& b) {
+    const double xd = a.x - b.x;
+    const double yd = a.y - b.y;
+    const double zd = a.z - b.z;
+    switch (distance) {
+        case CoordDistance::Euc2d:
+            return nint(std::sqrt((xd * xd) + (yd * yd)));
+        case CoordDistance::Euc3d:
+            return nint(std::sqrt((xd * xd) + (yd * yd) + (zd * zd)));
+        case CoordDistance::Man2d:
+            return nint(std::abs(xd) + std::abs(yd));
+        case CoordDistance::Man3d:
+            return nint(std::abs(xd) + std::abs(yd) + std::abs(zd));
+        case CoordDistance::Max2d:
+            return std::max(nint(std::abs(xd)), nint(std::abs(yd)));
+        case CoordDistance::Max3d:
+            return std::max({nint(std::abs(xd)), nint(std::abs(yd)), nint(std::abs(zd))});
+        case CoordDistance::Geo: {
+            constexpr double kRrr = 6378.388;
+            const double latitude_a = geo_radians(a.x);
+            const double longitude_a = geo_radians(a.y);
+            const double latitude_b = geo_radians(b.x);
+            const double longitude_b = geo_radians(b.y);
+            const double q1 = std::cos(longitude_a - longitude_b);
+            const double q2 = std::cos(latitude_a - latitude_b);
+            const double q3 = std::cos(latitude_a + latitude_b);
+            // (int) (RRR * acos(...) + 1.0): truncated, of a positive number.
+            return std::trunc((kRrr * std::acos(0.5 * (((1.0 + q1) * q2) - ((1.0 - q1) * q3)))) +
+                              1.0);
+        }
+        case CoordDistance::Att: {
+            const double rij = std::sqrt(((xd * xd) + (yd * yd)) / 10.0);
+            const double tij = nint(rij);
+            return tij < rij ? tij + 1.0 : tij;
+        }
+        case CoordDistance::Ceil2d:
+            return std::ceil(std::sqrt((xd * xd) + (yd * yd)));
+    }
+    std::unreachable();
 }
 
 bool starts_with(const std::string& s, const std::string& prefix) {
@@ -487,8 +579,10 @@ Problem load_tsplib(const std::filesystem::path& path) {
     std::string edge_weight_type;
 
     // Coordinate, demand, and profit data
-    std::vector<double> x_coords;
-    std::vector<double> y_coords;
+    std::vector<Point> coords;
+    // The first NODE_COORD_SECTION line with two, and with three coordinates.
+    std::string two_coord_line;
+    std::string three_coord_line;
     // demand_rows[k][v]; DEMAND_SECTION lines are "id d_1 .. d_m".
     std::vector<std::vector<double>> demand_rows;
     std::vector<double> profits;
@@ -497,7 +591,6 @@ Problem load_tsplib(const std::filesystem::path& path) {
     bool depot_section_used = false;
     bool depot_read = false;
     bool edge_weight_section_used = false;
-    bool three_coords = false;  // a NODE_COORD_SECTION line with x, y and z
     bool profit_section_used = false;
     bool node_score_section_used = false;  // OPLib's PROFIT_SECTION
     bool node_weight_section_used = false;
@@ -668,10 +761,12 @@ Problem load_tsplib(const std::filesystem::path& path) {
         }
 
         if (section == Section::NodeCoord) {
-            const auto xy = data_numbers(line, /*has_id=*/true, 2, 3);
-            x_coords.push_back(xy[0]);
-            y_coords.push_back(xy[1]);
-            three_coords = three_coords || xy.size() == 3;
+            const auto xyz = data_numbers(line, /*has_id=*/true, 2, 3);
+            coords.push_back({.x = xyz[0], .y = xyz[1], .z = xyz.size() == 3 ? xyz[2] : 0.0});
+            auto& first = xyz.size() == 3 ? three_coord_line : two_coord_line;
+            if (first.empty()) {
+                first = line;
+            }
             continue;
         }
 
@@ -786,23 +881,35 @@ Problem load_tsplib(const std::filesystem::path& path) {
                                      " with DIMENSION " + std::to_string(dimension) + " needs " +
                                      std::to_string(needed));
         }
-    } else if (x_coords.empty()) {
+    } else if (coords.empty()) {
         throw std::runtime_error("TSPLIB: no EDGE_WEIGHT_SECTION or NODE_COORD_SECTION");
-    } else if (three_coords) {
-        throw std::runtime_error(
-            "TSPLIB: three coordinates in NODE_COORD_SECTION need an EDGE_WEIGHT_SECTION");
-    } else if (!edge_weight_type.empty() && edge_weight_type != "EUC_2D") {
-        // Coordinates give rounded EUC_2D distances only: an ATT or GEO file
-        // would load with wrong ones (#243).
-        throw std::runtime_error("TSPLIB: EDGE_WEIGHT_TYPE " + edge_weight_type +
-                                 " is not supported with NODE_COORD_SECTION (EUC_2D only)");
+    }
+    // The distances from coordinates: EUC_2D without a type, as before.
+    auto distance_type = CoordDistance::Euc2d;
+    if (!edge_weight_section_used) {
+        const auto type = coord_distance(edge_weight_type.empty() ? "EUC_2D" : edge_weight_type);
+        if (!type) {
+            throw std::runtime_error(
+                "TSPLIB: EDGE_WEIGHT_TYPE " + edge_weight_type +
+                " is not supported with NODE_COORD_SECTION (EUC_2D, EUC_3D, MAN_2D, MAN_3D, "
+                "MAX_2D, MAX_3D, GEO, ATT or CEIL_2D)");
+        }
+        distance_type = *type;
+        // A line with the other number of coordinates: a 2-D type would drop z.
+        const bool three = three_dimensional(distance_type);
+        if (const auto& other = three ? two_coord_line : three_coord_line; !other.empty()) {
+            const auto name = edge_weight_type.empty() ? std::string("EUC_2D (no EDGE_WEIGHT_TYPE)")
+                                                       : "EDGE_WEIGHT_TYPE " + edge_weight_type;
+            throw std::runtime_error("TSPLIB: NODE_COORD_SECTION line \"" + other + "\" has " +
+                                     (three ? "two" : "three") + " coordinates, " + name +
+                                     " takes " + (three ? "three" : "two"));
+        }
     }
     // Also with explicit weights, where surplus coordinates are the demands of
     // a section whose name was not recognised.
-    if (!x_coords.empty() && x_coords.size() != n) {
-        throw std::runtime_error("TSPLIB: NODE_COORD_SECTION has " +
-                                 std::to_string(x_coords.size()) + " nodes, DIMENSION is " +
-                                 std::to_string(dimension));
+    if (!coords.empty() && coords.size() != n) {
+        throw std::runtime_error("TSPLIB: NODE_COORD_SECTION has " + std::to_string(coords.size()) +
+                                 " nodes, DIMENSION is " + std::to_string(dimension));
     }
     if (depot_section_used && !depot_read) {
         throw std::runtime_error("TSPLIB: DEPOT_SECTION has no depot id");
@@ -912,9 +1019,11 @@ Problem load_tsplib(const std::filesystem::path& path) {
             }
         }
     } else {
+        // Between two different nodes, as GEO's is 1 from a node to itself.
         for (size_t i = 0; i < n; ++i) {
-            for (size_t j = 0; j < n; ++j) {
-                dist[i][j] = euc2d(x_coords[i], y_coords[i], x_coords[j], y_coords[j]);
+            for (size_t j = i + 1; j < n; ++j) {
+                dist[i][j] = distance_between(distance_type, coords[i], coords[j]);
+                dist[j][i] = dist[i][j];
             }
         }
     }
@@ -928,11 +1037,9 @@ Problem load_tsplib(const std::filesystem::path& path) {
     // The travel cost is the distance times TRAVEL_COST_SCALE; under COST_LIMIT
     // the distances are the limited amount alone, as in OPLib.
     const double cost_scale = travel_cost_scale.value_or(cost_limit ? 0.0 : 1.0);
-    // A cost that is not finite: from a TRAVEL_COST_SCALE that overflows a
-    // distance, or from coordinates whose distance overflows (an explicit
-    // weight is a finite number). The latter loaded before #243, so it is an
-    // error only where a key of #243 sets the cost.
-    const bool cost_keys = travel_cost_scale.has_value() || cost_limit.has_value();
+    // A distance or cost that is not finite: from coordinates whose distance
+    // overflows (an explicit weight is a finite number), or from a
+    // TRAVEL_COST_SCALE that overflows a distance.
     const auto not_finite = [&](int32_t i, int32_t j, double distance, double cost) {
         const auto edge = "edge {" + std::to_string(i + 1) + ", " + std::to_string(j + 1) + "}";
         if (!std::isfinite(distance)) {
@@ -949,7 +1056,7 @@ Problem load_tsplib(const std::filesystem::path& path) {
             const double cost = cost_scale * dist[i][j];
             // A finite distance with a default scale (0 or 1) gives a finite
             // cost, so travel_cost_scale_line is a line of the file there.
-            if (!std::isfinite(cost) && (std::isfinite(dist[i][j]) || cost_keys)) {
+            if (!std::isfinite(dist[i][j]) || !std::isfinite(cost)) {
                 throw not_finite(i, j, dist[i][j], cost);
             }
             edge_costs.push_back(cost);
