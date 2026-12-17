@@ -93,8 +93,11 @@ struct CutFamilyFlags {
     // (#112), next to the capacity rows. Off until measured (#113).
     bool capacity_cut_surrogate = false;
     // RCI, multistar and RGLM also separate on a node row derived from each
-    // edge resource row (#250), next to the capacity rows. Off until
-    // measured.
+    // edge resource row (#250), next to the capacity rows. Off since #250's
+    // root measurement: no gain on survey, a small root gain on drone at
+    // E2.5/E5 with n <= 100, mostly from multistar, and RCI and RGLM
+    // separation time up to about 5.5x. Worth turning on where a tight edge
+    // row binds.
     bool capacity_cut_edge_rows = false;
     // Multistar also separates on each target's largest depot-target min-cut
     // side, not only the Gomory-Hu tree's smallest (#168). On since #167's

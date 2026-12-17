@@ -197,6 +197,8 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
            "cut on a node row\n"
            "                                           derived from each edge "
            "resource row (default false)\n"
+           "                                           Worth turning on where a "
+           "tight edge row binds\n"
         << "  --multistar_largest_side true/false      Multistar also cuts on each "
            "target's largest\n"
            "                                           depot-target min-cut side "

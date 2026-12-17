@@ -493,3 +493,8 @@ under `capacity_cut_rows`. The row itself is not added to the LP.
 
 - The node weight is Sokkappa's (1990); the 2-node tour term is cptp's.
 - A node no route can visit has $w_i = a_i$, and $L$ carries a relative slack of $10^{-9}$ against rounding.
+- **Measured (#250)**, root node only, off against on, for the defaults and for RCI, multistar and RGLM each alone:
+  - Survey, 72 instances: no gain. The mean gap closed is between −1% and +0.6% per family, with roots both better and worse in every family.
+  - Drone, 36 instances: a small gain, mostly from multistar, and no root worse in any family. With the defaults, 5 roots at E2.5 and E5 with $n \le 100$ gain one profit unit. E10 and $n = 200$ gain nothing, except one E2.5 root at $n = 200$ that gains with multistar alone.
+  - Cost: the separation time of RCI and RGLM rises up to about 5.5 times on survey and 2 times on drone. On survey that is still small next to the root's time.
+  - So the option stays off. It is worth turning on where a tight edge row binds.
