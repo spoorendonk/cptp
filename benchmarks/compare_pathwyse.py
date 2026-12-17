@@ -428,6 +428,14 @@ def _check_edge_rows(data: dict[str, Any], edge_rows: list[int]) -> None:
                     f"{data['name']}: fractional or negative limit or amount {v} "
                     f"in edge row {r + 1}"
                 )
+        # The depot's amount comes off the limit (convert_to_pathwyse): a bound
+        # below 0 would make every tour break the row.
+        depot_amount = data["edge_node_amounts"][data.get("depot", 0)][r]
+        if depot_amount > data["edge_limits"][r]:
+            raise ValueError(
+                f"{data['name']}: the depot's amount {depot_amount} is over the limit "
+                f"{data['edge_limits'][r]} of edge row {r + 1}"
+            )
 
 
 def _edge_consumption(data: dict[str, Any], edge_rows: list[int], m: int) -> list[str]:
@@ -635,8 +643,13 @@ def write_settings(pw_bin: Path, algo: str, output_path: Path, unit_buckets: boo
 
 
 def check_answer(result: dict[str, Any], data: dict[str, Any], scale: int) -> None:
-    """Mark result WRONG when its tour fails check_tour; a proven one needs a tour."""
-    if result["obj"] is None or result["status"].startswith("ERROR"):
+    """Mark result WRONG when its tour fails check_tour; a proven one needs a tour.
+
+    Only an Optimal or Feasible answer claims a tour of the instance: a Super
+    optimal or NG-route one is a relaxation's (PW_default.cpp, LM_default.cpp),
+    whose tour may visit a node twice or break a row, and stays unproven.
+    """
+    if result["obj"] is None or result["status"] not in TOUR_STATUSES:
         return
     if result["tour"]:
         wrong = check_tour(data, result["tour"], result["obj"], scale)
@@ -674,6 +687,8 @@ _KEY_VALUE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9_ ]*?)\s*:\s*(.*?)\s*$")
 # The only PathWyse solution status that proves optimality (src/core/data/path.cpp);
 # "Feasible", "Super optimal", "NG-route" and the others are unproven.
 PROVEN_STATUS = "Optimal"
+# The statuses whose tour check_answer checks against the instance.
+TOUR_STATUSES = (PROVEN_STATUS, "Feasible")
 # The status of an answer whose tour fails check_tour: "WRONG: <status>, <why>".
 WRONG_STATUS = "WRONG"
 
@@ -1158,7 +1173,8 @@ def find_instances(target: Path) -> list[Path]:
 
 
 def csv_row(r: dict[str, Any], algo: str, timestamp: str, machine: str, revision: str) -> list[str]:
-    """One result as a CSV_HEADER row."""
+    """One result as a CSV_HEADER row; the note says how many threads PathWyse used."""
+    threads = f"PathWyse threads: {r['threads']}" if r.get("threads") is not None else ""
     return [
         r["instance"],
         r["set"],
@@ -1169,7 +1185,7 @@ def csv_row(r: dict[str, Any], algo: str, timestamp: str, machine: str, revision
         timestamp,
         machine,
         revision,
-        r["note"],
+        "; ".join(x for x in (r["note"], threads) if x),
     ]
 
 

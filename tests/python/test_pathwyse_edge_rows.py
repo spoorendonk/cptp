@@ -178,6 +178,7 @@ def test_a_fractional_amount_of_an_unlimited_row_is_not_written(tmp_path: Path) 
         (("4 0 1 0\n", ""), "NODE_AMOUNT_SECTION has 3 lines"),
         (("EDGE_LIMIT : 12 4 1e17\n", ""), "EDGE_RESOURCE_SECTION without EDGE_LIMIT"),
         (("EDGE_LIMIT", "COST_LIMIT"), "COST_LIMIT is not supported"),
+        (("1 1 0 0\n", "1 1 5 0\n"), "depot's amount 5.0 is over the limit 4.0 of edge row 2"),
     ],
 )
 def test_malformed_edge_rows_are_refused(
@@ -236,7 +237,19 @@ def test_a_tour_that_breaks_an_edge_row_is_a_wrong_answer(tmp_path: Path) -> Non
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "WRONG ANSWER" in proc.stdout
     assert "PathWyse status: WRONG: Optimal, edge row 2: amount 7 > 4\n" in proc.stdout
-    assert "1 edge rows without a limit left out" in out.read_text()
+    assert "1 edge rows without a limit left out; PathWyse threads: 1" in out.read_text()
+
+
+@pytest.mark.parametrize("status", ["Super optimal", "NG-route"])
+def test_a_relaxation_tour_is_unproven_not_wrong(tmp_path: Path, status: str) -> None:
+    """A relaxation's tour may visit a node twice: no check, exit 0, unproven."""
+    inst = tmp_path / "rect.vrp"
+    inst.write_text(EDGE_ROWS)
+    output = f"Obj : 4\nTour : 0 3 3 4\nSolution Status : {status}\nPWDefault Time : 0.1\n"
+    proc = compare(inst, stub_checkout(tmp_path, output), "--expected", "10")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert f"PathWyse status: {status}\n" in proc.stdout
+    assert "NOT COMPARED" in proc.stdout
 
 
 @pytest.mark.parametrize(("algo", "threads"), [("PWDefault", 1), ("PWBucket", 2)])
@@ -245,9 +258,12 @@ def test_report_says_how_many_threads(tmp_path: Path, algo: str, threads: int) -
     inst = tmp_path / "tiny.sppcc"
     inst.write_text(NO_EDGE_ROWS)
     output = f"Obj : -42\nTour : 0 1 2 3\nSolution Status : Optimal\n{algo} Time : 0.1\n"
-    proc = compare(inst, stub_checkout(tmp_path, output), "--algo", algo, "--expected", "-42")
+    out = tmp_path / "rows.csv"
+    env = stub_checkout(tmp_path, output)
+    proc = compare(inst, env, "--algo", algo, "--expected", "-42", "--csv", str(out))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert f"PathWyse threads: {threads}\n" in proc.stdout
+    assert out.read_text().rstrip().endswith(f"PathWyse threads: {threads}")
 
 
 # --- agreement with brute force, on the real PathWyse ---
