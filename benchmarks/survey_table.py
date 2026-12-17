@@ -16,8 +16,9 @@ travel cost): then some exposure row binds at every optimum. A row is
 ``TIGHT`` of its limit, or when, used or not, some insertion of one unvisited
 site, at any leg, raises the row and every such insertion goes over the
 limit. Tight tests one row against one-site insertions, so it misses rows
-that bind only together with another row or against larger changes; the
-areas cost is the measure of exposure binding. The solutions are the best
+that bind only together with another row or against larger changes, and
+counts rows whose blocked insertions would not pay anyway; the areas cost is
+the measure of exposure binding. The solutions are the best
 found within the time limit, on a machine that may be loaded, so another run
 may find others: the CSV's first line says so.
 
@@ -292,8 +293,9 @@ def report(args: argparse.Namespace) -> int:
         " with areas whose objective is worse than without them (some exposure row binds);"
         " exp. tight: the mean number of exposure rows tight. Tight is a test of one row"
         " against one-site insertions, so it misses rows that bind only together with"
-        " another row or against larger changes: it counts fewer rows than bind, and areas"
-        " cost is the measure of exposure binding. Over all instances, the columns describe"
+        " another row or against larger changes, and counts rows whose blocked insertions"
+        " would not pay anyway: it errs both ways, and areas cost is the measure of"
+        " exposure binding. Over all instances, the columns describe"
         " the best solutions found, and areas cost compares those: for time-limited ones it"
         " says little; the (opt) columns hold optimal instances, their areas cost an optimum"
         " with areas against the optimum without."
