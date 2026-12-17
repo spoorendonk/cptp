@@ -15,9 +15,11 @@ travel cost): then some exposure row binds at every optimum. A row is
 **tight** at a solution when the solution uses it and its slack is at most
 ``TIGHT`` of its limit, or when, used or not, some insertion of one unvisited
 site, at any leg, raises the row and every such insertion goes over the
-limit. The solutions are the best found
-within the time limit, on a machine that may be loaded, so another run may
-find others: the CSV's first line says so.
+limit. Tight tests one row against one-site insertions, so it misses rows
+that bind only together with another row or against larger changes; the
+areas cost is the measure of exposure binding. The solutions are the best
+found within the time limit, on a machine that may be loaded, so another run
+may find others: the CSV's first line says so.
 
 Usage::
 
@@ -53,7 +55,7 @@ CSV_OUT = REPO / "benchmarks" / "survey.csv"
 
 NOTE = (
     "# gen_survey.py's set, solved by benchmarks/survey_table.py run: the best"
-    " solution within a time limit, one thread, several runs at a time on a machine"
+    " solution within a time limit, one thread, one or more runs at a time on a machine"
     " that may be loaded; another run may find other solutions (#246)"
 )
 FIELDS = [
@@ -288,7 +290,13 @@ def report(args: argparse.Namespace) -> int:
     print(
         "battery %, storage %: instances where that row is tight; areas cost %: instances"
         " with areas whose objective is worse than without them (some exposure row binds);"
-        " exp. tight: the mean number of exposure rows tight."
+        " exp. tight: the mean number of exposure rows tight. Tight is a test of one row"
+        " against one-site insertions, so it misses rows that bind only together with"
+        " another row or against larger changes: it counts fewer rows than bind, and areas"
+        " cost is the measure of exposure binding. Over all instances, the columns describe"
+        " the best solutions found, and areas cost compares those: for time-limited ones it"
+        " says little; the (opt) columns hold optimal instances, their areas cost an optimum"
+        " with areas against the optimum without."
     )
     for key, label in (("setting", "areas"), ("size", "sites"), ("length", "tour length")):
         print()
