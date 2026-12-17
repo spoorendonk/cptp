@@ -2189,11 +2189,14 @@ TEST_CASE("Multicap: the labelings before HiGHS leave it half the time_limit (#2
             kNoLabelingDeadline);
     REQUIRE(labeling_deadline_after(now, 1.5) - now == std::chrono::milliseconds(1500));
     REQUIRE(cptp::preprocess::kPreprocessLabelingShare == 0.5);
+    REQUIRE(labeling_deadline_after(now, 3.0, 0.5) - now == std::chrono::milliseconds(1500));
+    // The limit, not its share, decides whether there is one.
+    REQUIRE(labeling_deadline_after(now, 1.5e9, 0.5) == kNoLabelingDeadline);
+    REQUIRE(labeling_deadline_after(now, -1.0, 0.5) == kNoLabelingDeadline);
 
     // The root vector labeling runs far past the limit here (#115), so it is
     // cut off at half the limit, and HiGHS starts with most of the rest left
-    // (the local search is quick here); it started at the limit, with 0.1 s,
-    // when the labeling had all of it.
+    // (the local search is quick here).
     constexpr double kLimit = 6.0;
     auto prob = cptp::io::load("benchmarks/instances/multicap/spprclib/m10/B-n57-k7-20-m10.sppcc");
     cptp::Model model;

@@ -101,26 +101,27 @@ inline bool has_zero_demand_negative_cycle(const Problem& prob, int32_t k,
     return has_zero_demand_negative_cycle(prob, prob.demands(k), edge_costs, profits);
 }
 
-/// When a labeling stops: the solve's time limit (#115, #143). The pop budget
+/// When a labeling stops: the solve's time limit, or for the labelings before
+/// HiGHS their share of it (#115, #143, #258). The pop budget
 /// alone does not bound a labeling's work, since each pop scans every live
 /// label at each neighbour, so it can run far past time_limit.
 using LabelingDeadline = std::chrono::steady_clock::time_point;
 inline constexpr LabelingDeadline kNoLabelingDeadline = LabelingDeadline::max();
 
 /// The share of time_limit the labelings before HiGHS may use (#258): the
-/// root labelings, their edge-bound join and all-pairs. On instances whose
-/// Pareto fronts explode (zero travel cost, 150+ nodes) the labeling ran to
-/// time_limit and left the local search no start and HiGHS 0.1 s; at this
-/// share they keep the rest.
+/// root labelings, their edge-bound join and all-pairs. Where their Pareto
+/// fronts explode (zero travel cost, 150+ nodes) they would use the whole
+/// limit, leaving the local search and HiGHS none; this keeps them the rest.
 inline constexpr double kPreprocessLabelingShare = 0.5;
 
-/// The deadline `seconds` after `start`; none for seconds <= 0 (no limit) or
-/// past ~30 years (inf too), so the conversion cannot overflow.
+/// The deadline `share` of `time_limit` seconds after `start`; none for a
+/// time_limit <= 0 (no limit) or past ~30 years (inf too), so the conversion
+/// cannot overflow.
 inline LabelingDeadline labeling_deadline_after(std::chrono::steady_clock::time_point start,
-                                                double seconds) {
-    if (seconds > 0.0 && seconds < 1e9) {
+                                                double time_limit, double share = 1.0) {
+    if (time_limit > 0.0 && time_limit < 1e9) {
         return start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                           std::chrono::duration<double>(seconds));
+                           std::chrono::duration<double>(share * time_limit));
     }
     return kNoLabelingDeadline;
 }
@@ -738,7 +739,7 @@ inline double join_staircases(std::span<const Label> a, std::span<const Label> b
 /// with cap = Q_0 + d_0(depot) for a tour and Q_0 for a path, again over
 /// both orientations. lb_e is the larger of the two bounds: f and b may
 /// come from more rows than row 0 (labeling_from). The join stops at
-/// `deadline` (the solve's time limit, as the labelings): the edges it has
+/// `deadline` (the root labelings' share of time_limit): the edges it has
 /// not reached keep the first bound, which is still valid.
 inline std::vector<double> edge_lower_bounds(const Problem& prob, std::span<const double> f,
                                              std::span<const double> b, double correction,

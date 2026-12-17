@@ -613,8 +613,8 @@ SolveResult Model::solve(const SolverOptions& options) {
     const preprocess::LabelingDeadline labeling_deadline =
         preprocess::labeling_deadline_after(solve_start, user_time_limit);
     const preprocess::LabelingDeadline preprocess_labeling_deadline =
-        preprocess::labeling_deadline_after(solve_start,
-                                            preprocess::kPreprocessLabelingShare * user_time_limit);
+        preprocess::labeling_deadline_after(solve_start, user_time_limit,
+                                            preprocess::kPreprocessLabelingShare);
     std::vector<std::string> nondefault_settings;
     if (random_seed != 0) {
         nondefault_settings.push_back("random_seed=" + std::to_string(random_seed));
