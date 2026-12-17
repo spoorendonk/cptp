@@ -274,7 +274,7 @@ $$ f(v) = \min \{ c(P) - p(P) : P \text{ a walk from } s \text{ to } v,\ d(P) \l
 
 - Walks may repeat nodes; `labeling_2cycle` forbids $u \to v \to u$ (not in the `vector` labeling).
 - $b$ is the same from $t$.
-- If row 1's run passes `labeling_max_queue_pops` (10⁶) or the time limit, or
+- If row 1's run passes `labeling_max_queue_pops` (10⁶) or half the time limit, or
   finds a negative-cost cycle of zero demand, there is no bound and everything
   that needs one is off; a later row whose run fails is left out.
 - `all_pairs_bounds` runs it from every node, giving $\ell(u, v)$; if any run fails, there is no $\ell$.

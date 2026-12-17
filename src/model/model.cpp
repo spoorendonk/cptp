@@ -607,14 +607,14 @@ SolveResult Model::solve(const SolverOptions& options) {
         physical_cores, logical_threads, preproc_thread_limit, simd_str);
 
     const auto label_rows = preprocess::parse_label_rows(labeling_rows);
-    // The labelings (#115, #143) and the stage-4 local search (#143) stop at
-    // the solve's time limit. A limit past ~30 years (inf too) is none, so
-    // the conversion cannot overflow.
+    // The in-tree labelings (#115, #143) and the stage-4 local search (#143)
+    // stop at the solve's time limit; the labelings before HiGHS stop at their
+    // share of it (#258), so HiGHS keeps the rest.
     const preprocess::LabelingDeadline labeling_deadline =
-        user_time_limit > 0.0 && user_time_limit < 1e9
-            ? solve_start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                                std::chrono::duration<double>(user_time_limit))
-            : preprocess::kNoLabelingDeadline;
+        preprocess::labeling_deadline_after(solve_start, user_time_limit);
+    const preprocess::LabelingDeadline preprocess_labeling_deadline =
+        preprocess::labeling_deadline_after(solve_start,
+                                            preprocess::kPreprocessLabelingShare * user_time_limit);
     std::vector<std::string> nondefault_settings;
     if (random_seed != 0) {
         nondefault_settings.push_back("random_seed=" + std::to_string(random_seed));
@@ -851,15 +851,18 @@ SolveResult Model::solve(const SolverOptions& options) {
                 std::jthread t_fwd([&] {
                     fwd_bounds = preprocess::labeling_from(
                         problem_, source, labeling_max_queue_pops, label_rows, -1, &fwd_stats,
-                        labeling_deadline, labeling_2cycle, join_by_load ? &fwd_fronts : nullptr);
+                        preprocess_labeling_deadline, labeling_2cycle,
+                        join_by_load ? &fwd_fronts : nullptr);
                 });
                 bwd_bounds = preprocess::labeling_from(
                     problem_, target, labeling_max_queue_pops, label_rows, -1, &bwd_stats,
-                    labeling_deadline, labeling_2cycle, join_by_load ? &bwd_fronts : nullptr);
+                    preprocess_labeling_deadline, labeling_2cycle,
+                    join_by_load ? &bwd_fronts : nullptr);
             } else {
                 fwd_bounds = preprocess::labeling_from(
                     problem_, source, labeling_max_queue_pops, label_rows, -1, &fwd_stats,
-                    labeling_deadline, labeling_2cycle, join_by_load ? &fwd_fronts : nullptr);
+                    preprocess_labeling_deadline, labeling_2cycle,
+                    join_by_load ? &fwd_fronts : nullptr);
                 bwd_bounds = fwd_bounds;
             }
             if (label_rows == preprocess::LabelRows::kVector) {
@@ -873,7 +876,8 @@ SolveResult Model::solve(const SolverOptions& options) {
                 if ((fwd_bounds.empty() && fwd_stats.timed_out) ||
                     (bwd_bounds.empty() && bwd_stats.timed_out)) {
                     logger_.log(
-                        "  labeling stopped at time_limit — disabling bounds-dependent features");
+                        "  labeling stopped at half the time_limit — disabling "
+                        "bounds-dependent features");
                 } else {
                     logger_.log(
                         "  labeling budget exhausted ({} pops) — disabling "
@@ -891,13 +895,13 @@ SolveResult Model::solve(const SolverOptions& options) {
             } else {
                 if (timed_out) {
                     logger_.log(
-                        "  later rows' labeling stopped at time_limit — their bounds "
+                        "  later rows' labeling stopped at half the time_limit — their bounds "
                         "dropped");
                 }
                 // The fronts are filled only under join_by_load; empty ones join nothing.
                 edge_lb = preprocess::edge_lower_bounds(
                     problem_, fwd_bounds, bwd_bounds, correction, &fwd_fronts,
-                    source != target ? &bwd_fronts : &fwd_fronts, labeling_deadline);
+                    source != target ? &bwd_fronts : &fwd_fronts, preprocess_labeling_deadline);
                 logger_.log(
                     "  fwd_reachable={}/{}  bwd_reachable={}/{}  fwd[target]={}  "
                     "time={:.3f}s",
@@ -982,7 +986,8 @@ SolveResult Model::solve(const SolverOptions& options) {
                 // Row 0 runs unbounded, as the root labeling showed it ends;
                 // rows k >= 1 keep the root's budget, since the root run skips
                 // a row that exhausts it and so proves nothing about it. Each
-                // labeling stops at the deadline (#143), giving an empty row.
+                // labeling stops at the root labelings' share of the limit
+                // (#143, #258), giving an empty row.
                 std::atomic<bool> any_empty = false;
                 parallel::parallel_for(
                     0, n,
@@ -990,9 +995,9 @@ SolveResult Model::solve(const SolverOptions& options) {
                         if (any_empty) {
                             return;  // all pairs is dropped anyway
                         }
-                        auto row = preprocess::labeling_from(problem_, s, 0, label_rows,
-                                                             labeling_max_queue_pops, nullptr,
-                                                             labeling_deadline, labeling_2cycle);
+                        auto row = preprocess::labeling_from(
+                            problem_, s, 0, label_rows, labeling_max_queue_pops, nullptr,
+                            preprocess_labeling_deadline, labeling_2cycle);
                         if (row.empty()) {
                             any_empty = true;
                             return;

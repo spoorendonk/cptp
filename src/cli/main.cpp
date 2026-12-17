@@ -39,6 +39,8 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
            "preprocessing included, but HiGHS\n"
         << "                                           gets at least 0.1 s; 0 "
            "or none: no limit (default none)\n"
+        << "                                           (the labelings before HiGHS "
+           "stop at half of it)\n"
         << "  --threads N                              Threads for HiGHS and "
            "cptp's own parallel work\n"
         << "                                           (default: half the "

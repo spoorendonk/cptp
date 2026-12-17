@@ -107,6 +107,24 @@ inline bool has_zero_demand_negative_cycle(const Problem& prob, int32_t k,
 using LabelingDeadline = std::chrono::steady_clock::time_point;
 inline constexpr LabelingDeadline kNoLabelingDeadline = LabelingDeadline::max();
 
+/// The share of time_limit the labelings before HiGHS may use (#258): the
+/// root labelings, their edge-bound join and all-pairs. On instances whose
+/// Pareto fronts explode (zero travel cost, 150+ nodes) the labeling ran to
+/// time_limit and left the local search no start and HiGHS 0.1 s; at this
+/// share they keep the rest.
+inline constexpr double kPreprocessLabelingShare = 0.5;
+
+/// The deadline `seconds` after `start`; none for seconds <= 0 (no limit) or
+/// past ~30 years (inf too), so the conversion cannot overflow.
+inline LabelingDeadline labeling_deadline_after(std::chrono::steady_clock::time_point start,
+                                                double seconds) {
+    if (seconds > 0.0 && seconds < 1e9) {
+        return start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                           std::chrono::duration<double>(seconds));
+    }
+    return kNoLabelingDeadline;
+}
+
 /// Whether a labeling has passed its deadline. The clock is read once per
 /// kCheckWork labels scanned, the labeling's real work, so the check costs
 /// little and still fires within a fraction of a second when one pop scans

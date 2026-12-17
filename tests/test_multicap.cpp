@@ -23,11 +23,15 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <limits>
 #include <locale>
 #include <memory>
 #include <random>
+#include <regex>
+#include <sstream>
 #include <stdexcept>
+#include <streambuf>
 #include <string>
 #include <utility>
 #include <vector>
@@ -2171,6 +2175,49 @@ TEST_CASE("Multicap: labeling_rows = vector keeps to time_limit (#115)",
     const double elapsed =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     REQUIRE(elapsed < kLimit + kMargin);
+}
+
+TEST_CASE("Multicap: the labelings before HiGHS leave it half the time_limit (#258)",
+          "[multicap][labeling][model]") {
+    using cptp::preprocess::kNoLabelingDeadline;
+    using cptp::preprocess::labeling_deadline_after;
+    const auto now = std::chrono::steady_clock::now();
+    REQUIRE(labeling_deadline_after(now, 0.0) == kNoLabelingDeadline);
+    REQUIRE(labeling_deadline_after(now, -1.0) == kNoLabelingDeadline);
+    REQUIRE(labeling_deadline_after(now, 1e9) == kNoLabelingDeadline);
+    REQUIRE(labeling_deadline_after(now, std::numeric_limits<double>::infinity()) ==
+            kNoLabelingDeadline);
+    REQUIRE(labeling_deadline_after(now, 1.5) - now == std::chrono::milliseconds(1500));
+    REQUIRE(cptp::preprocess::kPreprocessLabelingShare == 0.5);
+
+    // The root vector labeling runs far past the limit here (#115), so it is
+    // cut off at half the limit, and HiGHS starts with most of the rest left
+    // (the local search is quick here); it started at the limit, with 0.1 s,
+    // when the labeling had all of it.
+    constexpr double kLimit = 6.0;
+    auto prob = cptp::io::load("benchmarks/instances/multicap/spprclib/m10/B-n57-k7-20-m10.sppcc");
+    cptp::Model model;
+    model.set_problem(std::move(prob));
+    std::ostringstream log;
+    {
+        struct CoutRedirect {
+            std::streambuf* old;
+            ~CoutRedirect() { std::cout.rdbuf(old); }
+        } redirect{std::cout.rdbuf(log.rdbuf())};
+        (void)model.solve({{"time_limit", std::to_string(kLimit)},
+                           {"output_flag", "true"},
+                           {"threads", "1"},
+                           {"labeling_rows", "vector"}});
+    }
+    const std::string text = log.str();
+    INFO(text);
+    REQUIRE(text.contains("labeling stopped at half the time_limit"));
+    const std::regex offset(R"(HiGHS start offset \(preprocessing\): ([0-9.]+)s)");
+    std::smatch m;
+    REQUIRE(std::regex_search(text, m, offset));
+    const double highs_start = std::stod(m[1].str());
+    REQUIRE(highs_start >= cptp::preprocess::kPreprocessLabelingShare * kLimit);
+    REQUIRE(highs_start < 0.75 * kLimit);
 }
 
 TEST_CASE("Multicap: the surrogate row needs two bounded rows", "[multicap][labeling]") {
