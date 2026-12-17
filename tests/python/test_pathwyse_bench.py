@@ -32,7 +32,8 @@ cat "$PW_STUB_OUT"
 exit "${PW_STUB_EXIT:-0}"
 """
 
-# A 3-node SPPRCLIB-style instance; its optimal.csv says -42.
+# A 3-node SPPRCLIB-style instance; its optimal.csv says -42, the cost of the
+# stub's tour 0 1 2 0 (3 - 21 - 24), which compare_pathwyse.py checks.
 INSTANCE = """NAME : tiny
 TYPE : SPPRC
 DIMENSION : 3
@@ -42,7 +43,7 @@ EDGE_WEIGHT_SECTION
 1 0 1
 1 1 0
 NODE_WEIGHT_SECTION
-0 -20 -24
+0 -21 -24
 DEMAND_SECTION
 1 0
 2 1
@@ -221,7 +222,10 @@ def test_unproven_status_is_not_a_match(tmp_path: Path, checkout: Path, instance
     add_second_instance(instances)
     proc = compare(instances, stub_env(tmp_path, checkout, pw_output(-42, status="Feasible")))
     assert proc.returncode == 0, proc.stderr
-    assert "0 match, 0 mismatch, 0 solved without a known optimum, 2 not proven" in proc.stdout
+    assert (
+        "0 match, 0 mismatch, 0 wrong tour, 0 solved without a known optimum, 2 not proven"
+        in proc.stdout
+    )
 
 
 @pytest.mark.parametrize("batch", [False, True])
@@ -231,7 +235,8 @@ def test_mismatch_exits_1(tmp_path: Path, checkout: Path, instances: Path, batch
         target = instances
     else:
         target = instances / "tiny.sppcc"
-    proc = compare(target, stub_env(tmp_path, checkout, pw_output(-41)))
+    (instances / "optimal.csv").write_text("instance,optimal\ntiny,-43\ntiny2,-43\n")
+    proc = compare(target, stub_env(tmp_path, checkout, pw_output(-42)))
     assert proc.returncode == 1, proc.stdout
     assert ("FAIL" if batch else "MISMATCH") in proc.stdout
 

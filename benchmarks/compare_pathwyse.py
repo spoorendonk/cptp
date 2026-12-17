@@ -21,6 +21,13 @@ Usage:
     # Multiple capacities (CAPACITY : Q_1 .. Q_m) become m CAP resources:
     python benchmarks/compare_pathwyse.py benchmarks/instances/multicap/roberti/m5/
 
+Edge resource rows (EDGE_LIMIT, EDGE_RESOURCE_SECTION, NODE_AMOUNT_SECTION and
+TRAVEL_COST_SCALE, docs/quickref.md) become one TIME resource each, after the
+capacity rows: PathWyse's CAP resource counts node consumption only, TIME counts
+the arc's and the node's. A row with no limit (1e17 or more) constrains nothing
+and is left out. PathWyse's answer is checked: its tour must be elementary, keep
+every row of the instance, and cost what PathWyse says it does.
+
 Environment:
     PATHWYSE_BIN  — override PathWyse binary location
 """
@@ -52,12 +59,96 @@ def _euc2d(x1: float, y1: float, x2: float, y2: float) -> int:
     return int(math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2) + 0.5)
 
 
+NO_EDGE_ROW_LIMIT = 1e17  # kNoEdgeRowLimit (src/core/problem.h): a limit this large is none
+
+# OPLib's keys, which the C++ reader takes (docs/quickref.md) and this one does
+# not: read past, a COST_LIMIT would be dropped and its instance solved unlimited.
+UNSUPPORTED = ("COST_LIMIT", "NODE_SCORE_SECTION")
+# Sections whose data is not read, as the C++ reader's kSkippedSections.
+SKIPPED_SECTIONS = (
+    "DISPLAY_DATA_SECTION",
+    "EDGE_DATA_SECTION",
+    "FIXED_EDGES_SECTION",
+    "TOUR_SECTION",
+)
+
+
+def _parse_edge_rows(
+    filepath: Path,
+    header: dict[str, str],
+    sections: dict[str, list[str]],
+    distance: list[list[float]],
+) -> tuple[list[float], list[list[list[float]]], list[list[float]]]:
+    """(limits, amounts[r][i][j], node_amounts[i][r]) of the edge resource rows.
+
+    As the C++ reader (src/core/io.cpp) reads them: "r SCALE f" makes edge
+    {i, j}'s amount f times the distance of i < j, "r i j l" lists one edge
+    (both directions), every edge not listed 0; ids 1-based. NODE_AMOUNT_SECTION
+    is one line per node, in order, the depot's included.
+    """
+    limits = [float(x) for x in header["EDGE_LIMIT"].split()] if "EDGE_LIMIT" in header else []
+    for name in ("EDGE_RESOURCE_SECTION", "NODE_AMOUNT_SECTION"):
+        if name in sections and not limits:
+            raise ValueError(f"{filepath}: {name} without EDGE_LIMIT")
+    amounts = _edge_amounts(filepath, sections.get("EDGE_RESOURCE_SECTION", []), limits, distance)
+    n = len(distance)
+    node_amounts = [[0.0] * len(limits) for _ in range(n)]
+    if "NODE_AMOUNT_SECTION" in sections:
+        node_lines = sections["NODE_AMOUNT_SECTION"]
+        if len(node_lines) != n:
+            raise ValueError(f"{filepath}: NODE_AMOUNT_SECTION has {len(node_lines)} lines")
+        for v, line in enumerate(node_lines):
+            parts = line.split()
+            if int(parts[0]) != v + 1 or len(parts) != len(limits) + 1:
+                raise ValueError(f"{filepath}: NODE_AMOUNT_SECTION line {line!r}")
+            node_amounts[v] = [float(x) for x in parts[1:]]
+    return limits, amounts, node_amounts
+
+
+def _edge_amounts(
+    filepath: Path, lines: list[str], limits: list[float], distance: list[list[float]]
+) -> list[list[list[float]]]:
+    """amounts[r][i][j] from EDGE_RESOURCE_SECTION's lines (_parse_edge_rows)."""
+    n = len(distance)
+    amounts = [[[0.0] * n for _ in range(n)] for _ in limits]
+    forms: list[str | None] = [None] * len(limits)
+    listed: set[tuple[int, int, int]] = set()  # (r, -1, -1) for a SCALE line
+    where = f"{filepath}: EDGE_RESOURCE_SECTION line"
+    for line in lines:
+        parts = line.split()
+        form = "SCALE" if len(parts) == 3 and parts[1] == "SCALE" else "edges"
+        if form == "edges" and len(parts) != 4:
+            raise ValueError(f"{where} {line!r}")
+        r = int(parts[0]) - 1
+        if not 0 <= r < len(limits) or forms[r] not in (None, form) or (r, -1, -1) in listed:
+            raise ValueError(f"{where} {line!r}: bad or repeated row")
+        forms[r] = form
+        if form == "SCALE":
+            listed.add((r, -1, -1))
+            f = float(parts[2])
+            for i in range(n):
+                for j in range(i + 1, n):
+                    amounts[r][i][j] = amounts[r][j][i] = f * distance[i][j]
+            continue
+        i, j = sorted((int(parts[1]) - 1, int(parts[2]) - 1))
+        if not 0 <= i < j < n or (r, i, j) in listed:
+            raise ValueError(f"{where} {line!r}: bad or repeated edge")
+        listed.add((r, i, j))
+        amounts[r][i][j] = amounts[r][j][i] = float(parts[3])
+    if None in forms:
+        row = forms.index(None) + 1
+        raise ValueError(f"{filepath}: EDGE_RESOURCE_SECTION has no line for row {row}")
+    return amounts
+
+
 def parse_tsplib(filepath: Path) -> dict[str, Any]:  # noqa: C901 - one linear pass per TSPLIB section
     """Parse a TSPLIB-format .sppcc or .vrp file.
 
     Handles two variants:
     - SPPRCLIB .sppcc: EDGE_WEIGHT_SECTION (full matrix) + NODE_WEIGHT_SECTION
     - Roberti .vrp: NODE_COORD_SECTION (EUC_2D) + PROFIT_SECTION
+    and the edge resource rows of either (_parse_edge_rows). "dist" is the
+    travel cost: the distance times TRAVEL_COST_SCALE (1 by default).
     """
     with open(filepath) as f:
         lines = f.readlines()
@@ -74,6 +165,9 @@ def parse_tsplib(filepath: Path) -> dict[str, Any]:  # noqa: C901 - one linear p
         "EDGE_WEIGHT_SECTION",
         "NODE_WEIGHT_SECTION",
         "PROFIT_SECTION",
+        "EDGE_RESOURCE_SECTION",
+        "NODE_AMOUNT_SECTION",
+        *SKIPPED_SECTIONS,
     }
 
     for raw_line in lines:
@@ -82,12 +176,16 @@ def parse_tsplib(filepath: Path) -> dict[str, Any]:  # noqa: C901 - one linear p
             continue
         if line == "EOF":
             break
+        if line.split(":")[0].strip() in UNSUPPORTED:
+            raise ValueError(f"{filepath}: {line.split(':')[0].strip()} is not supported here")
 
         # Check for section headers
         if line in section_names:
             current_section = line
             sections[current_section] = []
             continue
+        if re.fullmatch(r"[A-Z_]+_SECTION", line):
+            raise ValueError(f"{filepath}: unknown section {line}")
 
         # A "KEY : value" header line terminates any open section
         # Keys contain only uppercase letters, underscores, digits
@@ -113,14 +211,28 @@ def parse_tsplib(filepath: Path) -> dict[str, Any]:  # noqa: C901 - one linear p
     dist: list[list[float]] = [[0.0] * n for _ in range(n)]
 
     if "EDGE_WEIGHT_SECTION" in sections:
-        # Full matrix (SPPRCLIB .sppcc)
+        # Full matrix (SPPRCLIB .sppcc), or a lower triangle (the survey and
+        # drone instances): row by row, with or without the diagonal
         numbers: list[float] = []
         for line in sections["EDGE_WEIGHT_SECTION"]:
             numbers.extend(float(x) for x in line.split())
-        assert len(numbers) == n * n, f"Expected {n * n} edge weights, got {len(numbers)}"
-        for i in range(n):
-            for j in range(n):
-                dist[i][j] = numbers[i * n + j]
+        weight_format = header.get("EDGE_WEIGHT_FORMAT", "FULL_MATRIX")
+        if weight_format == "FULL_MATRIX":
+            assert len(numbers) == n * n, f"Expected {n * n} edge weights, got {len(numbers)}"
+            for i in range(n):
+                for j in range(n):
+                    dist[i][j] = numbers[i * n + j]
+        elif weight_format in ("LOWER_ROW", "LOWER_DIAG_ROW"):
+            diagonal = 1 if weight_format == "LOWER_DIAG_ROW" else 0
+            needed = n * (n - 1) // 2 + diagonal * n
+            assert len(numbers) == needed, f"Expected {needed} edge weights, got {len(numbers)}"
+            k = 0
+            for i in range(n):
+                for j in range(i + diagonal):
+                    dist[i][j] = dist[j][i] = numbers[k]
+                    k += 1
+        else:
+            raise ValueError(f"{filepath}: EDGE_WEIGHT_FORMAT {weight_format} is not supported")
     elif "NODE_COORD_SECTION" in sections:
         # EUC_2D coordinates
         coords: list[tuple[float, float]] = []
@@ -179,6 +291,14 @@ def parse_tsplib(filepath: Path) -> dict[str, Any]:  # noqa: C901 - one linear p
     # Depot demand = 0
     demands[depot] = [0.0] * m
 
+    # SCALE amounts are of the distance before TRAVEL_COST_SCALE
+    edge_limits, edge_amounts, edge_node_amounts = _parse_edge_rows(
+        filepath, header, sections, dist
+    )
+    if "TRAVEL_COST_SCALE" in header:
+        c = float(header["TRAVEL_COST_SCALE"])
+        dist = [[c * d for d in row] for row in dist]
+
     return {
         "name": name,
         "comment": comment,
@@ -188,6 +308,9 @@ def parse_tsplib(filepath: Path) -> dict[str, Any]:  # noqa: C901 - one linear p
         "node_costs": node_costs,
         "demands": demands,
         "depot": depot,
+        "edge_limits": edge_limits,
+        "edge_amounts": edge_amounts,
+        "edge_node_amounts": edge_node_amounts,
     }
 
 
@@ -218,15 +341,19 @@ def convert_to_pathwyse(data: dict[str, Any], output_path: Path) -> int:
     demands: list[list[float]] = data["demands"]
     m = len(capacities)
     scale = _needs_scaling(data)
+    depot = data.get("depot", 0)
+    edge_rows = limited_edge_rows(data)
+    edge_node_amounts: list[list[float]] = data.get("edge_node_amounts", [])
 
-    # Capacities and demands are resource values, which PathWyse reads as
-    # integers and which are not scaled: refuse a fractional one.
+    # Capacities, demands and the edge rows' limits and amounts are resource
+    # values, which PathWyse reads as integers and which are not scaled:
+    # refuse a fractional one.
     for v in [*capacities, *(d for row in demands for d in row)]:
         if v != int(v):
             raise ValueError(f"{data['name']}: fractional capacity or demand {v}")
+    _check_edge_rows(data, edge_rows)
 
     with open(output_path, "w") as f:
-        depot = data.get("depot", 0)
         f.write(f"NAME : {data['name']}\n")
         f.write(f"COMMENT : {data['comment']}\n")
         f.write(f"SIZE : {n}\n")
@@ -234,16 +361,25 @@ def convert_to_pathwyse(data: dict[str, Any], output_path: Path) -> int:
         f.write("CYCLIC : 1\n")
         f.write(f"ORIGIN : {depot}\n")
         f.write(f"DESTINATION : {depot}\n")
-        # One CAP resource per capacity row, each bounded by its own capacity
-        f.write(f"RESOURCES : {m}\n")
-        f.write(f"RES_NAMES : {' '.join(str(r) for r in range(m))}\n")
+        # One CAP resource per capacity row, each bounded by its own capacity,
+        # then one TIME resource per limited edge row (CAP ignores arcs)
+        resources = m + len(edge_rows)
+        f.write(f"RESOURCES : {resources}\n")
+        f.write(f"RES_NAMES : {' '.join(str(r) for r in range(resources))}\n")
         f.write("RES_TYPE\n")
         for r in range(m):
             f.write(f"{r} CAP\n")
+        f.writelines(f"{m + k} TIME\n" for k in range(len(edge_rows)))
         f.write("END\n")
         f.write("RES_BOUND\n")
         for r in range(m):
             f.write(f"{r} 0 {int(capacities[r])}\n")
+        # The depot is on every tour: its node amount comes off the limit, and
+        # it is written as 0 (PathWyse splits it between origin and destination)
+        f.writelines(
+            f"{m + k} 0 {int(data['edge_limits'][r]) - int(edge_node_amounts[depot][r])}\n"
+            for k, r in enumerate(edge_rows)
+        )
         f.write("END\n")
 
         # Edge costs (scaled to int)
@@ -265,9 +401,98 @@ def convert_to_pathwyse(data: dict[str, Any], output_path: Path) -> int:
         for r in range(m):
             for i in range(n):
                 f.write(f"{r} {i} {int(demands[i][r])}\n")
+        f.writelines(
+            f"{m + k} {i} {0 if i == depot else int(edge_node_amounts[i][r])}\n"
+            for k, r in enumerate(edge_rows)
+            for i in range(n)
+        )
         f.write("END\n")
 
+        f.writelines(_edge_consumption(data, edge_rows, m))
+
     return scale
+
+
+def _check_edge_rows(data: dict[str, Any], edge_rows: list[int]) -> None:
+    """Refuse a fractional or negative limit or amount of a row written to PathWyse."""
+    n = data["dimension"]
+    for r in edge_rows:
+        values = [
+            data["edge_limits"][r],
+            *(data["edge_amounts"][r][i][j] for i in range(n) for j in range(n) if i != j),
+            *(a[r] for a in data["edge_node_amounts"]),
+        ]
+        for v in values:
+            if v != int(v) or v < 0:
+                raise ValueError(
+                    f"{data['name']}: fractional or negative limit or amount {v} "
+                    f"in edge row {r + 1}"
+                )
+
+
+def _edge_consumption(data: dict[str, Any], edge_rows: list[int], m: int) -> list[str]:
+    """The EDGE_CONSUMPTION block, none without edge rows (the file stays as it was).
+
+    Both directions of every edge, per row (resource m + k).
+    """
+    if not edge_rows:
+        return []
+    n = data["dimension"]
+    amounts: list[list[list[float]]] = data["edge_amounts"]
+    lines = [
+        f"{m + k} {i} {j} {int(amounts[r][i][j])}\n"
+        for k, r in enumerate(edge_rows)
+        for i in range(n)
+        for j in range(n)
+        if i != j
+    ]
+    return ["EDGE_CONSUMPTION\n", *lines, "END\n"]
+
+
+def limited_edge_rows(data: dict[str, Any]) -> list[int]:
+    """The edge rows with a limit, as written to PathWyse; one without constrains nothing."""
+    return [r for r, lim in enumerate(data.get("edge_limits", [])) if lim < NO_EDGE_ROW_LIMIT]
+
+
+def check_tour(data: dict[str, Any], tour: list[int], obj: float, scale: int = 1) -> str:
+    """Why PathWyse's tour is wrong for the original instance, or "" if it is right.
+
+    The tour runs from the depot to PathWyse's copy of it (node n). It must
+    visit no customer twice, keep every capacity row and every edge row (the
+    depot's node amount counted once), and its travel cost plus node costs
+    (the depot's once) must be obj, PathWyse's unscaled objective: within
+    0.01, plus half a unit of scale per cost PathWyse rounded.
+    """
+    n = data["dimension"]
+    depot = data.get("depot", 0)
+    nodes = [depot if v == n else v for v in tour]
+    if len(nodes) < 2 or nodes[0] != depot or nodes[-1] != depot:
+        return f"tour {tour} does not run from the depot to the depot"
+    if not all(0 <= v < n for v in nodes):
+        return f"tour {tour} has a node outside 0..{n}"
+    visited = nodes[1:-1]
+    if depot in visited or len(set(visited)) != len(visited):
+        return f"tour {tour} visits a node twice"
+    on_tour = [depot, *visited]
+    # Not zip(strict=...): run_pathwyse_reference.sh runs this with the system
+    # python3, which may be older than 3.10.
+    arcs = [(nodes[i], nodes[i + 1]) for i in range(len(nodes) - 1)]
+    tol = 1e-6
+    for k, cap in enumerate(data["capacities"]):
+        load = sum(data["demands"][v][k] for v in on_tour)
+        if load > cap + tol:
+            return f"capacity row {k + 1}: load {load:g} > {cap:g}"
+    for r, limit in enumerate(data.get("edge_limits", [])):
+        used = sum(data["edge_amounts"][r][i][j] for i, j in arcs) + sum(
+            data["edge_node_amounts"][v][r] for v in on_tour
+        )
+        if used > limit + tol:
+            return f"edge row {r + 1}: amount {used:g} > {limit:g}"
+    cost = sum(data["dist"][i][j] for i, j in arcs) + sum(data["node_costs"][v] for v in on_tour)
+    rounding = 0.0 if scale == 1 else 0.5 / scale * (len(arcs) + len(on_tour))
+    if abs(cost - obj) > 0.01 + rounding:
+        return f"tour costs {cost:.6g}, PathWyse says {obj:.6g}"
+    return ""
 
 
 def find_pathwyse_bin(override: str | None) -> Path:
@@ -409,12 +634,48 @@ def write_settings(pw_bin: Path, algo: str, output_path: Path, unit_buckets: boo
     return found
 
 
+def check_answer(result: dict[str, Any], data: dict[str, Any], scale: int) -> None:
+    """Mark result WRONG when its tour fails check_tour; a proven one needs a tour."""
+    if result["obj"] is None or result["status"].startswith("ERROR"):
+        return
+    if result["tour"]:
+        wrong = check_tour(data, result["tour"], result["obj"], scale)
+    else:
+        wrong = "no tour" if result["status"] == PROVEN_STATUS else ""
+    if wrong:
+        result["status"] = f"{WRONG_STATUS}: {result['status']}, {wrong}"
+
+
+def pathwyse_threads(settings_path: Path) -> int:
+    """Threads a PathWyse run with this parameter file uses at most.
+
+    PWDefault and PWBucket run forward and backward labeling in two threads
+    when algo/default/parallel is set and the search is bidirectional, else in
+    one; algo_parallel runs the active algorithms at once. A key the file
+    leaves out has PathWyse 1.1.0's built-in default (src/core/utils/param.cpp).
+    """
+    settings = {"algo_active": "1", "algo_parallel": "0", "algo/default/parallel": "0"}
+    for line in settings_path.read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            settings[key.strip()] = value.strip()
+    # Flags are read with std::stoi into a bool: anything but 0 is on. A
+    # search other than forward or backward is bidirectional.
+    search = settings.get("algo/default/search", "bidirectional")
+    parallel = int(settings["algo/default/parallel"]) != 0 and search not in ("forward", "backward")
+    per_algo = 2 if parallel else 1
+    active = sum(1 for a in settings["algo_active"].split(",") if int(a) != 0)
+    return per_algo * max(active, 1) if int(settings["algo_parallel"]) != 0 else per_algo
+
+
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _KEY_VALUE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9_ ]*?)\s*:\s*(.*?)\s*$")
 
 # The only PathWyse solution status that proves optimality (src/core/data/path.cpp);
 # "Feasible", "Super optimal", "NG-route" and the others are unproven.
 PROVEN_STATUS = "Optimal"
+# The status of an answer whose tour fails check_tour: "WRONG: <status>, <why>".
+WRONG_STATUS = "WRONG"
 
 
 def _no_result(status: str, output: str = "") -> dict[str, Any]:
@@ -523,14 +784,17 @@ def classify(result: dict[str, Any]) -> str:
     "OK" / "FAIL": proven optimal, objective equal to / different from the
     expected optimum. "-": proven optimal, no known optimum. "TLIM": timed out.
     "ERR": failed (nonzero exit, unreadable output). "UNPR": finished without
-    proving optimality. Only "OK" and "-" count as solved, and only "FAIL" as a
-    mismatch.
+    proving optimality. "BAD": its tour breaks a row of the instance or does
+    not cost its objective (check_tour). Only "OK" and "-" count as solved, and
+    only "FAIL" and "BAD" as wrong answers.
     """
     status: str = result["status"]
     if status == "TIMEOUT":
         return "TLIM"
     if status.startswith("ERROR"):
         return "ERR"
+    if status.startswith(WRONG_STATUS):
+        return "BAD"
     if status != PROVEN_STATUS:
         return "UNPR"
     if result["obj"] is None:
@@ -551,6 +815,8 @@ def report(result: dict[str, Any], expected: float | None) -> str:
         f"  PathWyse time:   {time_str}",
         f"  PathWyse status: {result['status']}",
     ]
+    if result.get("threads") is not None:
+        lines.append(f"  PathWyse threads: {result['threads']}")
     if result["note"]:
         lines.append(f"  Note:            {result['note']}")
     if result["tour"]:
@@ -565,6 +831,8 @@ def report(result: dict[str, Any], expected: float | None) -> str:
             lines.append(f"  MATCH (diff={abs(result['obj'] - expected):.6f})")
         elif verdict == "FAIL":
             lines.append(f"  MISMATCH (diff={abs(result['obj'] - expected):.4f})")
+        elif verdict == "BAD":
+            lines.append("  WRONG ANSWER (its tour fails the check)")
         else:
             lines.append(f"  NOT COMPARED ({verdict}: not proven optimal)")
     return "\n".join(lines) + "\n"
@@ -600,14 +868,21 @@ def run_single(
     tmpdir = Path(tempfile.mkdtemp(prefix="cptp_pw_"))
     note = ""
     scale = 1
+    data = None
+    threads = None
     try:
         pw_instance, scale, data = convert_instance(instance_path, tmpdir)
         unit_buckets = needs_unit_buckets(algo, data)
         notes = ["unit_size buckets"] if unit_buckets else []
+        if data is not None:
+            unlimited = len(data["edge_limits"]) - len(limited_edge_rows(data))
+            if unlimited:
+                notes.append(f"{unlimited} edge rows without a limit left out")
         settings_path = tmpdir / "pathwyse.set"
         if not write_settings(pw_bin, algo, settings_path, unit_buckets=unit_buckets):
             notes.append("no pathwyse.set: PathWyse defaults")
         note = "; ".join(notes)
+        threads = pathwyse_threads(settings_path)
         result = run_pathwyse(
             pw_bin, pw_instance, time_limit=time_limit, algo=algo, settings_path=settings_path
         )
@@ -620,10 +895,14 @@ def run_single(
     if result["obj"] is not None and scale != 1:
         result["obj"] = result["obj"] / scale
 
+    if data is not None:
+        check_answer(result, data, scale)
+
     name = instance_path.stem
     result["instance"] = name
     result["set"] = instance_set(instance_path)
     result["note"] = note
+    result["threads"] = threads
 
     if expected is None:
         expected = load_optimal_csv(instance_path)
@@ -809,8 +1088,11 @@ def main() -> None:  # noqa: C901 - argument handling and the report loop
             f"Running PathWyse {args.algo} ({revision}) on {len(instances)} instances "
             f"(time limit: {args.time_limit}s)"
         )
-        print(f"{'Instance':<30} {'PW Obj':>12} {'PW Time':>10} {'Expected':>12} {'Match':>7}")
-        print("-" * 73)
+        print(
+            f"{'Instance':<30} {'PW Obj':>12} {'PW Time':>10} {'Threads':>7} "
+            f"{'Expected':>12} {'Match':>7}"
+        )
+        print("-" * 81)
 
     results = []
     verdicts: Counter[str] = Counter()
@@ -832,14 +1114,19 @@ def main() -> None:  # noqa: C901 - argument handling and the report loop
             obj_str = f"{r['obj']:.6g}" if r["obj"] is not None else "N/A"
             time_str = f"{r['time']:.2f}s" if r["time"] is not None else "N/A"
             exp_str = f"{r['expected']:.6g}" if r["expected"] is not None else "N/A"
-            print(f"{inst_path.stem:<30} {obj_str:>12} {time_str:>10} {exp_str:>12} {verdict:>7}")
+            thr_str = str(r["threads"]) if r["threads"] is not None else "N/A"
+            print(
+                f"{inst_path.stem:<30} {obj_str:>12} {time_str:>10} {thr_str:>7} "
+                f"{exp_str:>12} {verdict:>7}"
+            )
 
     if batch:
-        print("-" * 73)
+        print("-" * 81)
         print(
-            f"{verdicts['OK']} match, {verdicts['FAIL']} mismatch, {verdicts['-']} solved "
-            f"without a known optimum, {verdicts['UNPR']} not proven optimal, "
-            f"{verdicts['TLIM'] + verdicts['ERR']} timeout/error out of {len(instances)}"
+            f"{verdicts['OK']} match, {verdicts['FAIL']} mismatch, {verdicts['BAD']} wrong "
+            f"tour, {verdicts['-']} solved without a known optimum, {verdicts['UNPR']} not "
+            f"proven optimal, {verdicts['TLIM'] + verdicts['ERR']} timeout/error out of "
+            f"{len(instances)}"
         )
 
     if args.csv:
@@ -852,7 +1139,7 @@ def main() -> None:  # noqa: C901 - argument handling and the report loop
             for r in results:
                 write_log(logs, r)
 
-    if verdicts["FAIL"] > 0:
+    if verdicts["FAIL"] + verdicts["BAD"] > 0:
         sys.exit(1)
 
 
