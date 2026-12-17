@@ -27,6 +27,7 @@
 #include <limits>
 #include <locale>
 #include <memory>
+#include <numeric>
 #include <random>
 #include <regex>
 #include <sstream>
@@ -2220,6 +2221,78 @@ TEST_CASE("Multicap: the labelings before HiGHS leave it half the time_limit (#2
     REQUIRE(std::regex_search(text, m, offset));
     const double highs_start = std::stod(m[1].str());
     REQUIRE(highs_start >= cptp::preprocess::kPreprocessLabelingShare * kLimit);
+    REQUIRE(highs_start < 0.75 * kLimit);
+}
+
+TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left (#259)",
+          "[multicap][heuristic][model]") {
+    using cptp::preprocess::kNoLabelingDeadline;
+    using cptp::preprocess::share_of_time_left;
+    using std::chrono::milliseconds;
+    const auto now = std::chrono::steady_clock::now();
+    REQUIRE(cptp::preprocess::kWarmStartLsShare == 0.5);
+    REQUIRE(share_of_time_left(now, now + milliseconds(3000), 0.5) - now == milliseconds(1500));
+    REQUIRE(share_of_time_left(now, kNoLabelingDeadline, 0.5) == kNoLabelingDeadline);
+    // A deadline that has passed stays as it is: the local search does no start.
+    REQUIRE(share_of_time_left(now, now - milliseconds(10), 0.5) == now - milliseconds(10));
+    REQUIRE(share_of_time_left(now, now, 0.5) == now);
+
+    // A survey-like instance (#246) on 200 nodes: zero travel cost, a capacity
+    // that does not bind, and the distances on an edge resource row (the
+    // battery) good for 5 of the longest legs. The local search's 12 starts
+    // take far longer than the limit here; the labeling's tiny pop budget ends
+    // it at once. The local search then stops at half the limit, before its
+    // last start, and HiGHS starts with most of the other half; it started at
+    // the limit, with 0.1 s, when the local search had all of it.
+    constexpr double kLimit = 4.0;
+    constexpr double kLegs = 5.0;
+    const auto loaded = cptp::io::load("benchmarks/instances/roberti/M-n200-k16_a.vrp");
+    const auto& g = loaded.graph();
+    std::vector<cptp::Edge> edges;
+    for (auto e : g.edges()) {
+        edges.push_back({std::min(g.edge_source(e), g.edge_target(e)),
+                         std::max(g.edge_source(e), g.edge_target(e))});
+    }
+    double longest_leg = 0.0;
+    for (double c : loaded.edge_costs()) {
+        longest_leg = std::max(longest_leg, c);
+    }
+    std::vector<double> demands = loaded.demands();
+    const double total_demand = std::accumulate(demands.begin(), demands.end(), 0.0);
+    cptp::Problem prob;
+    prob.build(loaded.num_nodes(), edges,
+               std::vector<double>(static_cast<size_t>(loaded.num_edges()), 0.0), loaded.profits(),
+               {std::move(demands)}, {total_demand}, loaded.source(), loaded.target(),
+               {cptp::EdgeResourceRow{.edge_amounts = loaded.edge_costs(),
+                                      .node_amounts = {},
+                                      .limit = kLegs * longest_leg}});
+    cptp::Model model;
+    model.set_problem(std::move(prob));
+    std::ostringstream log;
+    {
+        struct CoutRedirect {
+            std::streambuf* old;
+            ~CoutRedirect() { std::cout.rdbuf(old); }
+        } redirect{std::cout.rdbuf(log.rdbuf())};
+        (void)model.solve({{"time_limit", std::to_string(kLimit)},
+                           {"output_flag", "true"},
+                           {"threads", "1"},
+                           {"labeling_max_queue_pops", "1000"}});
+    }
+    const std::string text = log.str();
+    INFO(text);
+    std::smatch m;
+    REQUIRE(std::regex_search(text, m, std::regex(R"(Local search:\n  starts=([0-9]+) )")));
+    const int requested_starts = std::stoi(m[1].str());
+    // The final progress line: starts done when the local search returned.
+    REQUIRE(std::regex_search(text, m,
+                              std::regex(R"(\n +([0-9]+) +[0-9]+ +\S+ +[0-9]+ +[0-9.]+s\n)"
+                                         R"(Preprocess restart:)")));
+    REQUIRE(std::stoi(m[1].str()) < requested_starts);
+    REQUIRE(std::regex_search(text, m,
+                              std::regex(R"(HiGHS start offset \(preprocessing\): ([0-9.]+)s)")));
+    const double highs_start = std::stod(m[1].str());
+    REQUIRE(highs_start >= 0.4 * kLimit);
     REQUIRE(highs_start < 0.75 * kLimit);
 }
 

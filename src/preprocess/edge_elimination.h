@@ -126,6 +126,24 @@ inline LabelingDeadline labeling_deadline_after(std::chrono::steady_clock::time_
     return kNoLabelingDeadline;
 }
 
+/// The share of the time left that the warm-start local search may use
+/// (#259), taken when it starts. Where it would run long (zero travel cost,
+/// 150+ nodes) it took the whole limit after the labelings, leaving HiGHS
+/// none; this keeps HiGHS the rest, at least about a quarter of the limit
+/// after labelings that used their half, more when they end early.
+inline constexpr double kWarmStartLsShare = 0.5;
+
+/// The deadline `share` of the way from `now` to `deadline`; `deadline`
+/// itself when it is none or has passed.
+inline LabelingDeadline share_of_time_left(std::chrono::steady_clock::time_point now,
+                                           LabelingDeadline deadline, double share) {
+    if (deadline == kNoLabelingDeadline || now >= deadline) {
+        return deadline;
+    }
+    return now + std::chrono::duration_cast<std::chrono::steady_clock::duration>((deadline - now) *
+                                                                                 share);
+}
+
 /// Whether a labeling has passed its deadline. The clock is read once per
 /// kCheckWork labels scanned, the labeling's real work, so the check costs
 /// little and still fires within a fraction of a second when one pop scans

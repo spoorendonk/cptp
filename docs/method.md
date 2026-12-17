@@ -382,10 +382,11 @@ Fixing to 1: `rc_fixing_to_one` (false).
 \caption{Warm-start heuristic}
 \begin{algorithmic}
 \State seeds $\gets$ the $\max(k, \mathit{threads})$ best routes of 0, 1 or 2 customers that fit every row
-\For{$\max(k, 4 \cdot \mathit{threads})$ starts, taking the seeds in turn (in parallel), none after the time limit}
+\State $D \gets$ halfway from now to the time limit, so HiGHS keeps the other half
+\For{$\max(k, 4 \cdot \mathit{threads})$ starts, taking the seeds in turn (in parallel), none after $D$}
   \State skip the seed if it uses an eliminated edge
   \State $P \gets$ \Call{LocalSearch}{seed} on the edges left after elimination
-  \State 8 times, until the time limit: $P' \gets$ \Call{LocalSearch}{Kick($P$)}, and $P \gets P'$ if better
+  \State 8 times, until $D$: $P' \gets$ \Call{LocalSearch}{Kick($P$)}, and $P \gets P'$ if better
 \EndFor
 \State $UB \gets \min(\text{the best objective of the seeds and every } P,\ \mathit{cutoff})$
 \Function{LocalSearch}{$P$}

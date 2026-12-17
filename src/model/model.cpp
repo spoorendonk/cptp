@@ -607,9 +607,10 @@ SolveResult Model::solve(const SolverOptions& options) {
         physical_cores, logical_threads, preproc_thread_limit, simd_str);
 
     const auto label_rows = preprocess::parse_label_rows(labeling_rows);
-    // The in-tree labelings (#115, #143) and the stage-4 local search (#143)
-    // stop at the solve's time limit; the labelings before HiGHS stop at their
-    // share of it (#258), so HiGHS keeps the rest.
+    // The in-tree labelings (#115, #143) stop at the solve's time limit; the
+    // labelings before HiGHS stop at their share of it (#258), and the stage-4
+    // local search (#143) at its share of what is left when it starts (#259),
+    // so HiGHS keeps the rest.
     const preprocess::LabelingDeadline labeling_deadline =
         preprocess::labeling_deadline_after(solve_start, user_time_limit);
     const preprocess::LabelingDeadline preprocess_labeling_deadline =
@@ -1052,7 +1053,8 @@ SolveResult Model::solve(const SolverOptions& options) {
             ls_stage4 = heuristic::run_local_search_from_pool(
                 problem_, construction_pool, requested_starts, heu_ws_ls_max_iter,
                 preproc_thread_limit, stage3_edge_active, &progress_opts, progress_cb, true,
-                labeling_deadline);
+                preprocess::share_of_time_left(std::chrono::steady_clock::now(), labeling_deadline,
+                                               preprocess::kWarmStartLsShare));
         } else {
             logger_.log("  skipped (heu_ws=false or candidates=0)  time={:.3f}s",
                         stage4_timer.elapsed_seconds());

@@ -27,7 +27,8 @@ General:
                                            (Infeasible if no tour is); a known optimum proves it
   --time_limit <sec>                       Wall-clock limit, preprocessing included, but HiGHS
                                            gets at least 0.1 s; 0 or none: no limit (default none)
-                                           (the labelings before HiGHS stop at half of it)
+                                           (the labelings before HiGHS stop at half of it,
+                                           the local search at half of what is left)
   --threads N                              Threads for HiGHS and cptp's own parallel work
                                            (default: half the hardware threads, rounded up)
   --random_seed N                          Random seed for HiGHS and heuristics (default 0)
