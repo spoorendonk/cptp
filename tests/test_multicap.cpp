@@ -2314,8 +2314,9 @@ TEST_CASE("Multicap: an LP-guided heuristic call stops at the solve's deadline (
     const auto prob = make_survey_like_n200();
     const auto m = static_cast<size_t>(prob.num_edges());
     const auto n = static_cast<size_t>(prob.num_nodes());
-    // Every edge and node above the thresholds: the reduced graphs are the
-    // whole graph, where the 32 restarts take about 30 s with no deadline.
+    // Every edge and node above the LP-threshold and RINS thresholds: their
+    // reduced graphs are the whole graph, and the 32 restarts take about 30 s
+    // with no deadline.
     const std::vector<double> x_lp(m, 0.3);
     const std::vector<double> y_lp(n, 0.6);
     const std::vector<double> incumbent;
@@ -2344,7 +2345,8 @@ TEST_CASE("Multicap: the in-tree LP-guided heuristic keeps to time_limit (#260)"
     // Here 100000 restarts make one call far longer than the limit (30 s,
     // ending the solve at 33 s, when it had no deadline), run at the first
     // node: two threads, since one worker queries user solutions only every
-    // 10000 nodes.
+    // 10000 nodes. One root cut round starts it at about 0.3 s, not 2.7 s,
+    // so a loaded ctest -j still reaches it within the limit.
     constexpr double kLimit = 4.0;
     cptp::Model model;
     model.set_problem(cptp::io::load("benchmarks/instances/roberti/E-n76-k10_a.vrp"));
@@ -2357,6 +2359,7 @@ TEST_CASE("Multicap: the in-tree LP-guided heuristic keeps to time_limit (#260)"
         (void)model.solve({{"time_limit", std::to_string(kLimit)},
                            {"output_flag", "true"},
                            {"threads", "2"},
+                           {"root_sepa_rounds", "1"},
                            {"heu_lpg_node_interval", "1"},
                            {"heu_lpg_deterministic_restarts", "100000"}});
     }
