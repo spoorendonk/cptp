@@ -251,6 +251,10 @@ only the support.
 
 - The two families run separately, each from its own greedy paths; each computes $\delta$ once per row, before the solve.
 - The separation is cptp's own heuristic: Fischetti et al. (1998), which separates both, could not be read.
+- **Measured (#249, #261), path inequalities**, off against on:
+  - Root node (#249): they close some of the root gap on survey and drone instances, but they end the root cut loop early and weaken a few roots under HiGHS's default root limits.
+  - Full solves (#261), 48 survey and 24 drone instances, all with $n \in \{50, 100\}$, one thread, 30 s: the same instances solved, and no solve time gain beyond the run's noise. Where they cut little (drone E10) they cost a little time.
+  - So they stay off. Cycle cover is not measured yet and stays off.
 
 ## Labeling bounds
 
@@ -493,8 +497,9 @@ under `capacity_cut_rows`. The row itself is not added to the LP.
 
 - The node weight is Sokkappa's (1990); the 2-node tour term is cptp's.
 - A node no route can visit has $w_i = a_i$, and $L$ carries a relative slack of $10^{-9}$ against rounding.
-- **Measured (#250)**, root node only, off against on, for the defaults and for RCI, multistar and RGLM each alone:
+- **Measured (#250, #261)**, off against on. At the root node (#250), for the defaults and for RCI, multistar and RGLM each alone:
   - Survey, 72 instances: no gain. The mean gap closed is between −1% and +0.6% per family, with roots both better and worse in every family.
   - Drone, 36 instances: a small gain, mostly from multistar, and no root worse in any family. With the defaults, 5 roots at E2.5 and E5 with $n \le 100$ gain one profit unit. E10 and $n = 200$ gain nothing, except one E2.5 root at $n = 200$ that gains with multistar alone.
   - Cost: the separation time of RCI and RGLM rises up to about 5.5 times on survey and 2 times on drone. On survey that is still small next to the root's time.
-  - So the option stays off. It is worth turning on where a tight edge row binds.
+  - Full solves (#261), the 24 drone instances at E2.5, E5 and E10 with $n \in \{50, 100\}$, one thread, 30 s: the same instances solved, and no solve time gain beyond the run's noise, also at E2.5 and E5, where the roots gained. At E10, where it gains nothing, its solve time cost is not measurable.
+  - So the option stays off. It may still pay where an edge row binds more tightly than in these sets.

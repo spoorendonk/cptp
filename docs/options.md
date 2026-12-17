@@ -120,7 +120,8 @@ Separation (per cut family):
                                            sum_k d^k/Q_k of the bounded rows (default false)
   --capacity_cut_edge_rows true/false      RCI, multistar and RGLM also cut on a node row
                                            derived from each edge resource row (default false)
-                                           Worth turning on where a tight edge row binds
+                                           May pay where an edge row binds more tightly
+                                           than in the drone benchmarks (docs/method.md)
   --multistar_largest_side true/false      Multistar also cuts on each target's largest
                                            depot-target min-cut side (default true)
 

@@ -85,9 +85,14 @@ struct CutFamilyFlags {
     bool enable_comb = false;
     bool enable_rglm = false;
     bool enable_spi = false;
-    // Cycle cover and path inequalities of the edge resource rows (#249).
-    // Off until measured.
+    // Cycle cover of the edge resource rows (#249). Off until measured.
     bool enable_cycle_cover = false;
+    // Path inequalities of the edge resource rows (#249). Off since #261's
+    // full solves (survey and drone, one thread, 30 s): the same instances
+    // solved, no solve time gain beyond the noise, and a small steady cost
+    // where they cut little (drone E10). At the root (#249) they close some
+    // gap, but under HiGHS's default root limits they end the cut loop early
+    // and weaken a few roots.
     bool enable_path_ineq = false;
     // RCI and RGLM also separate on the surrogate row of all bounded rows
     // (#112), next to the capacity rows. Off until measured (#113).
@@ -96,8 +101,10 @@ struct CutFamilyFlags {
     // edge resource row (#250), next to the capacity rows. Off since #250's
     // root measurement: no gain on survey, a small root gain on drone at
     // E2.5/E5 with n <= 100, mostly from multistar, and RCI and RGLM
-    // separation time up to about 5.5x. Worth turning on where a tight edge
-    // row binds.
+    // separation time up to about 5.5x. #261's full drone solves keep it off:
+    // the same instances solved and no solve time gain beyond the noise, also
+    // at E2.5/E5 where the roots gained, and no measurable solve time cost at
+    // E10. It may still pay where an edge row binds more tightly than there.
     bool capacity_cut_edge_rows = false;
     // Multistar also separates on each target's largest depot-target min-cut
     // side, not only the Gomory-Hu tree's smallest (#168). On since #167's
