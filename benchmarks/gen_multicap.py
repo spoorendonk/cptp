@@ -2,7 +2,8 @@
 """Generate multi-capacity versions (m = 2, 5, 10) of the benchmark instances.
 
 Issue #89 (part of #86). Each base instance in ``benchmarks/instances/spprclib``
-(``*.sppcc``) and ``benchmarks/instances/roberti`` (``*.vrp``) gets versions
+(``*.sppcc``) and ``benchmarks/instances/roberti`` (``*.vrp``), which
+``benchmarks/fetch_instances.sh`` downloads from rcspp-dataset, gets versions
 with m capacity constraints ``sum_i d^k_i y_i <= Q_k``, k = 1..m, which a
 solution must all satisfy. Graph, costs and profits are the base's.
 
@@ -337,7 +338,11 @@ def generate() -> dict[str, bytes]:
     files: dict[str, bytes] = {}
     csv = ["set,instance,m,max_abs_corr,capacities,taus,generators,attempts"]
     for set_name, (src, ext) in BASE_SETS.items():
-        for path in sorted(src.glob(f"*{ext}")):
+        bases = sorted(src.glob(f"*{ext}"))
+        if not bases:
+            # Writing would then remove every committed file of the set as stale.
+            sys.exit(f"no *{ext} files in {src}: run benchmarks/fetch_instances.sh")
+        for path in bases:
             inst = parse(set_name, path)
             rows = build_rows(inst, max(MS))
             for m in MS:

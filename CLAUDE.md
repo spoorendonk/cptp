@@ -63,6 +63,7 @@ ctest --test-dir build --output-on-failure -j$(nproc)
 ```
 
 - **A missing tool drops tests with only a configure warning**: the Python tests (pytest, numpy, development headers), `docs_build` (`doxygen`, the `docs` group) and the lint tests (the pinned clang tools). `uv sync` and `doxygen` on PATH are enough; read configure's warnings.
+- **Configure downloads SPPRCLIB and Roberti** into `benchmarks/instances/{spprclib,roberti}/` (untracked) with `benchmarks/fetch_instances.sh`, from rcspp-dataset at the ref it pins, and keeps them; the tests read them. Without a configure, run the script before `uv run pytest`.
 - A `build/` from another CMake generator aborts the build ("generator does not match"): run the `clean` block.
 - **Generated or checked copies**, each with a ctest test that fails when it is stale:
 

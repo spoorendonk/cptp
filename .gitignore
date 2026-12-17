@@ -11,6 +11,10 @@ benchmarks/logs/
 # convert_drone.py's output: its source states no licence (#245).
 benchmarks/instances/drone/
 benchmarks/instances/survey/
+# fetch_instances.sh's download from rcspp-dataset, and the ref it is at.
+benchmarks/instances/spprclib/
+benchmarks/instances/roberti/
+benchmarks/instances/.rcspp-dataset-ref
 benchmarks/*.bak
 .venv/
 .pytest_cache/

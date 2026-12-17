@@ -2,7 +2,7 @@
 
 ## Multi-capacity results
 
-- **Instances:** ten bases, six from SPPRCLIB and four from Roberti Set 3, at m = 1, 2, 5 and 10 capacity rows.
+- **Instances:** ten bases, six from SPPRCLIB and four from Roberti Set 3, at m = 1, 2, 5 and 10 capacity rows. The bases come from [rcspp-dataset](https://github.com/spoorendonk/rcspp-dataset) (`benchmarks/fetch_instances.sh`). On Roberti Set 3, throughout this page, the distances are rounded to the nearest integer and no minimum load is imposed, unlike in [Jepsen et al. (2014)](https://doi.org/10.1016/j.disopt.2014.08.001).
 - **Runs:** 600 s each, one at a time, on an AMD Ryzen 9 3950X. The branch-and-cut's are [#198](https://github.com/spoorendonk/cptp/issues/198)'s (2026-11-30, on pinned CPUs), which reran [#190](https://github.com/spoorendonk/cptp/issues/190)'s after #197, so they differ from #190's readout (m = 1: 28.4 s on one thread, 17.4 s on eight).
 - **Branch-and-cut:** cptp after v0.2.0, HiGHS 1.16.0, `capacity_cut_rows=all`, on one thread and on eight.
 - **PathWyse 1.1.0**, on two threads: `PWDefault` (shipped settings) and `PWBucket` (its settings for cyclic networks).

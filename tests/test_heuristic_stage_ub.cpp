@@ -93,7 +93,9 @@ TEST_CASE("Heuristic stage UB gate: ILS snapshot matches on SPPRCLIB + Roberti",
     constexpr int kRestarts = 16;
 
     const auto instances = collect_heuristic_gate_instances();
-    REQUIRE_FALSE(instances.empty());
+    if (instances.empty()) {
+        SKIP("no SPPRCLIB or Roberti instances: run benchmarks/fetch_instances.sh");
+    }
 
     const auto expected = load_expected_snapshot();
     REQUIRE_FALSE(expected.empty());

@@ -80,6 +80,17 @@ option(CPTP_BUILD_PYTHON "Build Python bindings" OFF)
 set(CPTP_PYTHON_TESTS OFF)
 set(CPTP_DOCS_TEST OFF)
 if(CPTP_BUILD_TESTS AND PROJECT_IS_TOP_LEVEL AND NOT SKBUILD)
+    # The tests read SPPRCLIB and Roberti, which this downloads from
+    # rcspp-dataset at its pinned ref, once: a copy at that ref is kept.
+    # Editing the script (its pin) configures again.
+    set(CPTP_FETCH_INSTANCES ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/fetch_instances.sh)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CPTP_FETCH_INSTANCES})
+    execute_process(COMMAND bash ${CPTP_FETCH_INSTANCES} RESULT_VARIABLE CPTP_FETCH_RESULT)
+    if(NOT CPTP_FETCH_RESULT EQUAL 0)
+        message(FATAL_ERROR "benchmarks/fetch_instances.sh failed (${CPTP_FETCH_RESULT}): "
+                            "the tests read the instances it downloads")
+    endif()
+
     find_program(CPTP_TEST_PYTHON NAMES python3 python
         HINTS "${CMAKE_CURRENT_SOURCE_DIR}/.venv/bin" NAMES_PER_DIR NO_CACHE)
     if(CPTP_TEST_PYTHON)

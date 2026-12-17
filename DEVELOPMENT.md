@@ -57,6 +57,12 @@ contribute. Report bugs on the [issue tracker](https://github.com/spoorendonk/cp
 The tests use several threads by default: separation runs in parallel at the
 root, before HiGHS's tree workers start, and in `parallel=off` runs.
 
+They read SPPRCLIB and Roberti from `benchmarks/instances/`, which are not
+committed: configure downloads them from
+[rcspp-dataset](https://github.com/spoorendonk/rcspp-dataset) at a pinned ref
+with `benchmarks/fetch_instances.sh` (curl and tar), once. In a clone never
+configured, run that script before `uv run pytest`.
+
 ```bash
 # C++ tests (Catch2-discovered; runs cptp_tests and cptp_tests_extra)
 ctest --test-dir build --output-on-failure
