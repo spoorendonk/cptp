@@ -64,6 +64,8 @@ Propagation:
   --rc_fixing_interval N                   Interval for periodic strategy (default 100)
   --rc_fixing_to_one true/false            Fix-to-1 for node variables
                                            (default false, expensive)
+  --rc_fixing_labeling walk|ng             Labeling behind reduced-cost fixing (default walk:
+                                           on the rows of --labeling_rows; ng: ng-paths under row 0)
 
 Heuristics:
   Warm-start (construction + local search):

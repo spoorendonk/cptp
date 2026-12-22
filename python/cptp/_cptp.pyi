@@ -180,8 +180,8 @@ class Model:
         """
         Solve with (key, value) options: the solver's own (cptp-solve --help lists them,
         among them the multi-capacity capacity_cut_rows, capacity_cut_surrogate,
-        labeling_rows, labeling_join, labeling_2cycle and labeling_root), the rest passed
-        to HiGHS
+        labeling_rows, labeling_join, labeling_2cycle, labeling_root and
+        rc_fixing_labeling), the rest passed to HiGHS
         """
 
 has_highs: bool = True

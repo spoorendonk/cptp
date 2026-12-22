@@ -35,6 +35,7 @@ struct RCFixingSettings {
     RCFixingStrategy strategy = RCFixingStrategy::adaptive;
     int32_t periodic_interval = 100;
     bool fix_to_one = false;
+    bool ng = false;  // the labeling: NgLabeling (#252) instead of labeling_from
 };
 
 /// Aggregated statistics from HiGHS callback lambdas.
@@ -53,7 +54,7 @@ struct CallbackStats {
     // RC fixing
     int64_t rc_fix0_count = 0;
     int64_t rc_fix1_count = 0;
-    int64_t rc_label_runs = 0;
+    int64_t rc_label_runs = 0;  // labeling_from calls, or NgLabeling rounds (both directions)
     int64_t rc_callback_runs = 0;
     double rc_time_seconds = 0.0;
 

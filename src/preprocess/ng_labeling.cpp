@@ -9,7 +9,6 @@
 #include <iterator>
 #include <limits>
 #include <numeric>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -101,15 +100,15 @@ private:
     WorkLimit* limit_;  // not owned
 };
 
-/// The directed graph the labeling runs on. A path's arc costs sum to the
-/// objective of the tour or path it stands for, and its loads to the route's.
+/// The directed graph the labeling runs on. A path's arc costs (arc_costs)
+/// sum to the objective of the tour or path it stands for, and its loads to
+/// the route's.
 struct ArcGraph {
     int32_t num_vertices = 0;
     int32_t source = 0;
     int32_t sink = 0;
     std::vector<int> from;
     std::vector<int> to;
-    std::vector<double> cost;  // c_e - p_head, and - p_s out of the source
     std::vector<double> load;  // d_head, and + d_s out of the source
     std::vector<int32_t> edge;
 
@@ -128,10 +127,21 @@ struct ArcGraph {
         const bool leaves = u == s;
         from.push_back(u);
         to.push_back(v);
-        cost.push_back(prob.edge_cost(e) - (closes ? 0.0 : prob.profit(v)) -
-                       (leaves ? prob.profit(s) : 0.0));
         load.push_back((closes ? 0.0 : prob.demand(0, v)) + (leaves ? prob.demand(0, s) : 0.0));
         edge.push_back(e);
+    }
+
+    /// Fills `cost` per arc: c_e - p_head, and - p_s out of the source. The
+    /// depot's copy has no profit.
+    void arc_costs(std::span<const double> edge_costs, std::span<const double> profits,
+                   std::vector<double>& cost) const {
+        cost.resize(edge.size());
+        for (size_t a = 0; a < edge.size(); ++a) {
+            const auto head = static_cast<size_t>(to[a]);
+            cost[a] = edge_costs[static_cast<size_t>(edge[a])] -
+                      (head < profits.size() ? profits[head] : 0.0) -
+                      (from[a] == source ? profits[static_cast<size_t>(source)] : 0.0);
+        }
     }
 };
 
@@ -154,55 +164,87 @@ bool is_terminal(const Problem& prob, int32_t v) {
     return v == prob.source() || v == prob.target();
 }
 
-/// The connected components of the zero-demand customers that hold an edge
-/// whose 2-cycle has negative cost: only there does a closed walk add no load
-/// and lower the cost (has_zero_demand_negative_cycle).
-std::vector<std::vector<int>> negative_zero_demand_components(const Problem& prob) {
+/// A connected component of the zero-demand customers: only there does a
+/// closed walk add no load.
+struct WeightlessComponent {
+    std::vector<int> nodes;
+    std::vector<int32_t> edges;
+};
+
+/// The components with an edge.
+std::vector<WeightlessComponent> weightless_components(const Problem& prob) {
     const auto& graph = prob.graph();
     const auto n = static_cast<size_t>(prob.num_nodes());
     auto weightless = [&](int32_t v) { return !is_terminal(prob, v) && prob.demand(0, v) <= 0.0; };
     std::vector<char> seen(n, 0);
-    std::vector<std::vector<int>> out;
+    std::vector<WeightlessComponent> out;
     for (int32_t root = 0; root < prob.num_nodes(); ++root) {
         if (seen[static_cast<size_t>(root)] != 0 || !weightless(root)) {
             continue;
         }
-        std::vector<int> component{root};
+        WeightlessComponent component{.nodes = {root}, .edges = {}};
         seen[static_cast<size_t>(root)] = 1;
-        bool negative = false;
-        for (size_t i = 0; i < component.size(); ++i) {
-            const int32_t u = component[i];
+        for (size_t i = 0; i < component.nodes.size(); ++i) {
+            const int32_t u = component.nodes[i];
             for (const auto e : graph.incident_edges(u)) {
                 const int32_t v = graph.other_endpoint(e, u);
                 if (!weightless(v)) {
                     continue;
                 }
-                negative =
-                    negative || 2.0 * prob.edge_cost(e) - prob.profit(u) - prob.profit(v) < 0.0;
+                if (u == graph.edge_source(e)) {  // once per edge
+                    component.edges.push_back(e);
+                }
                 if (seen[static_cast<size_t>(v)] == 0) {
                     seen[static_cast<size_t>(v)] = 1;
-                    component.push_back(v);
+                    component.nodes.push_back(v);
                 }
             }
         }
-        if (negative) {
+        if (!component.edges.empty()) {
             out.push_back(std::move(component));
         }
     }
     return out;
 }
 
-/// Each vertex's ng-set, itself left out (ng_root_bounds); none when a
-/// zero-demand component with a negative cycle does not fit in one.
-std::optional<std::vector<std::vector<int>>> make_ng_sets(const Problem& prob,
-                                                          int32_t num_vertices) {
-    std::vector<std::vector<int>> sets(static_cast<size_t>(num_vertices));
-    for (const auto& component : negative_zero_demand_components(prob)) {
-        if (component.size() > static_cast<size_t>(bgspprc::kMaxNgNeighbors) + 1) {
-            return std::nullopt;
+/// Whether one of the edges has a 2-cycle of negative cost. A closed walk
+/// costs half the sum of its edges' 2-cycles, so without one no closed walk
+/// lowers the cost (has_zero_demand_negative_cycle).
+bool has_negative_cycle(const Problem& prob, std::span<const int32_t> edges,
+                        std::span<const double> edge_costs, std::span<const double> profits) {
+    const auto& graph = prob.graph();
+    return std::ranges::any_of(edges, [&](int32_t e) {
+        return 2.0 * edge_costs[static_cast<size_t>(e)] -
+                   profits[static_cast<size_t>(graph.edge_source(e))] -
+                   profits[static_cast<size_t>(graph.edge_target(e))] <
+               0.0;
+    });
+}
+
+struct NgSets {
+    std::vector<std::vector<int>> of;  // per vertex, itself left out
+    /// The edges between zero-demand customers whose component the sets do not
+    /// cover: no bounds under costs that give them a negative cycle.
+    std::vector<int32_t> uncovered;
+};
+
+/// The ng-sets NgLabeling describes.
+NgSets make_ng_sets(const Problem& prob, int32_t num_vertices, NgCosts costs) {
+    NgSets out;
+    auto& sets = out.of;
+    sets.resize(static_cast<size_t>(num_vertices));
+    for (const auto& component : weightless_components(prob)) {
+        const bool fits =
+            component.nodes.size() <= static_cast<size_t>(bgspprc::kMaxNgNeighbors) + 1;
+        if (!fits ||
+            (costs == NgCosts::kProblem &&
+             !has_negative_cycle(prob, component.edges, prob.edge_costs(), prob.profits()))) {
+            out.uncovered.insert(out.uncovered.end(), component.edges.begin(),
+                                 component.edges.end());
+            continue;
         }
-        for (const int v : component) {
-            std::ranges::copy_if(component, std::back_inserter(sets[static_cast<size_t>(v)]),
+        for (const int v : component.nodes) {
+            std::ranges::copy_if(component.nodes, std::back_inserter(sets[static_cast<size_t>(v)]),
                                  [&](int w) { return w != v; });
         }
     }
@@ -232,7 +274,7 @@ std::optional<std::vector<std::vector<int>>> make_ng_sets(const Problem& prob,
             ++taken;
         }
     }
-    return sets;
+    return out;
 }
 
 /// The load window's end: Q_0, or the whole row's demand when that is less,
@@ -247,9 +289,10 @@ double window_end(const Problem& prob) {
     return whole ? end : end + (1e-9 * std::max(1.0, end));
 }
 
-/// Fills `out` from the labeling's bounds over `g` within loads [0, cap].
-void read_bounds(const Problem& prob, const ArcGraph& g, double cap,
-                 const bgspprc::PathBounds& bounds, NgRootBounds& out) {
+/// Fills `out` from the labeling's bounds over `g` within loads [0, cap],
+/// under node profits `profits`.
+void read_bounds(const Problem& prob, std::span<const double> profits, const ArcGraph& g,
+                 double cap, const bgspprc::PathBounds& bounds, NgBounds& out) {
     const auto n = static_cast<size_t>(prob.num_nodes());
     const auto s = static_cast<size_t>(prob.source());
     const auto t = static_cast<size_t>(prob.target());
@@ -273,7 +316,7 @@ void read_bounds(const Problem& prob, const ArcGraph& g, double cap,
         }
     }
     // What the source collects is on its arcs, so not yet in its own label.
-    out.front_f[s] = {{-prob.profit(prob.source()), prob.demand(prob.source())}};
+    out.front_f[s] = {{-profits[s], prob.demand(prob.source())}};
     out.f = least(out.front_f);
 
     if (prob.is_tour()) {  // a tour's rest is, the other way round, a path from the depot
@@ -288,7 +331,7 @@ void read_bounds(const Problem& prob, const ArcGraph& g, double cap,
         out.front_b.resize(n);
         for (size_t v = 0; v < n; ++v) {
             const auto node = static_cast<int32_t>(v);
-            const double profit = v == s ? 0.0 : prob.profit(node);
+            const double profit = v == s ? 0.0 : profits[v];
             const double demand = v == s ? 0.0 : prob.demand(node);
             for (const auto& step : bounds.suffixes.at(node)) {
                 if (step.load[0] >= demand - slack) {
@@ -296,7 +339,7 @@ void read_bounds(const Problem& prob, const ArcGraph& g, double cap,
                 }
             }
         }
-        out.front_b[t] = {{-prob.profit(prob.target()), prob.demand(prob.target())}};
+        out.front_b[t] = {{-profits[t], prob.demand(prob.target())}};
         out.b = least(out.front_b);
     }
 
@@ -309,72 +352,145 @@ void read_bounds(const Problem& prob, const ArcGraph& g, double cap,
 
 }  // namespace
 
-bool parse_root_ng(std::string_view value) {
+bool parse_ng_option(std::string_view option, std::string_view value) {
     if (value == "walk" || value == "ng") {
         return value == "ng";
     }
-    throw std::invalid_argument("labeling_root must be walk or ng, got '" + std::string(value) +
-                                "'");
+    throw std::invalid_argument(std::string(option) + " must be walk or ng, got '" +
+                                std::string(value) + "'");
 }
 
-NgRootBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops,
-                            LabelingDeadline deadline) {
-    NgRootBounds out;
-    const ArcGraph g = make_arc_graph(prob);
-    const auto ng_sets = make_ng_sets(prob, g.num_vertices);
-    if (!ng_sets) {
-        return out;
-    }
-    const auto num_arcs = static_cast<int>(g.from.size());
-    const double cap = window_end(prob);
-
-    const std::vector<double> lb(static_cast<size_t>(g.num_vertices), 0.0);
-    const std::vector<double> ub(static_cast<size_t>(g.num_vertices), cap);
-    const double* const arc_resource = g.load.data();
-    const double* const vertex_lb = lb.data();
-    const double* const vertex_ub = ub.data();
-    bgspprc::ProblemView view;
-    view.n_vertices = g.num_vertices;
-    view.source = g.source;
-    view.sink = g.sink;
-    view.n_arcs = num_arcs;
-    view.arc_from = g.from.data();
-    view.arc_to = g.to.data();
-    view.arc_base_cost = g.cost.data();
-    view.n_resources = 1;
-    view.arc_resource = &arc_resource;
-    view.vertex_lb = &vertex_lb;
-    view.vertex_ub = &vertex_ub;
-
-    const double arcs_per_vertex =
-        std::max(1.0, static_cast<double>(num_arcs) / static_cast<double>(g.num_vertices));
-    WorkLimit limit(
-        max_queue_pops > 0 ? 2.0 * static_cast<double>(max_queue_pops) * arcs_per_vertex : kInf,
-        deadline);
-
+/// The solver points into the members before it, so an Impl stays where it is.
+struct NgLabeling::Impl {
     using Pack = bgspprc::ResourcePack<WorkGuard, bgspprc::NgPathResource>;
     using Solver = bgspprc::Solver<Pack>;
-    Solver::Options options;
-    const double buckets =
-        std::clamp(std::floor(kMaxBucketArcs / std::max(1, num_arcs)), 1.0, kMaxBuckets);
-    options.bucket_steps = {cap > 0.0 ? cap / buckets : 1.0, 0.0};
-    options.max_scc_labels = std::numeric_limits<int>::max();  // `limit` decides
-    try {
-        limit.check_clock();
-        Solver solver(
+
+    const Problem& prob;
+    ArcGraph g;
+    NgSets sets;
+    double cap;
+    std::vector<double> base_cost;   // at the problem's costs, never changed once built
+    std::vector<double> round_cost;  // at the round's
+    std::vector<double> lb;
+    std::vector<double> ub;
+    const double* arc_resource = nullptr;
+    const double* vertex_lb = nullptr;
+    const double* vertex_ub = nullptr;
+    bgspprc::ProblemView view;
+    WorkLimit limit{kInf, kNoLabelingDeadline};  // the round's
+    std::unique_ptr<Solver> solver;              // from the first round that gets to it
+
+    Impl(const Problem& p, NgCosts costs)
+        : prob(p),
+          g(make_arc_graph(p)),
+          sets(make_ng_sets(p, g.num_vertices, costs)),
+          cap(window_end(p)),
+          lb(static_cast<size_t>(g.num_vertices), 0.0),
+          ub(static_cast<size_t>(g.num_vertices), cap),
+          arc_resource(g.load.data()),
+          vertex_lb(lb.data()),
+          vertex_ub(ub.data()) {
+        g.arc_costs(p.edge_costs(), p.profits(), base_cost);
+        view.n_vertices = g.num_vertices;
+        view.source = g.source;
+        view.sink = g.sink;
+        view.n_arcs = num_arcs();
+        view.arc_from = g.from.data();
+        view.arc_to = g.to.data();
+        view.arc_base_cost = base_cost.data();
+        view.n_resources = 1;
+        view.arc_resource = &arc_resource;
+        view.vertex_lb = &vertex_lb;
+        view.vertex_ub = &vertex_ub;
+    }
+
+    [[nodiscard]] int num_arcs() const { return static_cast<int>(g.edge.size()); }
+
+    [[nodiscard]] double max_extensions(int64_t max_queue_pops) const {
+        const double arcs_per_vertex =
+            std::max(1.0, static_cast<double>(num_arcs()) / static_cast<double>(g.num_vertices));
+        return max_queue_pops > 0 ? 2.0 * static_cast<double>(max_queue_pops) * arcs_per_vertex
+                                  : kInf;
+    }
+
+    [[nodiscard]] std::unique_ptr<Solver> make_solver() {
+        Solver::Options options;
+        const double buckets =
+            std::clamp(std::floor(kMaxBucketArcs / std::max(1, num_arcs())), 1.0, kMaxBuckets);
+        options.bucket_steps = {cap > 0.0 ? cap / buckets : 1.0, 0.0};
+        options.max_scc_labels = std::numeric_limits<int>::max();  // `limit` decides
+        auto made = std::make_unique<Solver>(
             view,
-            Pack(WorkGuard(limit), bgspprc::NgPathResource(g.num_vertices, num_arcs, g.from.data(),
-                                                           g.to.data(), *ng_sets)),
+            Pack(WorkGuard(limit), bgspprc::NgPathResource(g.num_vertices, num_arcs(),
+                                                           g.from.data(), g.to.data(), sets.of)),
             options);
-        solver.build();
-        limit.check_clock();
-        if (const auto bounds = solver.label_path_bounds(bgspprc::INF)) {
-            read_bounds(prob, g, cap, *bounds, out);
+        made->build();
+        return made;
+    }
+};
+
+NgLabeling::NgLabeling(const Problem& prob, NgCosts costs)
+    : impl_(std::make_unique<Impl>(prob, costs)) {}
+
+NgLabeling::~NgLabeling() = default;
+
+NgBounds NgLabeling::bounds(std::span<const double> edge_costs, std::span<const double> profits,
+                            int64_t max_queue_pops, LabelingDeadline deadline) {
+    Impl& im = *impl_;
+    NgBounds out;
+    if (has_negative_cycle(im.prob, im.sets.uncovered, edge_costs, profits)) {
+        return out;
+    }
+    im.limit = WorkLimit(im.max_extensions(max_queue_pops), deadline);
+    try {
+        im.limit.check_clock();
+        if (!im.solver) {
+            im.solver = im.make_solver();
+        }
+        // The grid does not depend on the costs, and the labeling starts from
+        // nothing, so new costs are all a round needs. The library would keep
+        // eliminated arcs, fixed buckets and warm labels from one round to the
+        // next, so none of those is ever asked of it: its tighter bounds for
+        // whole-number loads are not proven after them.
+        im.g.arc_costs(edge_costs, profits, im.round_cost);
+        im.solver->update_arc_costs(im.round_cost);
+        im.limit.check_clock();
+        if (const auto bounds = im.solver->label_path_bounds(bgspprc::INF)) {
+            read_bounds(im.prob, profits, im.g, im.cap, *bounds, out);
         }
     } catch (const LabelingStopped&) {
-        out.timed_out = limit.timed_out();
+        out.timed_out = im.limit.timed_out();
     }
     return out;
+}
+
+NgBounds NgLabelingPool::bounds(std::span<const double> edge_costs, std::span<const double> profits,
+                                int64_t max_queue_pops, LabelingDeadline deadline) {
+    std::unique_ptr<NgLabeling> labeling;
+    {
+        const std::scoped_lock lock(mutex_);
+        if (!idle_.empty()) {
+            labeling = std::move(idle_.back());
+            idle_.pop_back();
+        }
+    }
+    if (!labeling) {
+        labeling = std::make_unique<NgLabeling>(prob_);
+    }
+    auto out = labeling->bounds(edge_costs, profits, max_queue_pops, deadline);
+    const std::scoped_lock lock(mutex_);
+    idle_.push_back(std::move(labeling));
+    return out;
+}
+
+size_t NgLabelingPool::idle() const {
+    const std::scoped_lock lock(mutex_);
+    return idle_.size();
+}
+
+NgBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops, LabelingDeadline deadline) {
+    return NgLabeling(prob, NgCosts::kProblem)
+        .bounds(prob.edge_costs(), prob.profits(), max_queue_pops, deadline);
 }
 
 }  // namespace cptp::preprocess

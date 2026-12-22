@@ -3,22 +3,27 @@
 #include "core/problem.h"
 #include "preprocess/edge_elimination.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <mutex>
+#include <span>
 #include <string_view>
 #include <vector>
 
 namespace cptp::preprocess {
 
-/// Parse the `labeling_root` option (#251): "walk" (labeling_from) or "ng"
-/// (ng_root_bounds); true for "ng".
-bool parse_root_ng(std::string_view value);
+/// Parse the value of `option`, `labeling_root` (#251) or
+/// `rc_fixing_labeling` (#252): "walk" (labeling_from) or "ng" (NgLabeling);
+/// true for "ng".
+bool parse_ng_option(std::string_view option, std::string_view value);
 
-/// Ng-set entries by edge cost in ng_root_bounds.
+/// Ng-set entries by edge cost in NgLabeling.
 inline constexpr int32_t kNgNeighbors = 8;
 
-/// The root labeling's bounds under capacity row 0 (ng_root_bounds), as
+/// An ng-path labeling's bounds under capacity row 0 (NgLabeling), as
 /// labeling_from and edge_lower_bounds give them.
-struct NgRootBounds {
+struct NgBounds {
     std::vector<double> f;        ///< f[v]: source -> v, both nodes' profits taken
     std::vector<double> b;        ///< b[v]: v -> target, both nodes' profits taken; f on a tour
     LabelFronts front_f;          ///< f by row-0 load, both nodes' demands counted
@@ -30,28 +35,84 @@ struct NgRootBounds {
     [[nodiscard]] bool empty() const { return f.empty(); }
 };
 
-/// Labeling bounds at the root from bucket-graph-spprc's ng-path labeling
-/// (#251): lower bounds over the ng-paths source -> target within capacity
-/// row 0, which include every tour or s-t path of the problem. The other rows
-/// are ignored, a valid relaxation.
+/// The costs an NgLabeling is asked for, which its ng-sets depend on.
+enum class NgCosts {
+    kProblem,  ///< the problem's own alone
+    kAny,      ///< any, such as a node LP's reduced costs
+};
+
+/// Labeling bounds from bucket-graph-spprc's ng-path labeling (#251): lower
+/// bounds over the ng-paths source -> target within capacity row 0, which
+/// include every tour or s-t path of the problem. The other rows are ignored,
+/// a valid relaxation.
 ///
 /// The graph has two arcs per edge and, on a tour, the depot split into a
 /// source and a sink, so no path passes through a terminal. A node's ng-set
-/// is its kNgNeighbors nearest neighbours by edge cost, and where zero-demand
-/// customers carry a negative cycle (has_zero_demand_negative_cycle), which
-/// adds no load and would be walked forever, also every customer it is
-/// connected to through zero-demand ones: then no walk repeats a node before
-/// it takes up load. Such a component of more nodes than an ng-set holds
-/// gives no bound.
+/// is its kNgNeighbors nearest neighbours by the problem's edge costs, and
+/// where zero-demand customers carry a negative cycle
+/// (has_zero_demand_negative_cycle), which adds no load and would be walked
+/// forever, also every customer it is connected to through zero-demand ones:
+/// then no walk repeats a node before it takes up load. NgCosts::kAny does so
+/// for every such component that fits in an ng-set, since any may carry a
+/// negative cycle under later costs. A component that does not fit gives no
+/// bound under costs that make a cycle in it negative.
 ///
-/// The bounds come from labels over the whole load window in both directions,
-/// nothing pruned, eliminated or fixed, so edge_lb[e] is the least cost of an
-/// ng-path through e either way round, +inf when there is none.
-///
-/// Without bounds (empty) also when the work passes that of max_queue_pops
-/// label pops per direction (0 = no limit), counted as the arcs out of an
-/// average node each, or when `deadline` passes (timed_out set).
-NgRootBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops = 0,
-                            LabelingDeadline deadline = kNoLabelingDeadline);
+/// One object serves any number of rounds, each with its own costs (#252).
+/// Between them it keeps the graph, the ng-sets and memory, and nothing the
+/// labeling found: every round labels anew over the whole load window in both
+/// directions, and no round prunes, eliminates or fixes anything. So a
+/// round's bounds are those of a new object, whatever came before, a round
+/// that was stopped included. Not thread-safe: NgLabelingPool.
+class NgLabeling {
+public:
+    /// `prob` must outlive the object.
+    explicit NgLabeling(const Problem& prob, NgCosts costs = NgCosts::kAny);
+    ~NgLabeling();
+    NgLabeling(const NgLabeling&) = delete;
+    NgLabeling& operator=(const NgLabeling&) = delete;
+    NgLabeling(NgLabeling&&) = delete;
+    NgLabeling& operator=(NgLabeling&&) = delete;
+
+    /// The bounds with these costs per edge and profits per node, of any
+    /// sign: edge_lb[e] is the least cost of an ng-path through e either way
+    /// round, +inf when there is none.
+    ///
+    /// Without bounds (empty) also when the work passes that of max_queue_pops
+    /// label pops per direction (0 = no limit), counted as the arcs out of an
+    /// average node each, or when `deadline` passes (timed_out set). Neither
+    /// stops the graph's setup, nor the completion bounds before the labels.
+    NgBounds bounds(std::span<const double> edge_costs, std::span<const double> profits,
+                    int64_t max_queue_pops = 0, LabelingDeadline deadline = kNoLabelingDeadline);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+/// NgLabeling::bounds for callers that run at once (#252), such as the
+/// callbacks of a parallel tree search: each call has an NgLabeling to itself,
+/// one that an earlier call is done with or else a new one, so there are no
+/// more of them than calls ever ran at once.
+class NgLabelingPool {
+public:
+    /// `prob` must outlive the pool.
+    explicit NgLabelingPool(const Problem& prob) : prob_(prob) {}
+
+    NgBounds bounds(std::span<const double> edge_costs, std::span<const double> profits,
+                    int64_t max_queue_pops = 0, LabelingDeadline deadline = kNoLabelingDeadline);
+
+    /// The objects no call is using.
+    [[nodiscard]] size_t idle() const;
+
+private:
+    const Problem& prob_;
+    mutable std::mutex mutex_;  // guards idle_
+    std::vector<std::unique_ptr<NgLabeling>> idle_;
+};
+
+/// The bounds at the root (#251): one round of an NgLabeling with the
+/// problem's own costs.
+NgBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops = 0,
+                        LabelingDeadline deadline = kNoLabelingDeadline);
 
 }  // namespace cptp::preprocess

@@ -262,6 +262,7 @@ SolveResult Model::solve(const SolverOptions& options) {
     int32_t spi_max_grow_candidates = 40;
 
     // --- RC fixing ---
+    // rc_fixing_labeling=ng (#252) is not timed yet, so walk by default.
     RCFixingSettings rc_settings;
 
     // --- Labeling work limit ---
@@ -436,6 +437,10 @@ SolveResult Model::solve(const SolverOptions& options) {
             rc_settings.fix_to_one = parse_bool(value);
             continue;
         }
+        if (key == "rc_fixing_labeling") {
+            rc_settings.ng = preprocess::parse_ng_option(key, value);
+            continue;
+        }
         if (key == "labeling_max_queue_pops") {
             labeling_max_queue_pops = std::stoll(value);
             continue;
@@ -454,7 +459,7 @@ SolveResult Model::solve(const SolverOptions& options) {
             continue;
         }
         if (key == "labeling_root") {
-            root_ng = preprocess::parse_root_ng(value);
+            root_ng = preprocess::parse_ng_option(key, value);
             continue;
         }
         // --- Cut families ---
@@ -756,6 +761,9 @@ SolveResult Model::solve(const SolverOptions& options) {
         if (rc_settings.fix_to_one) {
             nondefault_settings.emplace_back("rc_fixing_to_one=on");
         }
+    }
+    if (rc_settings.ng) {
+        nondefault_settings.emplace_back("rc_fixing_labeling=ng");
     }
     cut_flags.append_nondefault(nondefault_settings);
     if (capacity_cut_rows != "all") {

@@ -9,6 +9,7 @@
 #include "mip/HighsUserSeparator.h"
 #include "parallel/parallel.h"
 #include "preprocess/edge_elimination.h"
+#include "preprocess/ng_labeling.h"
 #include "preprocess/reachability.h"
 #include "sep/cut_cleanup.h"
 #include "sep/sec_separator.h"
@@ -722,6 +723,8 @@ void HiGHSBridge::install_propagator() {
     auto hyperplanes = hyperplanes_;
     const int32_t threads_budget = threads_;
     auto pending_root_tasks = pending_root_tasks_;
+    // The ng labelings of reduced-cost fixing (#252), shared by the workers.
+    auto ng_labelings = std::make_shared<preprocess::NgLabelingPool>(prob_);
 
     HighsUserPropagator::setCallback([=, &prob = prob_](HighsDomain& domain,
                                                         const HighsMipSolver& mipsolver,
@@ -974,7 +977,15 @@ void HiGHSBridge::install_propagator() {
                     // Forward + backward labeling with RC costs (parallel)
                     std::vector<double> rc_fwd;
                     std::vector<double> rc_bwd;
-                    if (prob.is_tour()) {
+                    // With ng (#252): per edge, on a whole route, both directions
+                    // in one round; empty when the round was stopped.
+                    std::vector<double> rc_edge_lb;
+                    if (rc_settings.ng) {
+                        rc_edge_lb = ng_labelings
+                                         ->bounds(rc_edge_costs, rc_profits, labeling_limit,
+                                                  labeling_deadline)
+                                         .edge_lb;
+                    } else if (prob.is_tour()) {
                         rc_fwd = preprocess::labeling_from(prob, prob.source(), rc_edge_costs,
                                                            rc_profits, labeling_limit, label_rows,
                                                            -1, nullptr, labeling_deadline);
@@ -994,13 +1005,15 @@ void HiGHSBridge::install_propagator() {
                             0, 2, [&](int side) { side == 0 ? label_fwd() : label_bwd(); },
                             threads);
                     }
-                    stats->rc_label_runs += prob.is_tour() ? 1 : 2;
+                    stats->rc_label_runs += rc_settings.ng || prob.is_tour() ? 1 : 2;
 
                     // If labeling was aborted due to budget, skip this RC round
-                    if (!rc_fwd.empty() && !rc_bwd.empty()) {
+                    if (!rc_edge_lb.empty() || (!rc_fwd.empty() && !rc_bwd.empty())) {
                         // Compute z_LR: cheapest resource-feasible tour/path under RC costs
                         double z_LR = kInf;
-                        if (prob.is_tour()) {
+                        if (rc_settings.ng) {
+                            z_LR = std::ranges::min(rc_edge_lb);
+                        } else if (prob.is_tour()) {
                             // Tour: z_LR = min over edges (rc_fwd[u] + rc_e + rc_fwd[v]) +
                             // rc_corr
                             for (int32_t e = 0; e < m; ++e) {
@@ -1017,12 +1030,10 @@ void HiGHSBridge::install_propagator() {
                         }
 
                         if (z_LR < kInf) {
-                            // Trigger C: Fix edges to 0
-                            for (int32_t e = 0; e < m; ++e) {
-                                if (domain.col_upper_[e] < 0.5 || domain.col_lower_[e] > 0.5) {
-                                    continue;
+                            auto edge_bound = [&](int32_t e) {
+                                if (rc_settings.ng) {
+                                    return rc_edge_lb[e];
                                 }
-
                                 int32_t u = prob.graph().edge_source(e);
                                 int32_t v = prob.graph().edge_target(e);
 
@@ -1034,9 +1045,15 @@ void HiGHSBridge::install_propagator() {
                                     (rc_fwd[v] < kInf && rc_bwd[u] < kInf)
                                         ? rc_fwd[v] + rc_edge_costs[e] + rc_bwd[u] + rc_corr
                                         : kInf;
-                                double edge_lb = std::min(lb1, lb2);
+                                return std::min(lb1, lb2);
+                            };
 
-                                if (base + edge_lb > ub + 1e-6) {
+                            // Trigger C: Fix edges to 0
+                            for (int32_t e = 0; e < m; ++e) {
+                                if (domain.col_upper_[e] < 0.5 || domain.col_lower_[e] > 0.5) {
+                                    continue;
+                                }
+                                if (base + edge_bound(e) > ub + 1e-6) {
                                     domain.changeBound(HighsBoundType::kUpper, e, 0.0,
                                                        HighsDomain::Reason::unspecified());
                                     stats->rc_fix0_count++;
@@ -1090,6 +1107,17 @@ void HiGHSBridge::install_propagator() {
                                         // Copy profits and set forbidden node to -1e30
                                         std::vector<double> mod_profits = rc_profits;
                                         mod_profits[node_i] = -1e30;
+
+                                        if (rc_settings.ng) {
+                                            const auto without_i = ng_labelings->bounds(
+                                                rc_edge_costs, mod_profits, labeling_limit,
+                                                labeling_deadline);
+                                            if (!without_i.empty()) {
+                                                z_LR_minus[idx] =
+                                                    std::ranges::min(without_i.edge_lb);
+                                            }
+                                            return;
+                                        }
 
                                         auto fwd_i = preprocess::labeling_from(
                                             prob, prob.source(), rc_edge_costs, mod_profits,

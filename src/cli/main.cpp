@@ -107,6 +107,10 @@ static void print_usage(const char* prog, std::ostream& out = std::cerr) {
            "variables\n"
         << "                                           (default false, "
            "expensive)\n"
+        << "  --rc_fixing_labeling walk|ng             Labeling behind reduced-cost "
+           "fixing (default walk:\n"
+        << "                                           on the rows of --labeling_rows; "
+           "ng: ng-paths under row 0)\n"
         //
         << "\nHeuristics:\n"
         << "  Warm-start (construction + local search):\n"

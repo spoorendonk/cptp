@@ -27,6 +27,7 @@ bookkeeping, which are in the source.
 | [Sweep and chain fixing](#sweep-and-chain-fixing) | `bounds_propagation` | `true` | bool |
 | [Reduced-cost fixing](#reduced-cost-fixing) | `rc_fixing` | `adaptive` | `off`, `root_only`, `on_ub_improvement`, `periodic`, `adaptive` |
 | [Reduced-cost fixing to 1](#reduced-cost-fixing) | `rc_fixing_to_one` | `false` | bool |
+| [Labeling of reduced-cost fixing](#ng-path-bounds-in-the-tree) | `rc_fixing_labeling` | `walk` | `walk`, `ng` |
 | [Warm-start heuristic](#warm-start-heuristic) | `heu_ws` | `true` | bool |
 | [LP-guided heuristic](#lp-guided-heuristic) | `heu_lpg` | `true` | bool |
 | [Hyperplane branching](#hyperplane-branching) | `branch_hyper` | `off` | `off`, `pairs`, `clusters`, `demand`, `cardinality`, `all` |
@@ -298,7 +299,7 @@ returns to a node $v$ only after passing a node whose ng-set does not hold $v$.
 - **Strength**: never below the default labeling's bounds; `labeling_2cycle` can still be the stronger where $u \to v \to u$ is an ng-path, $u$ being no near neighbour of $v$.
 - **Zero-demand customers with a negative cycle**, on which the default labeling gives no bound: each customer's ng-set then also holds all those it reaches through zero-demand customers, so no walk repeats one without taking up load. With more than 32 such customers together there is no bound either.
 - **Limits**: half the time limit, and `labeling_max_queue_pops` as that many labels' extensions per direction, counted at the graph's mean degree. Past either there is no bound, as above.
-- Everything else keeps the default labeling: all-pairs bounds, and those of reduced-cost fixing in the tree.
+- All-pairs bounds keep the default labeling; reduced-cost fixing has [its own option](#ng-path-bounds-in-the-tree).
 
 ## Elimination
 
@@ -396,6 +397,20 @@ Fixing to 1: `rc_fixing_to_one` (false).
 - `adaptive`: fires on each UB improvement; counting from its second run, stops for good after two runs in a row that fix under 5 edges to 0 and customers to 1 together.
 - `root_only`: on the first UB; `on_ub_improvement`: on every one; `periodic`: every `rc_fixing_interval` (100) calls.
 - A hyperplane column's reduced cost is folded into the $y_i$ it sums.
+
+### Ng-path bounds in the tree
+
+`rc_fixing_labeling ng` takes $\bar{lb}_e$ and $L_i$ from the
+[ng-path labeling of the root](#ng-path-bounds-at-the-root) under the reduced
+costs instead; $L_i$ is then the least $\bar{lb}_e$ with $i$'s profit at
+$-10^{30}$. The default stays `walk`: `ng` has not been timed yet.
+
+- **Rows**: capacity row 1 only, whatever `labeling_rows` says.
+- **Rounds**: one graph serves every round, and only its arc costs change. Each round labels anew, over all loads and both directions; no label, bound, elimination or fixing of an earlier round's costs is used.
+- **Ng-sets**: the 8 nearest customers by the problem's edge costs, not the round's, and every customer reached through zero-demand ones, whether or not the problem's costs give them a negative cycle, as later ones may. Where that is more than 32 customers together, a round whose reduced costs do give one fixes nothing.
+- **Limits**: `labeling_max_queue_pops`, counted as at the root, and the solve's time limit. A round stopped by either fixes nothing. The graph's setup, in the first round, and the completion bounds before the labels are not stopped, so a round may overrun by them.
+- **Parallel tree search**: rounds that run at once have a graph each, kept for later rounds, so memory grows with the number that ever ran at once.
+- Independent of `labeling_root`, but there is no reduced-cost fixing when the root's labeling gave no bound.
 
 ## Warm-start heuristic
 
