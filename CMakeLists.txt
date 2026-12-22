@@ -14,6 +14,7 @@ include(cmake/CompilerFlags.cmake)
 # Core + algorithms + HiGHS integration
 # ============================================================
 include(cmake/FetchHiGHS.cmake)
+include(cmake/FetchBucketGraph.cmake)
 
 add_library(cptp
     src/core/problem.cpp
@@ -29,6 +30,7 @@ add_library(cptp
     src/sep/separation_oracle.cpp
     src/sep/cut_cleanup.cpp
     src/preprocess/bound_propagator.cpp
+    src/preprocess/ng_labeling.cpp
     src/heuristic/primal_heuristic.cpp
     src/model/model.cpp
     src/model/highs_bridge.cpp
@@ -38,7 +40,7 @@ target_include_directories(cptp PUBLIC src)
 # HiGHS internal headers (mip/HighsUserSeparator.h) are PRIVATE in the highs target,
 # so we need to add them explicitly for our cutpool callback integration.
 target_include_directories(cptp PRIVATE ${highs_SOURCE_DIR}/highs)
-target_link_libraries(cptp PUBLIC highs)
+target_link_libraries(cptp PUBLIC highs PRIVATE bgspprc)
 cptp_set_compiler_flags(cptp)
 # Embed the project version (single source of truth: project(... VERSION ...)).
 # PRIVATE so it reaches the library's own sources (model.cpp preamble) without
@@ -158,6 +160,7 @@ if(CPTP_BUILD_TESTS)
         tests/test_model.cpp
         tests/test_multicap.cpp
         tests/test_nested_submip.cpp
+        tests/test_ng_labeling.cpp
         tests/test_optimal.cpp
         tests/test_parallel.cpp
         tests/test_path_cut_validity.cpp

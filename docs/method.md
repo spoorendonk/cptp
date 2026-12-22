@@ -20,6 +20,7 @@ bookkeeping, which are in the source.
 | [Labeling bounds](#labeling-bounds) | `labeling_elim_bounds` | `true` | bool |
 | [All-pairs bounds](#labeling-bounds) | `all_pairs_bounds` | `false` | bool |
 | [2-cycle elimination](#labeling-bounds) | `labeling_2cycle` | `false` | bool |
+| [Root labeling](#ng-path-bounds-at-the-root) | `labeling_root` | `walk` | `walk`, `ng` |
 | [Edge elimination](#elimination) | `edge_elimination` | `true` | bool |
 | [Node elimination](#elimination) | `edge_elimination_nodes` | `true` | bool |
 | [Join of labeling halves](#elimination) | `labeling_join` | `load` | `load`, `min` |
@@ -283,6 +284,22 @@ $$ f(v) = \min \{ c(P) - p(P) : P \text{ a walk from } s \text{ to } v,\ d(P) \l
   that needs one is off; a later row whose run fails is left out.
 - `all_pairs_bounds` runs it from every node, giving $\ell(u, v)$; if any run fails, there is no $\ell$.
 
+### Ng-path bounds at the root
+
+`labeling_root ng` takes $f$, $b$ and $lb_e$ at the root from the ng-path
+labeling of [bucket-graph-spprc](https://github.com/spoorendonk/bucket-graph-spprc)
+(Baldacci et al. ng-paths, Sadykov et al. bucket graph) instead. An ng-path
+returns to a node $v$ only after passing a node whose ng-set does not hold $v$.
+
+- **Graph**: two arcs per edge, $u \to v$ with cost $c_e - p_v$ and load $d_v$; the depot split into a source and a sink, so no path passes through a terminal. The source's profit and demand are on the arcs out of it.
+- **Rows**: capacity row 1 only, a valid relaxation, whatever `labeling_rows` says.
+- **Ng-sets**: the 8 nearest customers by edge cost.
+- $lb_e$ is the least cost of an ng-path within $Q$ through $e$, over both its arcs, so an edge goes only when both do.
+- **Strength**: never below the default labeling's bounds; `labeling_2cycle` can still be the stronger where $u \to v \to u$ is an ng-path, $u$ being no near neighbour of $v$.
+- **Zero-demand customers with a negative cycle**, on which the default labeling gives no bound: each customer's ng-set then also holds all those it reaches through zero-demand customers, so no walk repeats one without taking up load. With more than 32 such customers together there is no bound either.
+- **Limits**: half the time limit, and `labeling_max_queue_pops` as that many labels' extensions per direction, counted at the graph's mean degree. Past either there is no bound, as above.
+- Everything else keeps the default labeling: all-pairs bounds, and those of reduced-cost fixing in the tree.
+
 ## Elimination
 
 $$ lb_e = \min\{ f(u) + c_e + b(v),\ f(v) + c_e + b(u) \} + p_0\,[\text{tour}] $$
@@ -305,6 +322,7 @@ $$ r_k(v) = \mathrm{dist}_k(s, v) + \mathrm{dist}_k(t, v) - d^k_v $$
 Edge elimination: `edge_elimination` (true); node elimination: `edge_elimination_nodes` (true).
 
 - With `labeling_join load`, $lb_e$ is raised to the join of the labels at $u$ and $v$ whose loads together fit $Q$ ($+\,d_0$ for a tour).
+- With `labeling_root ng`, $lb_e$ is the [ng-path bound](#ng-path-bounds-at-the-root).
 - $\mathrm{dist}_k(s, v)$ is the least row-$k$ demand of a path from $s$ to $v$, not counting $d^k_s$ (Dijkstra); $t = s$ on a tour; that reachability test is always on.
 - The best seed's UB only prunes the warm start's own local-search graph.
 

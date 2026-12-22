@@ -12,6 +12,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -24,6 +25,7 @@
 #include "heuristic/primal_heuristic.h"
 #include "mip/HighsUserSeparator.h"
 #include "preprocess/edge_elimination.h"
+#include "preprocess/ng_labeling.h"
 #include "sep/comb_separator.h"
 #include "sep/edge_row_cuts.h"
 #include "sep/multistar_separator.h"
@@ -281,6 +283,9 @@ SolveResult Model::solve(const SolverOptions& options) {
     // labeling takes up to 73x as long (13 s on B-n57-k7-20), so it is off.
     bool join_by_load = true;
     bool labeling_2cycle = false;
+    // The labeling behind the root's bounds (#251): `walk` (labeling_from) or
+    // `ng` (ng_root_bounds, ng-paths under row 0). Not timed yet, so off.
+    bool root_ng = false;
 
     // --- Cut families ---
     CutFamilyFlags cut_flags;
@@ -446,6 +451,10 @@ SolveResult Model::solve(const SolverOptions& options) {
         }
         if (key == "labeling_2cycle") {
             labeling_2cycle = parse_bool(value);
+            continue;
+        }
+        if (key == "labeling_root") {
+            root_ng = preprocess::parse_root_ng(value);
             continue;
         }
         // --- Cut families ---
@@ -636,6 +645,9 @@ SolveResult Model::solve(const SolverOptions& options) {
     }
     if (labeling_2cycle) {
         nondefault_settings.emplace_back("labeling_2cycle=on");
+    }
+    if (root_ng) {
+        nondefault_settings.emplace_back("labeling_root=ng");
     }
     if (all_pairs_bounds) {
         nondefault_settings.emplace_back("all_pairs_bounds=on");
@@ -848,7 +860,14 @@ SolveResult Model::solve(const SolverOptions& options) {
             preprocess::LabelingStats bwd_stats;
             preprocess::LabelFronts fwd_fronts;
             preprocess::LabelFronts bwd_fronts;
-            if (source != target) {
+            if (root_ng) {
+                auto ng = preprocess::ng_root_bounds(problem_, labeling_max_queue_pops,
+                                                     preprocess_labeling_deadline);
+                fwd_stats.timed_out = ng.timed_out;
+                fwd_bounds = std::move(ng.f);
+                bwd_bounds = std::move(ng.b);
+                edge_lb = std::move(ng.edge_lb);
+            } else if (source != target) {
                 std::jthread t_fwd([&] {
                     fwd_bounds = preprocess::labeling_from(
                         problem_, source, labeling_max_queue_pops, label_rows, -1, &fwd_stats,
@@ -866,7 +885,7 @@ SolveResult Model::solve(const SolverOptions& options) {
                     join_by_load ? &fwd_fronts : nullptr);
                 bwd_bounds = fwd_bounds;
             }
-            if (label_rows == preprocess::LabelRows::kVector) {
+            if (label_rows == preprocess::LabelRows::kVector && !root_ng) {
                 logger_.log("  vector labels: fwd={} bwd={}", fwd_stats.labels,
                             source != target ? bwd_stats.labels : fwd_stats.labels);
             }
@@ -899,10 +918,12 @@ SolveResult Model::solve(const SolverOptions& options) {
                         "  later rows' labeling stopped at half the time_limit — their bounds "
                         "dropped");
                 }
-                // The fronts are filled only under join_by_load; empty ones join nothing.
-                edge_lb = preprocess::edge_lower_bounds(
-                    problem_, fwd_bounds, bwd_bounds, correction, &fwd_fronts,
-                    source != target ? &bwd_fronts : &fwd_fronts, preprocess_labeling_deadline);
+                if (!root_ng) {
+                    // The fronts are filled only under join_by_load; empty ones join nothing.
+                    edge_lb = preprocess::edge_lower_bounds(
+                        problem_, fwd_bounds, bwd_bounds, correction, &fwd_fronts,
+                        source != target ? &bwd_fronts : &fwd_fronts, preprocess_labeling_deadline);
+                }
                 logger_.log(
                     "  fwd_reachable={}/{}  bwd_reachable={}/{}  fwd[target]={}  "
                     "time={:.3f}s",
@@ -984,8 +1005,9 @@ SolveResult Model::solve(const SolverOptions& options) {
                 all_pairs.assign(static_cast<size_t>(n) * n, kInf);
                 // An empty row (row 0 has a zero-demand negative cycle) would
                 // leave kInf, "unreachable", for its source: drop all pairs.
-                // Row 0 runs unbounded, as the root labeling showed it ends;
-                // rows k >= 1 keep the root's budget, since the root run skips
+                // Row 0 runs unbounded, as the root labeling showed it ends
+                // (the ng one does not, so there it keeps the budget); rows
+                // k >= 1 keep the root's budget, since the root run skips
                 // a row that exhausts it and so proves nothing about it. Each
                 // labeling stops at the root labelings' share of the limit
                 // (#143, #258), giving an empty row.
@@ -997,8 +1019,9 @@ SolveResult Model::solve(const SolverOptions& options) {
                             return;  // all pairs is dropped anyway
                         }
                         auto row = preprocess::labeling_from(
-                            problem_, s, 0, label_rows, labeling_max_queue_pops, nullptr,
-                            preprocess_labeling_deadline, labeling_2cycle);
+                            problem_, s, root_ng ? labeling_max_queue_pops : 0, label_rows,
+                            labeling_max_queue_pops, nullptr, preprocess_labeling_deadline,
+                            labeling_2cycle);
                         if (row.empty()) {
                             any_empty = true;
                             return;
@@ -1015,14 +1038,17 @@ SolveResult Model::solve(const SolverOptions& options) {
                 logger_.log("  all_pairs_reachable={}/{}  time={:.3f}s",
                             count_finite_bounds(all_pairs), all_pairs_total,
                             all_pairs_timer.elapsed_seconds());
-                fwd_bounds.assign(all_pairs.begin() + static_cast<ptrdiff_t>(source) * n,
-                                  all_pairs.begin() + static_cast<ptrdiff_t>(source) * n + n);
-                if (source == target) {
-                    bwd_bounds = fwd_bounds;
-                } else {
-                    bwd_bounds.assign(all_pairs.begin() + static_cast<ptrdiff_t>(target) * n,
-                                      all_pairs.begin() + static_cast<ptrdiff_t>(target) * n + n);
-                }
+                // The same bounds again after a walk root labeling, but the ng
+                // ones are others and mostly higher: keep the higher of each.
+                auto take_row = [&](std::vector<double>& bounds, int32_t root) {
+                    const auto row = std::span(all_pairs).subspan(
+                        static_cast<size_t>(root) * static_cast<size_t>(n), static_cast<size_t>(n));
+                    for (size_t v = 0; v < row.size(); ++v) {
+                        bounds[v] = root_ng ? std::max(bounds[v], row[v]) : row[v];
+                    }
+                };
+                take_row(fwd_bounds, source);
+                take_row(bwd_bounds, target);
                 // Stage 5 and the bridge then see the bound from these f and b too.
                 preprocess::raise_edge_lower_bounds(edge_lb, problem_, fwd_bounds, bwd_bounds,
                                                     correction);

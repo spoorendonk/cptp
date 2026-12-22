@@ -47,6 +47,9 @@ Bounds & Preprocessing:
                                            their cheapest labels (min) or by row-0 load (default load)
   --labeling_2cycle true/false             2-cycle elimination in the preprocessing single-row
                                            labelings (default false; not the vector or in-tree RC ones)
+  --labeling_root walk|ng                  Labeling behind the root's bounds (default walk: the
+                                           one the options above set; ng: ng-paths under row 0,
+                                           which rows, join and 2cycle above leave as it is)
   --all_pairs_bounds true/false            All-pairs bounds for propagation + SPI
                                            (default false)
   --edge_elimination true/false            Edge elimination (default true, needs bounds)
