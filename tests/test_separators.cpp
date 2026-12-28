@@ -918,6 +918,115 @@ TEST_CASE("Multistar largest side leaves out nodes the support does not reach", 
     REQUIRE(with_largest.separate(ctx).size() == 1);
 }
 
+TEST_CASE("Multistar all_components cuts on components cut off from both ends (#238)",
+          "[multistar]") {
+    // Complete graph on depot 0 and customers 1..5, every demand 3, Q = 10.
+    // Support: the triangle 0-1-2 at 1/2, the edge {3, 4} at 1 cut off from
+    // it, and 5 unvisited. For target 2 the largest side connected to 2 is
+    // {1, 2}; with all_components it is {1, 2, 3, 4}, without 5.
+    constexpr int32_t kNodes = 6;
+    cptp::Problem prob;
+    std::vector<cptp::Edge> edges;
+    for (int32_t u = 0; u < kNodes; ++u) {
+        for (int32_t v = u + 1; v < kNodes; ++v) {
+            edges.push_back({u, v});
+        }
+    }
+    prob.build(kNodes, edges, std::vector<double>(edges.size(), 1.0),
+               {0.0, 5.0, 5.0, 5.0, 5.0, 5.0}, {0.0, 3.0, 3.0, 3.0, 3.0, 3.0}, 10.0, 0, 0);
+    const int32_t m = prob.num_edges();
+    const auto& graph = prob.graph();
+    const auto edge_between = [&](int32_t u, int32_t v) {
+        for (const auto e : graph.edges()) {
+            if (std::minmax(graph.edge_source(e), graph.edge_target(e)) == std::minmax(u, v)) {
+                return static_cast<int32_t>(e);
+            }
+        }
+        return int32_t{-1};
+    };
+    std::vector<double> x_values(m, 0.0);
+    x_values[edge_between(0, 1)] = 0.5;
+    x_values[edge_between(0, 2)] = 0.5;
+    x_values[edge_between(1, 2)] = 0.5;
+    x_values[edge_between(3, 4)] = 1.0;
+    const std::vector<double> y_values = {1.0, 1.0, 1.0, 1.0, 1.0, 0.0};
+    auto support = build_support(prob, x_values);
+
+    const auto today = cptp::largest_min_cut_sink_side(support.graph, support.capacity, 0, 2);
+    REQUIRE(today.on_sink_side == std::vector<bool>{false, true, true, false, false, false});
+    const auto wide = cptp::largest_min_cut_sink_side(support.graph, support.capacity, 0, 2, true);
+    REQUIRE(wide.on_sink_side == std::vector<bool>{false, true, true, true, true, false});
+    REQUIRE_THAT(wide.value, WithinAbs(today.value, 1e-12));
+
+    const cptp::sep::SeparationContext ctx{
+        .problem = prob,
+        .x_values = x_values,
+        .y_values = y_values,
+        .x_offset = 0,
+        .y_offset = m,
+        .tol = 1e-6,
+        .flow_tree = support.tree.get(),
+        .support_graph = &support.graph,
+        .support_capacity = &support.capacity,
+    };
+    // The cuts on S = {1, 2, 3, 4}: every demand is positive, so a cut has a
+    // y term for each node of its S.
+    const auto wide_cuts = [&](bool all_components) {
+        cptp::sep::MultistarSeparator multistar(cptp::sep::CapacityRows::kAll, true, false,
+                                                all_components);
+        auto cuts = multistar.separate(ctx);
+        std::erase_if(cuts, [&](const cptp::sep::Cut& cut) {
+            std::vector<int32_t> nodes;
+            for (const int32_t index : cut.indices) {
+                if (index >= m) {
+                    nodes.push_back(index - m);
+                }
+            }
+            std::ranges::sort(nodes);
+            return nodes != std::vector<int32_t>{1, 2, 3, 4};
+        });
+        return cuts;
+    };
+    REQUIRE(wide_cuts(false).empty());
+    const auto cuts = wide_cuts(true);
+    REQUIRE(cuts.size() == 1);
+    const auto& cut = cuts.front();
+    const auto excess = [&](const std::vector<double>& x, const std::vector<double>& y) {
+        double lhs = -cut.rhs;
+        for (size_t i = 0; i < cut.indices.size(); ++i) {
+            const int32_t index = cut.indices[i];
+            lhs += cut.values[i] * (index < m ? x[index] : y[index - m]);
+        }
+        return lhs;
+    };
+    // 4 nodes at 2 * 3 / 10, less the 1 on {0, 1} and {0, 2}.
+    REQUIRE_THAT(cut.violation, WithinAbs(1.4, 1e-9));
+    REQUIRE_THAT(excess(x_values, y_values), WithinAbs(1.4, 1e-9));
+
+    // Valid: no tour that fits violates it. A tour visits up to three
+    // customers, and one with a single customer uses its depot edge twice.
+    int32_t tours = 0;
+    std::vector<int32_t> order = {1, 2, 3, 4, 5};
+    do {
+        for (size_t visited = 1; visited <= 3; ++visited) {
+            std::vector<double> x(m, 0.0);
+            std::vector<double> y(kNodes, 0.0);
+            y[0] = 1.0;
+            int32_t last = 0;
+            for (size_t i = 0; i < visited; ++i) {
+                x[edge_between(last, order[i])] += 1.0;
+                y[order[i]] = 1.0;
+                last = order[i];
+            }
+            x[edge_between(last, 0)] += 1.0;
+            CAPTURE(order, visited);
+            REQUIRE(excess(x, y) <= 1e-9);
+            ++tours;
+        }
+    } while (std::ranges::next_permutation(order).found);
+    REQUIRE(tours == 3 * 120);
+}
+
 TEST_CASE("Comb separator finds the violated comb of the two-triangle point", "[comb]") {
     // Complete graph on depot 0 and customers 1..5. The classic point
     // (#218): triangles {0,1,2} and {3,4,5} at 1/2, teeth 0-3, 1-4, 2-5 at

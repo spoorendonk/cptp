@@ -19,15 +19,20 @@ namespace cptp::sep {
 /// kSideResidualTol count as none, so S may be a cut slightly above the
 /// minimum; the GLM is valid on any S without the depot, and its violation is
 /// computed from S. Each S is cut once. It needs the context's support graph
-/// and is skipped without it.
+/// and is skipped without it. With `all_components` that largest S also keeps
+/// the components cut off from both ends, but not the nodes without support
+/// edges (#238).
 ///
 /// With `edge_rows`, also the node row of each edge resource row
 /// (edge_node_rows, #250), after the capacity rows and as they are.
 class MultistarSeparator : public Separator {
 public:
     explicit MultistarSeparator(CapacityRows rows = CapacityRows::kAll, bool largest_side = false,
-                                bool edge_rows = false)
-        : rows_(rows), largest_side_(largest_side), edge_rows_(edge_rows) {}
+                                bool edge_rows = false, bool all_components = false)
+        : rows_(rows),
+          largest_side_(largest_side),
+          edge_rows_(edge_rows),
+          all_components_(all_components) {}
     [[nodiscard]] std::string name() const override { return "Multistar"; }
     std::vector<Cut> separate(const SeparationContext& ctx) override;
 
@@ -35,6 +40,7 @@ private:
     CapacityRows rows_;
     bool largest_side_;
     bool edge_rows_;
+    bool all_components_;
 };
 
 }  // namespace cptp::sep

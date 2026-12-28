@@ -12,6 +12,7 @@ bookkeeping, which are in the source.
 | [Rounded capacity](#rounded-capacity) | `enable_rci` | `true` | bool |
 | [Multistar / GLM](#multistar-glm) | `enable_multistar` | `true` | bool |
 | [Multistar on largest sides](#multistar-glm) | `multistar_largest_side` | `true` | bool |
+| [Cut-off components in largest sides](#multistar-glm) | `multistar_side_components` | `false` | bool |
 | [Rounded GLM](#rounded-glm) | `enable_rglm` | `false` | bool |
 | [Comb](#comb) | `enable_comb` | `false` | bool |
 | [Shortest-path inequalities](#shortest-path-inequalities) | `enable_spi` | `false` | bool |
@@ -119,6 +120,7 @@ $$ x(\delta(S)) \ge \frac{2}{Q'} \Big( \sum_{i \in S} d_i y_i + \sum_{e \in \del
 
 - The sides of $i$, each without $t$: the $i$-side of the depot–$i$ minimum cut in $T$.
 - With `multistar_largest_side` (on), also the largest $i$-side, connected to $i$, of any depot–$i$ cut that is minimum up to rounding.
+- With `multistar_side_components` (off) too, that largest side also takes in the components of the support graph without the depot or $i$; nodes without support edges stay out.
 
 ## Rounded GLM
 

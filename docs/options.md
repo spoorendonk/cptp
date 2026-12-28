@@ -129,6 +129,9 @@ Separation (per cut family):
                                            than in the drone benchmarks (docs/method.md)
   --multistar_largest_side true/false      Multistar also cuts on each target's largest
                                            depot-target min-cut side (default true)
+  --multistar_side_components true/false   That largest side also keeps the support's
+                                           components cut off from depot and target
+                                           (default false)
 
   SPI (requires --all_pairs_bounds true):
   --enable_spi true/false                  SPI (default false)

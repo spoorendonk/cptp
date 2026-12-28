@@ -799,6 +799,13 @@ TEST_CASE("GLM-type cuts on an s-t path discount positive terminal demand (#170)
         REQUIRE(cuts_per_sample(loaded, samples, largest) ==
                 cuts_per_sample(reference, samples, largest));
     }
+    SECTION("Multistar, largest side with every component") {
+        const cptp::sep::MultistarSeparator components(cptp::sep::CapacityRows::kAll, true, false,
+                                                       true);
+        validate_separator_on_path(loaded, feasible_paths, samples, components);
+        REQUIRE(cuts_per_sample(loaded, samples, components) ==
+                cuts_per_sample(reference, samples, components));
+    }
     SECTION("RGLM") {
         validate_separator_on_path(loaded, feasible_paths, samples, cptp::sep::RGLMSeparator{});
         REQUIRE(cuts_per_sample(loaded, samples, cptp::sep::RGLMSeparator{}) ==

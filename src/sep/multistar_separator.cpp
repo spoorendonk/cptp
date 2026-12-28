@@ -169,8 +169,8 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
         }
         cut_set(effective(smallest), !try_largest);
         if (try_largest) {
-            const auto largest =
-                largest_min_cut_sink_side(*ctx.support_graph, *ctx.support_capacity, depot, target);
+            const auto largest = largest_min_cut_sink_side(
+                *ctx.support_graph, *ctx.support_capacity, depot, target, all_components_);
             cut_set(effective(largest.on_sink_side), false);
         }
     }

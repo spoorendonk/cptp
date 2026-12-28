@@ -785,13 +785,16 @@ TEST_CASE("Multicap: multistar_largest_side keeps every row's optimum", "[multic
         double objective;
     };
     for (const auto& c : {Case{1, -29.0}, Case{2, -20.0}, Case{3, -18.0}}) {
-        for (const char* largest : {"true", "false"}) {
-            INFO("m = " << c.rows << ", multistar_largest_side = " << largest);
+        for (const auto& [largest, components] :
+             {std::pair{"true", "false"}, std::pair{"true", "true"}, std::pair{"false", "false"}}) {
+            INFO("m = " << c.rows << ", multistar_largest_side = " << largest
+                        << ", multistar_side_components = " << components);
             cptp::Model model;
             fill_model(model, c.rows);
             model.set_depot(0);
             auto options = kQuiet;
             options.emplace_back("multistar_largest_side", largest);
+            options.emplace_back("multistar_side_components", components);
             const auto result = model.solve(options);
             REQUIRE(result.is_optimal());
             REQUIRE_THAT(result.objective, WithinAbs(c.objective, 1e-6));
@@ -882,6 +885,8 @@ TEST_CASE("Multicap: GLM-type cuts keep a tour using a depot edge twice (#170)",
             cptp::sep::MultistarSeparator multistar(rows, largest);
             REQUIRE(cuts_at(prob, multistar, tour, y).empty());
         }
+        cptp::sep::MultistarSeparator components(rows, true, false, true);
+        REQUIRE(cuts_at(prob, components, tour, y).empty());
         for (const bool surrogate : {false, true}) {
             INFO("rows " << static_cast<int>(rows) << ", surrogate " << surrogate);
             cptp::sep::RGLMSeparator rglm(rows, surrogate);
@@ -892,6 +897,7 @@ TEST_CASE("Multicap: GLM-type cuts keep a tour using a depot edge twice (#170)",
     for (const auto& extra : std::vector<std::pair<std::string, std::string>>{
              {"multistar_largest_side", "false"},
              {"multistar_largest_side", "true"},
+             {"multistar_side_components", "true"},
              {"enable_rglm", "true"},
              {"capacity_cut_surrogate", "true"},
          }) {
@@ -946,13 +952,17 @@ TEST_CASE("GLM-type cuts discount the depot's demand on a full triangle (#170)",
     }
     REQUIRE(cuts_at(full, rglm, half, y_half).empty());
 
-    cptp::Model model;
-    model.set_problem(fits);
-    auto options = kQuiet;
-    options.emplace_back("multistar_largest_side", "true");
-    const auto result = model.solve(options);
-    REQUIRE(result.is_optimal());
-    REQUIRE_THAT(result.objective, WithinAbs(-17.0, 1e-6));
+    for (const char* components : {"false", "true"}) {
+        INFO("multistar_side_components = " << components);
+        cptp::Model model;
+        model.set_problem(fits);
+        auto options = kQuiet;
+        options.emplace_back("multistar_largest_side", "true");
+        options.emplace_back("multistar_side_components", components);
+        const auto result = model.solve(options);
+        REQUIRE(result.is_optimal());
+        REQUIRE_THAT(result.objective, WithinAbs(-17.0, 1e-6));
+    }
 }
 
 TEST_CASE("Multicap: most_violated keeps the most violated row's multistar", "[multicap][glm]") {

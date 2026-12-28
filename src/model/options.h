@@ -110,6 +110,11 @@ struct CutFamilyFlags {
     // side, not only the Gomory-Hu tree's smallest (#168). On since #167's
     // measurement: solves took about 6% less time.
     bool multistar_largest_side = true;
+    // With multistar_largest_side, that side also keeps the support components
+    // cut off from both the depot and the target (#238). It gave better root
+    // bounds and fewer nodes on most of 15 small instances, with denser cuts.
+    // Not timed yet, so off.
+    bool multistar_side_components = false;
 
     /// Parse `value` into the switch `key` names and return true, or return
     /// false when `key` names none. Throws as parse_bool_option does.
@@ -137,7 +142,7 @@ struct CutFamilyFlags {
 private:
     using Flag = bool CutFamilyFlags::*;
     using Entry = std::pair<std::string_view, Flag>;
-    static std::array<Entry, 11> flags() {
+    static std::array<Entry, 12> flags() {
         return std::to_array<Entry>({
             {"enable_sec", &CutFamilyFlags::enable_sec},
             {"enable_rci", &CutFamilyFlags::enable_rci},
@@ -150,6 +155,7 @@ private:
             {"capacity_cut_surrogate", &CutFamilyFlags::capacity_cut_surrogate},
             {"capacity_cut_edge_rows", &CutFamilyFlags::capacity_cut_edge_rows},
             {"multistar_largest_side", &CutFamilyFlags::multistar_largest_side},
+            {"multistar_side_components", &CutFamilyFlags::multistar_side_components},
         });
     }
 };

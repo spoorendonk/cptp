@@ -1185,7 +1185,7 @@ SolveResult Model::solve(const SolverOptions& options) {
     if (cut_flags.enable_multistar) {
         bridge.add_separator(std::make_unique<sep::MultistarSeparator>(
             sep::parse_capacity_rows(capacity_cut_rows), cut_flags.multistar_largest_side,
-            cut_flags.capacity_cut_edge_rows));
+            cut_flags.capacity_cut_edge_rows, cut_flags.multistar_side_components));
     }
     if (cut_flags.enable_rglm) {
         bridge.add_separator(std::make_unique<sep::RGLMSeparator>(

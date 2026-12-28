@@ -198,7 +198,9 @@ inline constexpr double kSideResidualTol = 1e-7;
 /// cut's sink side is a subset of that set (#168). Only the part connected to
 /// `t` within it is kept: nodes without arcs (an unvisited customer) or
 /// components cut off from both ends would add nothing to the cut value but
-/// would make every target's side differ from its Gomory-Hu one.
+/// would make every target's side differ from its Gomory-Hu one. With
+/// `all_components` those components stay in, and only the nodes without arcs
+/// are left out (#238).
 ///
 /// The side's own cut may exceed the minimum, by at most kSideResidualTol per
 /// arc between the two sides and direction. So a caller must not take the
@@ -213,13 +215,23 @@ struct LargestSinkSide {
 };
 
 inline LargestSinkSide largest_min_cut_sink_side(const digraph& g, const std::vector<double>& cap,
-                                                 int32_t s, int32_t t) {
+                                                 int32_t s, int32_t t,
+                                                 bool all_components = false) {
     dinitz alg(g, cap, s, t);
     alg.run();
     const std::vector<bool> source_side = alg.source_side(kSideResidualTol);
     std::vector<bool> sink_side(g.num_nodes(), false);
-    std::vector<int32_t> stack = {t};
     sink_side[t] = true;
+    if (all_components) {
+        for (int32_t v = 0; v < g.num_nodes(); ++v) {
+            if (!source_side[v] &&
+                std::ranges::any_of(g.out_arcs(v), [&](int32_t a) { return cap[a] > 0.0; })) {
+                sink_side[v] = true;
+            }
+        }
+        return {alg.flow_value(), std::move(sink_side)};
+    }
+    std::vector<int32_t> stack = {t};
     while (!stack.empty()) {
         const int32_t v = stack.back();
         stack.pop_back();
