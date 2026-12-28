@@ -287,8 +287,9 @@ TEST_CASE("Heuristic pool local search starts nothing past its deadline (#143)",
 }
 
 // A complete graph on n nodes with every customer worth taking: a local search
-// from a one-customer tour takes at most one in per iteration, and runs for
-// minutes before it has them all.
+// from a one-customer tour takes at most one in per iteration, with many
+// reordering moves between, and runs far longer than the test's deadline
+// before it has them all.
 static cptp::Problem make_slow_local_search_problem(int32_t n) {
     std::vector<double> x(static_cast<size_t>(n));
     std::vector<double> y(static_cast<size_t>(n));
@@ -333,7 +334,7 @@ TEST_CASE("Heuristic local search stops at a deadline passing during the call (#
     }
 
     // One a little ahead ends the call within a row of a scan past it, long
-    // before the kNodes - 2 iterations that take every customer in.
+    // before every customer is in.
     std::vector<int32_t> tour = seed;
     std::vector<bool> in_tour;
     hd::Residual remaining_cap;
@@ -344,7 +345,7 @@ TEST_CASE("Heuristic local search stops at a deadline passing during the call (#
     const int iterations =
         hd::local_search(prob, tour, in_tour, remaining_cap, {}, 1'000'000, start + kAhead);
     const double elapsed = std::chrono::duration<double>(steady_clock::now() - start).count();
-    CHECK(iterations < kNodes - 2);
+    CHECK(iterations < 1'000'000);
     CHECK(static_cast<int32_t>(tour.size()) < kNodes + 1);
     REQUIRE(elapsed < 2.0);
 
@@ -355,7 +356,14 @@ TEST_CASE("Heuristic local search stops at a deadline passing during the call (#
     REQUIRE(hd::init_seed_state(prob, tour, check_in_tour, check_cap));
     CHECK(in_tour == check_in_tour);
     CHECK_THAT(remaining_cap[0], WithinAbs(check_cap[0], 1e-9));
-    CHECK(hd::tour_objective(prob, tour) <= before + 1e-9);
+    const double stopped = hd::tour_objective(prob, tour);
+    CHECK(stopped <= before + 1e-9);
+
+    // The deadline ended it, not a local optimum: one more iteration with no
+    // deadline still improves the tour.
+    CHECK(hd::local_search(prob, tour, in_tour, remaining_cap, {}, 1,
+                           steady_clock::time_point::max()) == 1);
+    CHECK(hd::tour_objective(prob, tour) < stopped);
 }
 
 TEST_CASE("Heuristic conversion throws on invalid route", "[heuristic][validation]") {

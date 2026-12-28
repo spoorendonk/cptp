@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/edge_index.h"
 #include "core/static_graph.h"
 
 #include <cstdint>
@@ -65,6 +66,12 @@ public:
 
     // --- Accessors ---
     [[nodiscard]] const Graph& graph() const { return graph_; }
+    /// The edge between u and v, or -1 if there is none, in O(1) (EdgeIndex).
+    /// When edge_active is non-empty, inactive edges are left out.
+    [[nodiscard]] int32_t find_edge(int32_t u, int32_t v,
+                                    const std::vector<bool>& edge_active = {}) const {
+        return edge_index_.find(graph_, u, v, edge_active);
+    }
     [[nodiscard]] int32_t num_nodes() const { return num_nodes_; }
     [[nodiscard]] int32_t num_edges() const { return num_edges_; }
     [[nodiscard]] int32_t source() const { return source_; }
@@ -109,6 +116,7 @@ public:
 
 private:
     Graph graph_;
+    EdgeIndex edge_index_;  // of graph_
     int32_t num_nodes_ = 0;
     int32_t num_edges_ = 0;
     int32_t source_ = 0;

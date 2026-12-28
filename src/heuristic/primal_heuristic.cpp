@@ -154,9 +154,9 @@ bool add_best_ranked(const Problem& prob, std::vector<int32_t>& tour, std::vecto
                      const std::vector<bool>& edge_active) {
     const int32_t n = prob.num_nodes();
     const auto& g = prob.graph();
-    // Edge lookups are linear in the degree, and this scans every customer at
-    // every position: each tour edge is looked up once, and each customer's
-    // edges once, into edge_to (indexed by the other endpoint).
+    // This scans every customer at every position: each tour edge is looked up
+    // once, and each customer's edges are read once, into edge_to (indexed by
+    // the other endpoint).
     auto usable_cost = [&](int32_t e) {
         return (e >= 0 && (edge_active.empty() || edge_active[e]))
                    ? prob.edge_cost(e)
@@ -164,7 +164,7 @@ bool add_best_ranked(const Problem& prob, std::vector<int32_t>& tour, std::vecto
     };
     std::vector<int32_t> tour_edge(tour.size(), -1);  // [pos]: edge {tour[pos-1], tour[pos]}
     for (size_t pos = 1; pos < tour.size(); ++pos) {
-        tour_edge[pos] = find_edge(g, tour[pos - 1], tour[pos]);
+        tour_edge[pos] = prob.find_edge(tour[pos - 1], tour[pos]);
     }
     std::vector<int32_t> edge_to(static_cast<size_t>(n), -1);
     int32_t best_c = -1;
@@ -246,9 +246,8 @@ int local_search(const Problem& prob, std::vector<int32_t>& tour, std::vector<bo
     const int32_t n = prob.num_nodes();
     // The deadline is checked before every iteration and at every row of a
     // scan (each row is O(n) edge lookups), not only between calls (#262):
-    // one iteration on a large complete graph takes seconds. Once it has
-    // passed, every scan ends at once and no move is taken. Without one the
-    // search is the one before.
+    // one iteration is O(n^2) lookups. Once it has passed, every scan ends at
+    // once and no move is taken. Without one the search is the one before.
     const bool has_deadline = deadline != std::chrono::steady_clock::time_point::max();
     bool out_of_time = false;
     auto past_deadline = [&] {
@@ -933,11 +932,10 @@ bool route_keeps_rows(const Problem& prob, std::span<const int32_t> tour) {
     }
     // The columns validate_tour_or_throw builds, judged by the same
     // Problem::satisfies_edge_rows: the two cannot disagree (#244).
-    const auto& g = prob.graph();
     std::vector<double> x_values(static_cast<size_t>(prob.num_edges()), 0.0);
     std::vector<double> y_values(static_cast<size_t>(prob.num_nodes()), 0.0);
     for (size_t i = 0; i + 1 < tour.size(); ++i) {
-        x_values[static_cast<size_t>(find_edge(g, tour[i], tour[i + 1]))] += 1.0;
+        x_values[static_cast<size_t>(prob.find_edge(tour[i], tour[i + 1]))] += 1.0;
     }
     for (const int32_t v : tour) {
         y_values[static_cast<size_t>(v)] = 1.0;
@@ -946,7 +944,6 @@ bool route_keeps_rows(const Problem& prob, std::span<const int32_t> tour) {
 }
 
 void validate_tour_or_throw(const Problem& prob, std::span<const int32_t> tour) {
-    const auto& g = prob.graph();
     const int32_t m = prob.num_edges();
     const int32_t n = prob.num_nodes();
     const int32_t source = prob.source();
@@ -980,7 +977,7 @@ void validate_tour_or_throw(const Problem& prob, std::span<const int32_t> tour) 
 
     std::vector<double> x_values(static_cast<size_t>(m), 0.0);
     for (size_t i = 0; i + 1 < tour.size(); ++i) {
-        const int32_t e = find_edge(g, tour[i], tour[i + 1]);
+        const int32_t e = prob.find_edge(tour[i], tour[i + 1]);
         if (e < 0) {
             throw std::runtime_error("Heuristic produced invalid route: missing edge in graph");
         }
@@ -1022,7 +1019,6 @@ void validate_tour_or_throw(const Problem& prob, std::span<const int32_t> tour) 
 }
 
 std::vector<double> tour_to_solution(const Problem& prob, const std::vector<int32_t>& tour) {
-    const auto& g = prob.graph();
     const int32_t m = prob.num_edges();
     const int32_t n = prob.num_nodes();
     const int32_t source = prob.source();
@@ -1040,7 +1036,7 @@ std::vector<double> tour_to_solution(const Problem& prob, const std::vector<int3
             sol[m + tour[i]] = 1.0;
         }
         for (size_t i = 0; i + 1 < tour.size(); ++i) {
-            int32_t e = find_edge(g, tour[i], tour[i + 1]);
+            int32_t e = prob.find_edge(tour[i], tour[i + 1]);
             if (e >= 0) {
                 sol[e] += 1.0;
             }

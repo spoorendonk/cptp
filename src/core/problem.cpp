@@ -108,6 +108,7 @@ void Problem::build(int32_t num_nodes, std::span<const Edge> edges, std::vector<
     target_ = target;
     capacities_ = std::move(capacities);
     graph_ = static_graph(num_nodes, graph_edges);
+    edge_index_ = EdgeIndex(graph_);
     edge_costs_ = std::move(edge_costs);
     num_edges_ = static_cast<int32_t>(edges.size());
     profits_ = std::move(profits);

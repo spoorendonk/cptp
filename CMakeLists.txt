@@ -198,6 +198,7 @@ if(CPTP_BUILD_TESTS)
     # Extended unit tests (kept separate to control runtime impact).
     add_executable(cptp_tests_extra
         tests/test_cut_cleanup.cpp
+        tests/test_edge_index.cpp
         tests/test_max_flow.cpp
         tests/test_oracle.cpp
         tests/test_separators.cpp

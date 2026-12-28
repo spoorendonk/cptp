@@ -2280,11 +2280,11 @@ TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left
     REQUIRE(share_of_time_left(now, now - milliseconds(10), 0.5) == now - milliseconds(10));
     REQUIRE(share_of_time_left(now, now, 0.5) == now);
 
-    // On make_survey_like_n200 the local search's 12 starts take far longer
-    // than the limit; the labeling's tiny pop budget ends it at once. The
-    // local search then stops at half the limit, before its last start, and
-    // HiGHS starts with most of the other half; it started at the limit, with
-    // 0.1 s, when the local search had all of it.
+    // On make_survey_like_n200 the local search's 100000 starts take far
+    // longer than the limit; the labeling's tiny pop budget ends it at once.
+    // The local search then stops at half the limit, before its last start,
+    // and HiGHS starts with most of the other half; it started at the limit,
+    // with 0.1 s, when the local search had all of it.
     constexpr double kLimit = 4.0;
     cptp::Model model;
     model.set_problem(make_survey_like_n200());
@@ -2297,6 +2297,7 @@ TEST_CASE("Multicap: the warm-start local search leaves HiGHS half the time left
         (void)model.solve({{"time_limit", std::to_string(kLimit)},
                            {"output_flag", "true"},
                            {"threads", "1"},
+                           {"preproc_fast_restarts", "100000"},
                            {"labeling_max_queue_pops", "1000"}});
     }
     const std::string text = log.str();
@@ -2326,14 +2327,14 @@ TEST_CASE("Multicap: an LP-guided heuristic call stops at the solve's deadline (
     const auto m = static_cast<size_t>(prob.num_edges());
     const auto n = static_cast<size_t>(prob.num_nodes());
     // Every edge and node above the LP-threshold and RINS thresholds: their
-    // reduced graphs are the whole graph, and the 32 restarts take about 30 s
-    // with no deadline.
+    // reduced graphs are the whole graph, and the 3200 restarts take far
+    // longer than the bound below with no deadline.
     const std::vector<double> x_lp(m, 0.3);
     const std::vector<double> y_lp(n, 0.6);
     const std::vector<double> incumbent;
     auto run = [&](steady_clock::time_point deadline) {
-        return cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, incumbent, 0.0, 0, 32, 7, 0.1,
-                                                    0.5, 0.1, 0.3, 1, deadline);
+        return cptp::heuristic::lp_guided_heuristic(prob, x_lp, y_lp, incumbent, 0.0, 0, 3200, 7,
+                                                    0.1, 0.5, 0.1, 0.3, 1, deadline);
     };
 
     // A deadline that has passed starts no restart, with no budget set.
@@ -2353,11 +2354,11 @@ TEST_CASE("Multicap: the in-tree LP-guided heuristic keeps to time_limit (#260)"
           "[multicap][heuristic][model]") {
     // HiGHS checks its limit only between its own steps, so the solve ended
     // as far past it as a heuristic call ran: 38 s on a survey n200 instance.
-    // Here 100000 restarts make one call far longer than the limit (30 s,
-    // ending the solve at 33 s, when it had no deadline), run at the first
-    // node: two threads, since one worker queries user solutions only every
-    // 10000 nodes. One root cut round starts it at about 0.3 s, not 2.7 s,
-    // so a loaded ctest -j still reaches it within the limit.
+    // Here 1000000 restarts make one call far longer than the limit when it
+    // has no deadline, run at the first node: two threads, since one worker
+    // queries user solutions only every 10000 nodes. One root cut round
+    // starts it at about 0.3 s, not 2.7 s, so a loaded ctest -j still
+    // reaches it within the limit.
     constexpr double kLimit = 4.0;
     cptp::Model model;
     model.set_problem(cptp::io::load("benchmarks/instances/roberti/E-n76-k10_a.vrp"));
@@ -2372,7 +2373,7 @@ TEST_CASE("Multicap: the in-tree LP-guided heuristic keeps to time_limit (#260)"
                            {"threads", "2"},
                            {"root_sepa_rounds", "1"},
                            {"heu_lpg_node_interval", "1"},
-                           {"heu_lpg_deterministic_restarts", "100000"}});
+                           {"heu_lpg_deterministic_restarts", "1000000"}});
     }
     const std::string text = log.str();
     INFO(text);

@@ -106,24 +106,9 @@ private:
     std::vector<double> rem_;
 };
 
-/// Find edge index between u and v, or -1 if not found.
-/// When edge_active is non-empty, inactive edges return -1.
-inline int32_t find_edge(const Graph& g, int32_t u, int32_t v,
-                         const std::vector<bool>& edge_active = {}) {
-    for (int32_t e : g.incident_edges(u)) {
-        if (!edge_active.empty() && !edge_active[e]) {
-            continue;
-        }
-        if (g.other_endpoint(e, u) == v) {
-            return e;
-        }
-    }
-    return -1;
-}
-
 inline double edge_cost(const Problem& prob, int32_t u, int32_t v,
                         const std::vector<bool>& edge_active = {}) {
-    int32_t e = find_edge(prob.graph(), u, v, edge_active);
+    int32_t e = prob.find_edge(u, v, edge_active);
     return (e >= 0) ? prob.edge_cost(e) : std::numeric_limits<double>::max();
 }
 
@@ -173,7 +158,7 @@ public:
     /// Stages the edge between u and v as taken out (sign -1) or put in (+1);
     /// no change when there is no edge between them.
     void stage_edge(int32_t u, int32_t v, double sign) {
-        stage_edge_id(find_edge(prob_->graph(), u, v), sign);
+        stage_edge_id(prob_->find_edge(u, v), sign);
     }
 
     /// Stages edge e as taken out (sign -1) or put in (+1); no change for -1.
