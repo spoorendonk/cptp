@@ -15,8 +15,11 @@ namespace cptp::sep {
 /// (#168): one depot-to-target max-flow on the support graph per target, S
 /// being the nodes the residual does not reach from the depot that are
 /// connected to the target within that set (so unvisited customers and
-/// components cut off from both ends stay out). Each S is cut once. It needs
-/// the context's support graph and is skipped without it.
+/// components cut off from both ends stay out). Residuals up to
+/// kSideResidualTol count as none, so S may be a cut slightly above the
+/// minimum; the GLM is valid on any S without the depot, and its violation is
+/// computed from S. Each S is cut once. It needs the context's support graph
+/// and is skipped without it.
 ///
 /// With `edge_rows`, also the node row of each edge resource row
 /// (edge_node_rows, #250), after the capacity rows and as they are.

@@ -847,6 +847,46 @@ TEST_CASE("Multistar largest_side cuts on the largest tied min-cut side", "[mult
     REQUIRE(with_largest.separate(ctx).empty());
 }
 
+namespace {
+
+/// The largest side for target 2 on depot 0 and customers 1 and 2, with
+/// x = 0.5 on {0, 2} and {1, 2} and 0.5 + excess on {0, 1}: the cut around
+/// {2} is 1, the one around {1, 2} is 1 + excess.
+cptp::LargestSinkSide largest_side_with_excess(double excess) {
+    cptp::digraph_builder builder(3);
+    const auto add_edge = [&](int32_t u, int32_t v, double x) {
+        builder.add_arc(u, v, x);
+        builder.add_arc(v, u, x);
+    };
+    add_edge(0, 1, 0.5 + excess);
+    add_edge(0, 2, 0.5);
+    add_edge(1, 2, 0.5);
+    const auto [graph, capacity] = builder.build();
+    return cptp::largest_min_cut_sink_side(graph, capacity, 0, 2);
+}
+
+}  // namespace
+
+TEST_CASE("Largest min-cut side takes cuts that differ by rounding as tied (#238)", "[multistar]") {
+    for (const double excess : {1e-10, 1e-9}) {
+        INFO("excess " << excess);
+        const auto largest = largest_side_with_excess(excess);
+        CHECK(largest.on_sink_side == std::vector<bool>{false, true, true});
+        // The value stays the minimum cut's, not the side's.
+        CHECK_THAT(largest.value, WithinAbs(1.0, 1e-12));
+    }
+}
+
+TEST_CASE("Largest min-cut side keeps to the minimum cut past the tolerance (#238)",
+          "[multistar]") {
+    for (const double excess : {1e-6, 1e-3}) {
+        INFO("excess " << excess);
+        const auto largest = largest_side_with_excess(excess);
+        CHECK(largest.on_sink_side == std::vector<bool>{false, false, true});
+        CHECK_THAT(largest.value, WithinAbs(1.0, 1e-12));
+    }
+}
+
 TEST_CASE("Multistar largest side leaves out nodes the support does not reach", "[multistar]") {
     // As above plus customer 3, unvisited (x = 0 on its edges, y_3 = 0). The
     // depot's residual does not reach 3 either, but 3 is not connected to the

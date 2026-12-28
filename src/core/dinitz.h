@@ -41,6 +41,34 @@ public:
     /// Returns true if v is on the source side of the min-cut.
     [[nodiscard]] bool on_source_side(int32_t v) const { return level_[v] >= 0; }
 
+    /// After run(): per node, whether the source reaches it over residuals
+    /// above `tol`. With a `tol` above run()'s own 1e-12 this is a subset of
+    /// on_source_side(), so the target is never in it.
+    [[nodiscard]] std::vector<bool> source_side(double tol) const {
+        std::vector<bool> reached(g_.num_nodes(), false);
+        std::vector<int32_t> stack = {source_};
+        reached[source_] = true;
+        while (!stack.empty()) {
+            const int32_t v = stack.back();
+            stack.pop_back();
+            for (const int32_t a : g_.out_arcs(v)) {
+                const int32_t w = g_.arc_target(a);
+                if (!reached[w] && residual(a) > tol) {
+                    reached[w] = true;
+                    stack.push_back(w);
+                }
+            }
+            for (const int32_t a : g_.in_arcs(v)) {
+                const int32_t w = g_.arc_source(a);
+                if (!reached[w] && flow_[a] > tol) {
+                    reached[w] = true;
+                    stack.push_back(w);
+                }
+            }
+        }
+        return reached;
+    }
+
 private:
     bool bfs() {
         std::ranges::fill(level_, -1);
@@ -155,15 +183,32 @@ private:
     double flow_value_ = 0.0;
 };
 
-/// The largest sink side of a minimum s-t cut: after a max-flow from `s` to
-/// `t`, the nodes the residual graph does not reach from `s`. Every minimum
-/// s-t cut's sink side is a subset of it (#168). Only the part connected to
-/// `t` within that set is kept: nodes without arcs (an unvisited customer) or
+/// An arc whose residual is at most this counts as saturated when
+/// largest_min_cut_sink_side reads its side, so cuts that tie but for the
+/// rounding of the LP solution count as tied (#238). It is well above that
+/// rounding, taken to be about 1e-9 at most, and below 1e-6, which every arc
+/// of the support graph exceeds, so an arc without flow never counts as
+/// saturated. And it is far below the violation that makes a cut worth adding
+/// (`separation_tol`, 0.1 by default).
+inline constexpr double kSideResidualTol = 1e-7;
+
+/// The largest sink side of a minimum s-t cut, ties read within
+/// kSideResidualTol: after a max-flow from `s` to `t`, the nodes the residual
+/// graph does not reach from `s` over residuals above it. Every minimum s-t
+/// cut's sink side is a subset of that set (#168). Only the part connected to
+/// `t` within it is kept: nodes without arcs (an unvisited customer) or
 /// components cut off from both ends would add nothing to the cut value but
-/// would make every target's side differ from its Gomory-Hu one. Returns the
-/// cut value and, per node, whether it is on that side.
+/// would make every target's side differ from its Gomory-Hu one.
+///
+/// The side's own cut may exceed the minimum, by at most kSideResidualTol per
+/// arc between the two sides and direction. So a caller must not take the
+/// side for an exact minimum cut, nor `value` for its cut value: multistar,
+/// the only one, computes a cut's coefficients and violation from the node
+/// set, and its cuts are valid on any set without the depot.
 struct LargestSinkSide {
+    /// The max-flow, which is the minimum cut's value.
     double value;
+    /// Per node, whether it is on the side.
     std::vector<bool> on_sink_side;
 };
 
@@ -171,8 +216,8 @@ inline LargestSinkSide largest_min_cut_sink_side(const digraph& g, const std::ve
                                                  int32_t s, int32_t t) {
     dinitz alg(g, cap, s, t);
     alg.run();
-    const int32_t n = g.num_nodes();
-    std::vector<bool> sink_side(n, false);
+    const std::vector<bool> source_side = alg.source_side(kSideResidualTol);
+    std::vector<bool> sink_side(g.num_nodes(), false);
     std::vector<int32_t> stack = {t};
     sink_side[t] = true;
     while (!stack.empty()) {
@@ -180,7 +225,7 @@ inline LargestSinkSide largest_min_cut_sink_side(const digraph& g, const std::ve
         stack.pop_back();
         for (const int32_t a : g.out_arcs(v)) {
             const int32_t w = g.arc_target(a);
-            if (!sink_side[w] && cap[a] > 0.0 && !alg.on_source_side(w)) {
+            if (!sink_side[w] && cap[a] > 0.0 && !source_side[w]) {
                 sink_side[w] = true;
                 stack.push_back(w);
             }

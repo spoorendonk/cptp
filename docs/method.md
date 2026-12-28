@@ -118,7 +118,7 @@ $$ x(\delta(S)) \ge \frac{2}{Q'} \Big( \sum_{i \in S} d_i y_i + \sum_{e \in \del
 ```
 
 - The sides of $i$, each without $t$: the $i$-side of the depot–$i$ minimum cut in $T$.
-- With `multistar_largest_side` (on), also the largest $i$-side, connected to $i$, of any depot–$i$ minimum cut.
+- With `multistar_largest_side` (on), also the largest $i$-side, connected to $i$, of any depot–$i$ cut that is minimum up to rounding.
 
 ## Rounded GLM
 
