@@ -88,6 +88,16 @@ struct Point {
     double z;  // 0 with two coordinates
 };
 
+/// v * v, rounded to a double before it is added to anything. In a plain
+/// (xd * xd) + (yd * yd) the compiler may fuse a product with the sum, which
+/// skips its rounding and can move a distance off an exact half or integer:
+/// 14.5 then gives 14, not 15 (F-n135-k7_a, vertices 14 and 29 from 0). The
+/// volatile stops that; GCC ignores #pragma STDC FP_CONTRACT OFF.
+double square(double v) {
+    const volatile double product = v * v;
+    return product;
+}
+
 /// The distance from a to b, as the specification computes it: a double
 /// that is an integer, or not finite where it overflows.
 double distance_between(CoordDistance distance, const Point& a, const Point& b) {
@@ -96,9 +106,9 @@ double distance_between(CoordDistance distance, const Point& a, const Point& b) 
     const double zd = a.z - b.z;
     switch (distance) {
         case CoordDistance::Euc2d:
-            return nint(std::sqrt((xd * xd) + (yd * yd)));
+            return nint(std::sqrt(square(xd) + square(yd)));
         case CoordDistance::Euc3d:
-            return nint(std::sqrt((xd * xd) + (yd * yd) + (zd * zd)));
+            return nint(std::sqrt(square(xd) + square(yd) + square(zd)));
         case CoordDistance::Man2d:
             return nint(std::abs(xd) + std::abs(yd));
         case CoordDistance::Man3d:
@@ -121,12 +131,12 @@ double distance_between(CoordDistance distance, const Point& a, const Point& b) 
                               1.0);
         }
         case CoordDistance::Att: {
-            const double rij = std::sqrt(((xd * xd) + (yd * yd)) / 10.0);
+            const double rij = std::sqrt((square(xd) + square(yd)) / 10.0);
             const double tij = nint(rij);
             return tij < rij ? tij + 1.0 : tij;
         }
         case CoordDistance::Ceil2d:
-            return std::ceil(std::sqrt((xd * xd) + (yd * yd)));
+            return std::ceil(std::sqrt(square(xd) + square(yd)));
     }
     std::unreachable();
 }

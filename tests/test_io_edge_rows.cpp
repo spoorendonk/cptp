@@ -362,6 +362,16 @@ TEST_CASE("TSPLIB coordinates give the distances of TSPLIB 95", "[io]") {
     REQUIRE(geo("0 0", "60 90") == 10020);
 }
 
+TEST_CASE("TSPLIB coordinates: an exact half rounds up, its products not fused", "[io]") {
+    // Vertices 14 and 29 (0-based) of F-n135-k7_a: 11.6^2 + 8.7^2 = 14.5^2. The
+    // mirror image swaps dx and dy, as a compiler may fuse either product.
+    CHECK(type_costs("EUC_2D", "1 26 20\n2 14.4 11.3\n") == std::vector<double>{15});
+    CHECK(type_costs("EUC_2D", "1 20 26\n2 11.3 14.4\n") == std::vector<double>{15});
+    // 0.2^2 + 0.5^2 + 1.4^2 = 1.5^2 and 3.8^2 + 5^2 + 4.1^2 = 7.5^2.
+    CHECK(type_costs("EUC_3D", "1 0 0 0\n2 0.2 0.5 1.4\n") == std::vector<double>{2});
+    CHECK(type_costs("EUC_3D", "1 0 0 0\n2 3.8 5 4.1\n") == std::vector<double>{8});
+}
+
 TEST_CASE("TSPLIB coordinates: other types and coordinate counts are refused", "[io]") {
     const std::string tail = "DIMENSION : 4\n" + kCap + kCoords + "EOF\n";
     for (const std::string type : {"EXPLICIT", "XRAY1", "XRAY2", "SPECIAL", "euc_2d", "EUC2D"}) {
