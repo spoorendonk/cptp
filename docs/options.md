@@ -48,8 +48,13 @@ Bounds & Preprocessing:
   --labeling_2cycle true/false             2-cycle elimination in the preprocessing single-row
                                            labelings (default false; not the vector or in-tree RC ones)
   --labeling_root walk|ng                  Labeling behind the root's bounds (default walk: the
-                                           one the options above set; ng: ng-paths under row 0,
+                                           one the options above set; ng: ng-paths,
                                            which rows, join and 2cycle above leave as it is)
+  --labeling_root_rows first|capacity|edge|both|surrogate
+                                           Rows those ng-paths carry (default first: capacity
+                                           row 0; capacity, edge: the tightest capacity or edge
+                                           row; both: one of each; surrogate: all rows, each
+                                           times 1/limit; row 0 where there is no such row)
   --all_pairs_bounds true/false            All-pairs bounds for propagation + SPI
                                            (default false)
   --edge_elimination true/false            Edge elimination (default true, needs bounds)

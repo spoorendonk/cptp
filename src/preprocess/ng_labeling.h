@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -21,13 +22,52 @@ bool parse_ng_option(std::string_view option, std::string_view value);
 /// Ng-set entries by edge cost in NgLabeling.
 inline constexpr int32_t kNgNeighbors = 8;
 
-/// An ng-path labeling's bounds under capacity row 0 (NgLabeling), as
-/// labeling_from and edge_lower_bounds give them.
+/// The rows an NgLabeling carries as its main resources (#253), the values of
+/// `labeling_root_rows`.
+enum class NgRows {
+    kFirst,      ///< "first": capacity row 0
+    kCapacity,   ///< "capacity": the tightest capacity row
+    kEdge,       ///< "edge": the tightest edge resource row
+    kBoth,       ///< "both": the tightest of each, as two main resources
+    kSurrogate,  ///< "surrogate": the sum of all rows, each times 1 / limit
+};
+
+/// Throws std::invalid_argument for any other value.
+NgRows parse_ng_rows(std::string_view value);
+
+/// The value parse_ng_rows takes for it.
+std::string ng_rows_name(NgRows rows);
+
+/// The rows a choice comes to on a problem, by index.
+struct NgCarriedRows {
+    std::vector<int32_t> capacity;
+    std::vector<int32_t> edge;
+};
+
+/// The tightest row of a kind is the one that lets a route visit the fewest
+/// customers when each counts with a node weight alone: the terminals' weights
+/// are taken off the limit, and customers are counted in ascending weight
+/// until the rest is used up. The weight is the demand in a capacity row and
+/// sep::edge_node_weights in an edge row. Ties go to the smaller limit / total
+/// weight, then to the lower index. Only rows with 0 < limit < 1e17 count,
+/// here and in the surrogate: under a limit of 0 every edge and node a route
+/// may use consumes nothing.
+///
+/// A row that is missing: kCapacity, kEdge and kSurrogate carry capacity row 0
+/// when no row of theirs counts, and kBoth the one that does, or else capacity
+/// row 0.
+NgCarriedRows ng_carried_rows(const Problem& prob, NgRows rows);
+
+/// An ng-path labeling's bounds under the rows it carries (NgLabeling), as
+/// labeling_from and edge_lower_bounds give them. f, b and edge_lb hold
+/// whatever the load. The fronts are by the load of capacity row 0, so they
+/// are there only when that row alone is carried, else empty, which
+/// edge_lower_bounds takes as nothing to join.
 struct NgBounds {
     std::vector<double> f;        ///< f[v]: source -> v, both nodes' profits taken
     std::vector<double> b;        ///< b[v]: v -> target, both nodes' profits taken; f on a tour
-    LabelFronts front_f;          ///< f by row-0 load, both nodes' demands counted
-    LabelFronts front_b;          ///< b by row-0 load, both nodes' demands counted
+    LabelFronts front_f;          ///< f by row-0 load, both nodes' demands counted; may be empty
+    LabelFronts front_b;          ///< b by row-0 load, both nodes' demands counted; may be empty
     std::vector<double> edge_lb;  ///< per edge, on a whole tour or path (no correction to add)
     bool timed_out = false;       ///< stopped at the deadline, so without bounds
 
@@ -42,20 +82,25 @@ enum class NgCosts {
 };
 
 /// Labeling bounds from bucket-graph-spprc's ng-path labeling (#251): lower
-/// bounds over the ng-paths source -> target within capacity row 0, which
-/// include every tour or s-t path of the problem. The other rows are ignored,
-/// a valid relaxation.
+/// bounds over the ng-paths source -> target within the rows carried
+/// (ng_carried_rows), which include every tour or s-t path of the problem.
+/// The other rows are ignored, a valid relaxation.
 ///
 /// The graph has two arcs per edge and, on a tour, the depot split into a
-/// source and a sink, so no path passes through a terminal. A node's ng-set
-/// is its kNgNeighbors nearest neighbours by the problem's edge costs, and
-/// where zero-demand customers carry a negative cycle
-/// (has_zero_demand_negative_cycle), which adds no load and would be walked
-/// forever, also every customer it is connected to through zero-demand ones:
-/// then no walk repeats a node before it takes up load. NgCosts::kAny does so
-/// for every such component that fits in an ng-set, since any may carry a
-/// negative cycle under later costs. A component that does not fit gives no
-/// bound under costs that make a cycle in it negative.
+/// source and a sink, so no path passes through a terminal. An arc consumes
+/// its edge's amount and, whole, its head's; the source's amount is on the
+/// arcs out of it, and the depot's copy has none.
+///
+/// A node's ng-set is its kNgNeighbors nearest neighbours by the problem's
+/// edge costs. An edge between two customers is weightless when it consumes
+/// nothing either way round in any row carried: under a capacity row, when
+/// neither customer has demand. Where weightless edges carry a negative cycle,
+/// which adds no load and would be walked forever, the ng-set also holds every
+/// customer it is connected to through them: then no walk repeats a node
+/// before it takes up load. NgCosts::kAny does so for every such component
+/// that fits in an ng-set, since any may carry a negative cycle under later
+/// costs. A component that does not fit gives no bound under costs that make a
+/// cycle in it negative.
 ///
 /// One object serves any number of rounds, each with its own costs (#252).
 /// Between them it keeps the graph, the ng-sets and memory, and nothing the
@@ -66,7 +111,8 @@ enum class NgCosts {
 class NgLabeling {
 public:
     /// `prob` must outlive the object.
-    explicit NgLabeling(const Problem& prob, NgCosts costs = NgCosts::kAny);
+    explicit NgLabeling(const Problem& prob, NgCosts costs = NgCosts::kAny,
+                        NgRows rows = NgRows::kFirst);
     ~NgLabeling();
     NgLabeling(const NgLabeling&) = delete;
     NgLabeling& operator=(const NgLabeling&) = delete;
@@ -92,7 +138,7 @@ private:
 /// NgLabeling::bounds for callers that run at once (#252), such as the
 /// callbacks of a parallel tree search: each call has an NgLabeling to itself,
 /// one that an earlier call is done with or else a new one, so there are no
-/// more of them than calls ever ran at once.
+/// more of them than calls ever ran at once. They carry capacity row 0.
 class NgLabelingPool {
 public:
     /// `prob` must outlive the pool.
@@ -111,8 +157,9 @@ private:
 };
 
 /// The bounds at the root (#251): one round of an NgLabeling with the
-/// problem's own costs.
+/// problem's own costs, carrying `rows` (#253).
 NgBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops = 0,
-                        LabelingDeadline deadline = kNoLabelingDeadline);
+                        LabelingDeadline deadline = kNoLabelingDeadline,
+                        NgRows rows = NgRows::kFirst);
 
 }  // namespace cptp::preprocess

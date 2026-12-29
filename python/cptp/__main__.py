@@ -77,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
             "all|most_violated|first, --capacity_cut_surrogate true|false, --labeling_rows "
             "first|all|surrogate|vector, --labeling_join load|min, "
             "--labeling_2cycle true|false, --labeling_root walk|ng, "
+            "--labeling_root_rows first|capacity|edge|both|surrogate, "
             "--rc_fixing_labeling walk|ng; "
             "an unrecognized one goes to HiGHS. "
             "Output: an Instance line, the solver's log (off with --output_flag false), "

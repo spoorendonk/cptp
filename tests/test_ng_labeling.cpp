@@ -8,6 +8,7 @@
 #include "preprocess/ng_labeling.h"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <chrono>
@@ -50,14 +51,25 @@ struct Route {
 };
 
 // Every elementary tour (one customer: the depot edge twice) or s-t path that
-// satisfies all capacity rows.
+// satisfies all capacity rows, and all edge rows within the tolerance of
+// Problem::satisfies_edge_rows.
 std::vector<Route> all_routes(const cptp::Problem& prob) {
     const auto& graph = prob.graph();
     const auto rows = static_cast<size_t>(prob.num_capacities());
+    const auto edge_rows = static_cast<size_t>(prob.num_edge_rows());
     std::vector<Route> out;
     std::vector<char> on(static_cast<size_t>(prob.num_nodes()), 0);
     std::vector<double> load(rows, 0.0);
+    std::vector<double> amount(edge_rows, 0.0);
     Route route;
+    auto edge_rows_fit = [&] {
+        for (size_t r = 0; r < edge_rows; ++r) {
+            if (amount[r] > prob.edge_rows()[r].limit + 9e-7) {
+                return false;
+            }
+        }
+        return true;
+    };
     auto fits = [&] {
         for (size_t k = 0; k < rows; ++k) {
             const double cap = prob.capacity(static_cast<int32_t>(k));
@@ -72,10 +84,14 @@ std::vector<Route> all_routes(const cptp::Problem& prob) {
         for (size_t k = 0; k < rows; ++k) {
             load[k] += prob.demand(static_cast<int32_t>(k), u);
         }
+        for (size_t r = 0; r < edge_rows; ++r) {
+            amount[r] += prob.edge_rows()[r].node_amounts[static_cast<size_t>(u)];
+        }
+        const auto amount_here = amount;
         on[static_cast<size_t>(u)] = 1;
         route.nodes.push_back(u);
         route.cost -= prob.profit(u);
-        if (fits()) {
+        if (fits() && edge_rows_fit()) {
             if (!prob.is_tour() && u == prob.target()) {
                 out.push_back(route);
             } else {
@@ -87,11 +103,15 @@ std::vector<Route> all_routes(const cptp::Problem& prob) {
                     }
                     route.edges.push_back(e);
                     route.cost += prob.edge_cost(e);
-                    if (closes) {
-                        out.push_back(route);
-                    } else {
-                        visit(v);
+                    for (size_t r = 0; r < edge_rows; ++r) {
+                        amount[r] += prob.edge_rows()[r].edge_amounts[static_cast<size_t>(e)];
                     }
+                    if (!closes) {
+                        visit(v);
+                    } else if (edge_rows_fit()) {
+                        out.push_back(route);
+                    }
+                    amount = amount_here;
                     route.cost -= prob.edge_cost(e);
                     route.edges.pop_back();
                 }
@@ -127,13 +147,14 @@ std::vector<char> eliminated_nodes(const cptp::Problem& prob, const std::vector<
 
 // No bound of `ng` is above the best route it stands for, and nothing of an
 // optimal route is eliminated at UB = optimum. Returns the number of routes.
-size_t require_valid(const cptp::Problem& prob, const pre::NgBounds& ng) {
+// Fronts by row 0's load are there when `by_load`, else none are.
+size_t require_valid(const cptp::Problem& prob, const pre::NgBounds& ng, bool by_load = true) {
     const auto n = static_cast<size_t>(prob.num_nodes());
     const auto m = static_cast<size_t>(prob.num_edges());
     REQUIRE(ng.f.size() == n);
     REQUIRE(ng.b.size() == n);
-    REQUIRE(ng.front_f.size() == n);
-    REQUIRE(ng.front_b.size() == n);
+    REQUIRE(ng.front_f.size() == (by_load ? n : 0));
+    REQUIRE(ng.front_b.size() == (by_load ? n : 0));
     REQUIRE(ng.edge_lb.size() == m);
     REQUIRE_FALSE(ng.timed_out);
 
@@ -168,7 +189,7 @@ size_t require_valid(const cptp::Problem& prob, const pre::NgBounds& ng) {
             cost += (i > 0 ? prob.edge_cost(r.edges[i - 1]) : 0.0) - prob.profit(v);
             load += prob.demand(v);
             prefixes_covered = prefixes_covered && ng.f[vi] <= cost + kTol &&
-                               covered(ng.front_f[vi], cost, load, load_tol);
+                               (!by_load || covered(ng.front_f[vi], cost, load, load_tol));
             if (prob.is_tour() && i == 0) {
                 continue;  // from the depot on: the whole tour, not a part
             }
@@ -176,7 +197,7 @@ size_t require_valid(const cptp::Problem& prob, const pre::NgBounds& ng) {
             const double rest_load =
                 total - load + prob.demand(v) + (prob.is_tour() ? prob.demand(prob.source()) : 0.0);
             suffixes_covered = suffixes_covered && ng.b[vi] <= rest + kTol &&
-                               covered(ng.front_b[vi], rest, rest_load, load_tol);
+                               (!by_load || covered(ng.front_b[vi], rest, rest_load, load_tol));
         }
     }
     REQUIRE(prefixes_covered);
@@ -230,6 +251,10 @@ struct Shape {
     double scale = 1.0;    // of the demands and capacities
     int32_t least_demand = 1;
     double capacity = 12.0;  // of every row, times scale
+    int32_t edge_rows = 0;
+    double limit = 14.0;       // of every edge row, times scale
+    double idle = 0.0;         // chance that an edge or node consumes nothing in an edge row
+    bool free_travel = false;  // every edge costs 0
 };
 
 cptp::Problem random_problem(std::mt19937& rng, const Shape& shape) {
@@ -259,11 +284,49 @@ cptp::Problem random_problem(std::mt19937& rng, const Shape& shape) {
             d = dem(rng) * shape.scale;
         }
     }
+    std::uniform_int_distribution<int> amount(1, 5);
+    std::vector<cptp::EdgeResourceRow> edge_rows(static_cast<size_t>(shape.edge_rows));
+    for (auto& row : edge_rows) {
+        const auto draw = [&] { return coin(rng) < shape.idle ? 0.0 : amount(rng) * shape.scale; };
+        row.edge_amounts.resize(edges.size());
+        row.node_amounts.resize(n);
+        std::ranges::generate(row.edge_amounts, draw);
+        std::ranges::generate(row.node_amounts, draw);
+        row.limit = shape.limit * shape.scale;
+    }
+    if (shape.free_travel) {
+        std::ranges::fill(costs, 0.0);
+    }
     cptp::Problem prob;
     prob.build(shape.nodes, edges, costs, profits, demands,
                std::vector<double>(static_cast<size_t>(shape.rows), shape.capacity * shape.scale),
-               0, shape.tour ? 0 : shape.nodes - 1);
+               0, shape.tour ? 0 : shape.nodes - 1, edge_rows);
     return prob;
+}
+
+constexpr std::array kRowChoices = {pre::NgRows::kFirst, pre::NgRows::kCapacity, pre::NgRows::kEdge,
+                                    pre::NgRows::kBoth, pre::NgRows::kSurrogate};
+constexpr std::array kRowNames = {"first", "capacity", "edge", "both", "surrogate"};
+
+// Whether a choice comes to capacity row 0 alone, which its fronts are by.
+bool carries_row_0(const cptp::Problem& prob, pre::NgRows rows) {
+    const auto carried = pre::ng_carried_rows(prob, rows);
+    return carried.edge.empty() && carried.capacity == std::vector<int32_t>{0};
+}
+
+pre::NgBounds root_bounds(const cptp::Problem& prob, pre::NgRows rows) {
+    return pre::ng_root_bounds(prob, 0, pre::kNoLabelingDeadline, rows);
+}
+
+// Every choice's root bounds are valid. Returns the number of routes.
+size_t require_all_choices_valid(const cptp::Problem& prob) {
+    size_t routes = 0;
+    for (size_t i = 0; i < kRowChoices.size(); ++i) {
+        INFO("rows " << kRowNames.at(i));
+        const auto rows = kRowChoices.at(i);
+        routes = require_valid(prob, root_bounds(prob, rows), carries_row_0(prob, rows));
+    }
+    return routes;
 }
 
 // Zero-demand customers 1..k in a line of edges that cost 1, each worth 10, so
@@ -308,7 +371,7 @@ cptp::Problem with_costs(const cptp::Problem& prob, const RoundCosts& costs) {
     }
     cptp::Problem out;
     out.build(prob.num_nodes(), edges, costs.edges, costs.profits, prob.demand_rows(),
-              prob.capacities(), prob.source(), prob.target());
+              prob.capacities(), prob.source(), prob.target(), prob.edge_rows());
     return out;
 }
 
@@ -377,6 +440,65 @@ double best_cost(const cptp::Problem& prob) {
         best = std::min(best, r.cost);
     }
     return best;
+}
+
+// Customers 1..k in a line, each worth 10 and of demand 1 in a row with room
+// for `room` of them. In the edge row only the two edges at the depot consume,
+// so its load does not grow between customers, at no cost.
+cptp::Problem idle_line(int32_t k, double room) {
+    std::vector<cptp::Edge> edges = {{0, 1}, {0, k}};
+    std::vector<double> amounts = {1.0, 1.0};
+    for (int32_t v = 1; v < k; ++v) {
+        edges.push_back({v, v + 1});
+        amounts.push_back(0.0);
+    }
+    const auto n = static_cast<size_t>(k) + 1;
+    std::vector<double> profits(n, 10.0);
+    profits[0] = 0.0;
+    std::vector<double> demands(n, 1.0);
+    demands[0] = 0.0;
+    cptp::Problem prob;
+    prob.build(k + 1, edges, std::vector<double>(edges.size(), 0.0), profits, {demands}, {room}, 0,
+               0, {{.edge_amounts = amounts, .node_amounts = {}, .limit = 2.0}});
+    return prob;
+}
+
+// Four nodes, complete, with these demand rows and edge rows of one amount
+// per edge and one per customer.
+struct FlatRow {
+    double edge = 0.0;
+    double node = 0.0;
+    double limit = 0.0;
+};
+
+cptp::Problem flat_problem(const std::vector<FlatRow>& capacity, const std::vector<FlatRow>& edge) {
+    const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+    std::vector<std::vector<double>> demands;
+    std::vector<double> capacities;
+    demands.reserve(capacity.size());
+    capacities.reserve(capacity.size());
+    for (const FlatRow& row : capacity) {
+        demands.push_back({0.0, row.node, row.node, row.node});
+        capacities.push_back(row.limit);
+    }
+    std::vector<cptp::EdgeResourceRow> edge_rows;
+    edge_rows.reserve(edge.size());
+    for (const FlatRow& row : edge) {
+        edge_rows.push_back({.edge_amounts = std::vector<double>(edges.size(), row.edge),
+                             .node_amounts = {0.0, row.node, row.node, row.node},
+                             .limit = row.limit});
+    }
+    cptp::Problem prob;
+    prob.build(4, edges, std::vector<double>(edges.size(), 0.0), {0.0, 5.0, 6.0, 7.0}, demands,
+               capacities, 0, 0, edge_rows);
+    return prob;
+}
+
+void require_carried(const cptp::Problem& prob, pre::NgRows rows,
+                     const std::vector<int32_t>& capacity, const std::vector<int32_t>& edge) {
+    const auto carried = pre::ng_carried_rows(prob, rows);
+    REQUIRE(carried.capacity == capacity);
+    REQUIRE(carried.edge == edge);
 }
 
 }  // namespace
@@ -827,4 +949,280 @@ TEST_CASE("Reduced-cost fixing with ng-paths in a parallel tree search: B-n45-k6
     REQUIRE(result.is_optimal());
     REQUIRE_THAT(result.objective, WithinAbs(-74278.0, 1.0));
     REQUIRE(result.rc_fix0_count > 0);
+}
+
+TEST_CASE("Ng labeling rows: every choice is valid for every route of small graphs (#253)",
+          "[labeling][ng][edge_rows]") {
+    std::mt19937 rng(253);
+    size_t routes = 0;
+    for (int trial = 0; trial < 24; ++trial) {
+        for (const bool tour : {true, false}) {
+            for (const bool free_travel : {true, false}) {
+                for (int32_t edge_rows = 1; edge_rows <= 3; ++edge_rows) {
+                    INFO("trial " << trial << " tour " << tour << " free " << free_travel
+                                  << " edge rows " << edge_rows);
+                    const auto prob = random_problem(rng, {.nodes = 6 + (trial % 2),
+                                                           .rows = 1 + (trial % 3),
+                                                           .tour = tour,
+                                                           .density = trial % 4 == 0 ? 0.6 : 1.0,
+                                                           .capacity = 8.0 + (2.0 * (trial % 5)),
+                                                           .edge_rows = edge_rows,
+                                                           .limit = 14.0 + (4.0 * (trial % 4)),
+                                                           .idle = trial % 3 == 0 ? 0.5 : 0.0,
+                                                           .free_travel = free_travel});
+                    routes += require_all_choices_valid(prob);
+                }
+            }
+        }
+    }
+    REQUIRE(routes > 0);
+}
+
+TEST_CASE("Ng labeling rows: fractional, zero, huge and missing limits (#253)",
+          "[labeling][ng][edge_rows]") {
+    std::mt19937 rng(2531);
+    const std::vector<std::pair<std::string, Shape>> shapes = {
+        {"tenths, routes at exactly the limit", {.scale = 0.1, .edge_rows = 2, .limit = 20.0}},
+        {"tiny", {.scale = 1e-3, .edge_rows = 2, .limit = 20.0}},
+        {"limit 0", {.edge_rows = 1, .limit = 0.0, .idle = 0.9}},
+        {"no edge limit", {.rows = 2, .edge_rows = 1, .limit = 1e18}},
+        {"no edge row", {.rows = 2}},
+        {"no capacity limit", {.capacity = 1e18, .edge_rows = 2, .limit = 20.0}},
+        {"capacity 0", {.least_demand = 0, .capacity = 0.0, .edge_rows = 1, .limit = 20.0}},
+        {"no limit", {.capacity = 1e18, .edge_rows = 1, .limit = 1e18}},
+        {"nothing consumed", {.least_demand = 0, .edge_rows = 2, .idle = 0.8}},
+    };
+    for (const auto& [name, base] : shapes) {
+        size_t routes = 0;
+        for (int trial = 0; trial < 40; ++trial) {
+            for (const bool tour : {true, false}) {
+                Shape shape = base;
+                shape.tour = tour;
+                shape.free_travel = trial % 2 == 0;
+                INFO(name << " trial " << trial << " tour " << tour);
+                routes += require_all_choices_valid(random_problem(rng, shape));
+            }
+        }
+        INFO(name);
+        REQUIRE(routes > 0);
+    }
+}
+
+TEST_CASE("Ng labeling rows: valid under any costs, and a stop leaves no bounds (#253)",
+          "[labeling][ng][edge_rows]") {
+    std::mt19937 rng(2532);
+    const auto past = std::chrono::steady_clock::now() - std::chrono::seconds(1);
+    for (int trial = 0; trial < 6; ++trial) {
+        for (const bool tour : {true, false}) {
+            const auto prob = random_problem(
+                rng, {.tour = tour, .least_demand = trial % 2, .edge_rows = 2, .idle = 0.3});
+            for (size_t i = 0; i < kRowChoices.size(); ++i) {
+                INFO("trial " << trial << " tour " << tour << " rows " << kRowNames.at(i));
+                const auto rows = kRowChoices.at(i);
+                pre::NgLabeling reused(prob, pre::NgCosts::kAny, rows);
+                for (int round = 0; round < 3; ++round) {
+                    const auto costs = random_costs(rng, prob);
+                    require_valid(with_costs(prob, costs),
+                                  reused.bounds(costs.edges, costs.profits),
+                                  carries_row_0(prob, rows));
+                    const auto spent = reused.bounds(costs.edges, costs.profits, 1);
+                    REQUIRE(spent.empty());
+                    REQUIRE_FALSE(spent.timed_out);
+                    const auto late = reused.bounds(costs.edges, costs.profits, 0, past);
+                    REQUIRE(late.empty());
+                    REQUIRE(late.timed_out);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Ng labeling rows: the default is capacity row 0 alone, to the last bit (#253)",
+          "[labeling][ng][edge_rows]") {
+    std::mt19937 rng(2533);
+    for (int trial = 0; trial < 20; ++trial) {
+        for (const bool tour : {true, false}) {
+            INFO("trial " << trial << " tour " << tour);
+            const auto prob = random_problem(rng, {.rows = 2,
+                                                   .tour = tour,
+                                                   .scale = trial % 2 == 0 ? 1.0 : 0.1,
+                                                   .least_demand = trial % 3 == 0 ? 0 : 1,
+                                                   .edge_rows = 2});
+            cptp::Problem alone;
+            std::vector<cptp::Edge> edges;
+            for (const auto e : prob.graph().edges()) {
+                edges.push_back({prob.graph().edge_source(e), prob.graph().edge_target(e)});
+            }
+            alone.build(prob.num_nodes(), edges, prob.edge_costs(), prob.profits(), prob.demands(),
+                        prob.capacity(), prob.source(), prob.target());
+            const auto want = pre::ng_root_bounds(alone);
+            REQUIRE(same_bounds(pre::ng_root_bounds(prob), want));
+            REQUIRE(same_bounds(root_bounds(prob, pre::NgRows::kFirst), want));
+            // A choice without its row carries the same.
+            REQUIRE(same_bounds(root_bounds(alone, pre::NgRows::kEdge), want));
+            REQUIRE(same_bounds(root_bounds(alone, pre::NgRows::kBoth), want));
+            REQUIRE(same_bounds(root_bounds(alone, pre::NgRows::kSurrogate), want));
+        }
+    }
+}
+
+TEST_CASE("Ng labeling rows: which rows a choice carries (#253)", "[labeling][ng][edge_rows]") {
+    using enum pre::NgRows;
+    // 3 and 2 customers fit in the capacity rows; 2 and 1 in the edge rows.
+    const auto prob = flat_problem({{.node = 2.0, .limit = 6.0}, {.node = 3.0, .limit = 6.0}},
+                                   {{.edge = 1.0, .limit = 3.0}, {.node = 1.0, .limit = 1.0}});
+    require_carried(prob, kFirst, {0}, {});
+    require_carried(prob, kCapacity, {1}, {});
+    require_carried(prob, kEdge, {}, {1});
+    require_carried(prob, kBoth, {1}, {1});
+    require_carried(prob, kSurrogate, {0, 1}, {0, 1});
+
+    // Ties: 2 customers fit in each row, at 5/6, 6/9 and 6/9 of its total.
+    require_carried(
+        flat_problem(
+            {{.node = 2.0, .limit = 5.0}, {.node = 3.0, .limit = 6.0}, {.node = 3.0, .limit = 6.0}},
+            {}),
+        kCapacity, {1}, {});
+
+    // Limits of 0 and none count as no row.
+    const auto no_edge = flat_problem({{.node = 1.0, .limit = 3.0}, {.node = 1.0, .limit = 2.0}},
+                                      {{.edge = 1.0, .limit = 0.0}, {.edge = 1.0, .limit = 1e17}});
+    require_carried(no_edge, kEdge, {0}, {});
+    require_carried(no_edge, kBoth, {1}, {});
+    require_carried(no_edge, kSurrogate, {0, 1}, {});
+    const auto no_capacity =
+        flat_problem({{.node = 1.0, .limit = 1e17}}, {{.edge = 1.0, .limit = 3.0}});
+    require_carried(no_capacity, kCapacity, {0}, {});
+    require_carried(no_capacity, kBoth, {}, {0});
+    require_carried(no_capacity, kSurrogate, {}, {0});
+    const auto neither = flat_problem({{.node = 1.0, .limit = 1e17}}, {});
+    for (const auto rows : kRowChoices) {
+        require_carried(neither, rows, {0}, {});
+    }
+
+    for (size_t i = 0; i < kRowChoices.size(); ++i) {
+        REQUIRE(pre::parse_ng_rows(kRowNames.at(i)) == kRowChoices.at(i));
+        REQUIRE(pre::ng_rows_name(kRowChoices.at(i)) == kRowNames.at(i));
+    }
+    REQUIRE_THROWS_AS(pre::parse_ng_rows("all"), std::invalid_argument);
+}
+
+TEST_CASE("Ng labeling rows: an edge row is stronger than row 0 at no travel cost (#253)",
+          "[labeling][ng][edge_rows]") {
+    using enum pre::NgRows;
+    // Every customer fits in the capacity row; the battery takes three edges,
+    // so two customers, the best being 2 and 3.
+    const FlatRow roomy{.node = 1.0, .limit = 3.0};
+    const auto battery = flat_problem({roomy}, {{.edge = 1.0, .limit = 3.0}});
+    REQUIRE(require_all_choices_valid(battery) > 0);
+    REQUIRE_THAT(std::ranges::min(root_bounds(battery, kFirst).edge_lb), WithinAbs(-18.0, kTol));
+    for (const auto rows : {kEdge, kBoth}) {
+        const auto ng = root_bounds(battery, rows);
+        REQUIRE_THAT(std::ranges::min(ng.edge_lb), WithinAbs(-13.0, kTol));
+        REQUIRE_THAT(ng.edge_lb[0], WithinAbs(-12.0, kTol));  // {0, 1}: 1 and 3
+    }
+
+    // The same from amounts at the customers alone.
+    const auto hover = flat_problem({roomy}, {{.node = 1.0, .limit = 2.0}});
+    REQUIRE(require_all_choices_valid(hover) > 0);
+    REQUIRE_THAT(std::ranges::min(root_bounds(hover, kEdge).edge_lb), WithinAbs(-13.0, kTol));
+
+    // A depot edge flown both ways counts twice: at limit 2 one customer.
+    const auto there_and_back = flat_problem({roomy}, {{.edge = 1.0, .limit = 2.0}});
+    REQUIRE_THAT(std::ranges::min(root_bounds(there_and_back, kEdge).edge_lb),
+                 WithinAbs(-7.0, kTol));
+    const auto grounded = flat_problem({roomy}, {{.edge = 1.0, .limit = 1.5}});
+    REQUIRE(std::ranges::min(root_bounds(grounded, kEdge).edge_lb) >= kInf);
+}
+
+TEST_CASE("Ng labeling rows: amounts at the terminals of a path count (#253)",
+          "[labeling][ng][edge_rows]") {
+    const std::vector<cptp::Edge> edges = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+    const std::vector<double> none(edges.size(), 0.0);
+    const auto with_limit = [&](double limit) {
+        cptp::Problem prob;
+        prob.build(4, edges, none, {1.0, 5.0, 6.0, 2.0}, {{0.0, 1.0, 1.0, 0.0}}, {5.0}, 0, 3,
+                   {{.edge_amounts = none, .node_amounts = {1.0, 1.0, 1.0, 1.0}, .limit = limit}});
+        return prob;
+    };
+    // The terminals take 2, so one customer fits in 3 and none in 2.
+    const auto one = with_limit(3.0);
+    REQUIRE(require_all_choices_valid(one) > 0);
+    const auto ng = root_bounds(one, pre::NgRows::kEdge);
+    REQUIRE_THAT(ng.edge_lb[0], WithinAbs(-8.0, kTol));
+    REQUIRE_THAT(ng.edge_lb[1], WithinAbs(-9.0, kTol));
+    REQUIRE(ng.edge_lb[3] >= kInf);  // {1, 2} needs both
+    const auto direct = root_bounds(with_limit(2.0), pre::NgRows::kEdge);
+    REQUIRE_THAT(direct.edge_lb[2], WithinAbs(-3.0, kTol));
+    REQUIRE(direct.edge_lb[0] >= kInf);
+}
+
+TEST_CASE("Ng labeling rows: customers that consume nothing on the row carried (#253)",
+          "[labeling][ng][edge_rows]") {
+    using enum pre::NgRows;
+    // Going back and forth between two of them pays, and never ends by load.
+    const auto small = idle_line(12, 12.0);
+    REQUIRE(require_all_choices_valid(small) > 0);
+    for (const double lb : root_bounds(small, kEdge).edge_lb) {
+        REQUIRE_THAT(lb, WithinAbs(-120.0, kTol));  // all 12, once round
+    }
+
+    // Too many for an ng-set: no bounds, unless another row carried ends it.
+    const auto large = idle_line(80, 3.0);
+    const auto none = root_bounds(large, kEdge);
+    REQUIRE(none.empty());
+    REQUIRE_FALSE(none.timed_out);
+    for (const auto rows : {kFirst, kCapacity, kBoth, kSurrogate}) {
+        require_valid(large, root_bounds(large, rows), carries_row_0(large, rows));
+    }
+
+    // Amounts lost in the sum of a load count as nothing: one that is not 0
+    // would let a cycle run on without the ng-sets knowing.
+    auto rows = small.edge_rows();
+    for (auto& a : rows[0].edge_amounts) {
+        a = a > 0.0 ? a : 1e-20;
+    }
+    std::vector<cptp::Edge> edges;
+    for (const auto e : small.graph().edges()) {
+        edges.push_back({small.graph().edge_source(e), small.graph().edge_target(e)});
+    }
+    cptp::Problem dust;
+    dust.build(small.num_nodes(), edges, small.edge_costs(), small.profits(), small.demand_rows(),
+               small.capacities(), 0, 0, rows);
+    REQUIRE(require_all_choices_valid(dust) > 0);
+}
+
+TEST_CASE("Ng labeling rows: labeling_root_rows keeps the optimum (#253)",
+          "[model][ng][edge_rows]") {
+    std::mt19937 rng(2534);
+    const auto solve = [](const cptp::Problem& prob, const char* root, const char* rows) {
+        cptp::Model model;
+        model.set_problem(prob);
+        auto opts = kQuiet;
+        opts.emplace_back("labeling_root", root);
+        opts.emplace_back("labeling_root_rows", rows);
+        return model.solve(opts);
+    };
+    for (int trial = 0; trial < 6; ++trial) {
+        for (const bool tour : {true, false}) {
+            const auto prob = random_problem(rng, {.rows = 1 + (trial % 2),
+                                                   .tour = tour,
+                                                   .edge_rows = 1 + (trial % 3),
+                                                   .limit = 20.0,
+                                                   .idle = trial % 2 == 0 ? 0.0 : 0.3,
+                                                   .free_travel = trial % 3 != 0});
+            const double best = best_cost(prob);
+            REQUIRE(best < kInf);
+            for (const char* root : {"walk", "ng"}) {
+                for (const char* rows : kRowNames) {
+                    INFO("trial " << trial << " tour " << tour << " root " << root << " rows "
+                                  << rows);
+                    const auto result = solve(prob, root, rows);
+                    REQUIRE(result.is_optimal());
+                    REQUIRE_THAT(result.objective, WithinAbs(best, 1e-6));
+                }
+            }
+        }
+    }
+    REQUIRE_THROWS_AS(solve(random_problem(rng, {}), "ng", "tightest"), std::invalid_argument);
 }

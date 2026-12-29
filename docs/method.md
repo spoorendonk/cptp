@@ -22,6 +22,7 @@ bookkeeping, which are in the source.
 | [All-pairs bounds](#labeling-bounds) | `all_pairs_bounds` | `false` | bool |
 | [2-cycle elimination](#labeling-bounds) | `labeling_2cycle` | `false` | bool |
 | [Root labeling](#ng-path-bounds-at-the-root) | `labeling_root` | `walk` | `walk`, `ng` |
+| [Rows of root ng-paths](#rows-the-ng-paths-carry) | `labeling_root_rows` | `first` | `first`, `capacity`, `edge`, `both`, `surrogate` |
 | [Edge elimination](#elimination) | `edge_elimination` | `true` | bool |
 | [Node elimination](#elimination) | `edge_elimination_nodes` | `true` | bool |
 | [Join of labeling halves](#elimination) | `labeling_join` | `load` | `load`, `min` |
@@ -295,13 +296,34 @@ labeling of [bucket-graph-spprc](https://github.com/spoorendonk/bucket-graph-spp
 returns to a node $v$ only after passing a node whose ng-set does not hold $v$.
 
 - **Graph**: two arcs per edge, $u \to v$ with cost $c_e - p_v$ and load $d_v$; the depot split into a source and a sink, so no path passes through a terminal. The source's profit and demand are on the arcs out of it.
-- **Rows**: capacity row 1 only, a valid relaxation, whatever `labeling_rows` says.
+- **Rows**: capacity row 1 only, a valid relaxation, whatever `labeling_rows` says; `labeling_root_rows` [chooses others](#rows-the-ng-paths-carry).
 - **Ng-sets**: the 8 nearest customers by edge cost.
 - $lb_e$ is the least cost of an ng-path within $Q$ through $e$, over both its arcs, so an edge goes only when both do.
-- **Strength**: never below the default labeling's bounds; `labeling_2cycle` can still be the stronger where $u \to v \to u$ is an ng-path, $u$ being no near neighbour of $v$.
+- **Strength**, on row 1: never below the default labeling's bounds; `labeling_2cycle` can still be the stronger where $u \to v \to u$ is an ng-path, $u$ being no near neighbour of $v$.
 - **Zero-demand customers with a negative cycle**, on which the default labeling gives no bound: each customer's ng-set then also holds all those it reaches through zero-demand customers, so no walk repeats one without taking up load. With more than 32 such customers together there is no bound either.
 - **Limits**: half the time limit, and `labeling_max_queue_pops` as that many labels' extensions per direction, counted at the graph's mean degree. Past either there is no bound, as above.
 - All-pairs bounds keep the default labeling; reduced-cost fixing has [its own option](#ng-path-bounds-in-the-tree).
+
+### Rows the ng-paths carry
+
+`labeling_root_rows` chooses the load $q$ of the root's ng-paths. The default
+is row 1: the choices are not timed yet.
+
+| Value | Main resources |
+|---|---|
+| `first` | capacity row 1 |
+| `capacity` | the tightest capacity row |
+| `edge` | the tightest [edge resource row](#edge-resource-rows) |
+| `both` | the tightest of each, two resources |
+| `surrogate` | the sum of every capacity and edge row, each times 1 / limit |
+
+- **Tightest**: the row under which the fewest customers fit, counted before the labeling. Each node has a weight, $d^k_i$ in a capacity row and the $w_i$ of the [node row](#edge-rows-as-capacity-rows) in an edge row; the terminals' weights are taken off the limit, and customers are counted in ascending weight until the rest is used up. Ties go to the smaller limit / total weight, then to the first row. The count does not see the profits: a row that they follow, as row 1 of the multi-capacity SPPRCLIB instances, can bound better than the tightest one.
+- **Which rows count**, there and in the surrogate: those with a limit above 0 and below $10^{17}$. Under a limit of 0, all a route may use consumes nothing.
+- **A missing row**: `capacity`, `edge` and `surrogate` fall back to capacity row 1 when no row of theirs counts, `both` to the one that does, or else to capacity row 1.
+- **Arcs**: $u \to v$ consumes $l_{uv} + a_v$ of an edge row, the source's $a_s$ is on the arcs out of it, and the arc back to a tour's depot consumes $l_{u0}$ alone. A whole route consumes the same with node amounts split half and half onto the two arcs, so $lb_e$ is the same either way, while $f$ and $b$ would miss half an amount at their end.
+- **Window**: an edge row's ends at $L + 10^{-6}$, the tolerance a solution is accepted with; the surrogate's at the sum of the rows' own window ends, each times 1 / limit.
+- **Customers that consume nothing** on every row carried, nor on the edges between them, are treated as zero-demand customers are above.
+- $f$, $b$ and $lb_e$ hold whatever the load, so every use of them stays valid.
 
 ## Elimination
 
@@ -499,7 +521,7 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 | Heuristics' feasibility | every row |
 | Formulation, reachability test | every bounded row |
 | Rounded capacity, multistar, rounded GLM | every bounded row with $Q_k > 0$; `most_violated`: per set the most violated row's cut; `first`: row 1. `capacity_cut_surrogate` adds the surrogate row $\sum_k d^k / Q_k$ over those rows, when two or more, to RCI and RGLM; `capacity_cut_edge_rows` adds each [edge row's node row](#edge-rows-as-capacity-rows) to all three |
-| Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row |
+| Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row. With `labeling_root ng`, the root's bounds are on the rows of [`labeling_root_rows`](#rows-the-ng-paths-carry) instead |
 | Join of labeling halves, LP-guided tie-break, cluster seeds | row 1 |
 | Demand and cluster hyperplanes | row 1 and each bounded row with $Q_k > 0$, each only when its demands off $s$ are integer |
 | Subtour elimination, comb, cycle cover, path inequalities | none |
@@ -509,7 +531,7 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 $$ \sum_{e \in E} l^r_e x_e + \sum_{i \in V} a^r_i y_i \le L_r, \qquad r = 1, \dots, R $$
 
 - **Formulation:** one row each with $L_r < 10^{17}$ and an amount above 0. A tour's depot edge, $x_e = 2$, counts twice; $y_0 = 1$, so $a^r_0$ always counts.
-- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid. The exceptions are the optional [cycle cover](#cycle-cover) and [path inequalities](#path-inequalities), which cut on each row with $L_r < 10^{17}$, and the capacity cuts on each row's node row, below.
+- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid. The exceptions are the optional [cycle cover](#cycle-cover) and [path inequalities](#path-inequalities), which cut on each row with $L_r < 10^{17}$, the capacity cuts on each row's node row, below, and the root's ng-path bounds when [they carry an edge row](#rows-the-ng-paths-carry).
 - **Heuristics:** every move of the warm-start and LP-guided heuristics keeps every row. A move that leaves the objective as it is, as every reordering at zero travel cost, is taken when it frees room under the rows (the tightest row's slack relative to its limit, then their sum); insertion breaks cost ties by the smaller share of the remaining limits, and the local search adds the customer with the largest gain per share.
 - **R = 0** (the default) gives the model without them.
 

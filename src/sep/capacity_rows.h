@@ -64,6 +64,9 @@ struct EdgeNodeRow {
     double capacity = 0.0;
 };
 
+/// The weights w_i of EdgeNodeRow for one edge row, whatever its limit.
+std::vector<double> edge_node_weights(const Problem& prob, const EdgeResourceRow& row);
+
 /// One EdgeNodeRow per edge resource row with 0 < L < kNoEdgeRowLimit whose
 /// weights are not all 0, in the order of prob.edge_rows().
 std::vector<EdgeNodeRow> edge_node_rows(const Problem& prob);

@@ -343,8 +343,8 @@ NB_MODULE(_cptp, m) {
             "options"_a = cptp::SolverOptions{},
             "Solve with (key, value) options: the solver's own (cptp-solve --help lists them,\n"
             "among them the multi-capacity capacity_cut_rows, capacity_cut_surrogate,\n"
-            "labeling_rows, labeling_join, labeling_2cycle, labeling_root and\n"
-            "rc_fixing_labeling), the rest passed to HiGHS");
+            "labeling_rows, labeling_join, labeling_2cycle, labeling_root,\n"
+            "labeling_root_rows and rc_fixing_labeling), the rest passed to HiGHS");
 
     m.attr("has_highs") = true;
 

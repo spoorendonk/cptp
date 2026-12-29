@@ -29,11 +29,11 @@ def solve(
 
     The options that choose which capacity rows each component uses
     (capacity_cut_rows, capacity_cut_surrogate, labeling_rows, labeling_join,
-    labeling_2cycle, labeling_root, rc_fixing_labeling) are not arguments here: pass
-    them to Model.solve. The docs' Method page, under "Several capacity rows", lists
-    them with their defaults. time_limit, num_threads and verbose left at None take
-    cptp-solve's defaults (cptp-solve --help lists every option with its
-    default).
+    labeling_2cycle, labeling_root, labeling_root_rows, rc_fixing_labeling) are not
+    arguments here: pass them to Model.solve. The docs' Method page, under "Several
+    capacity rows", lists them with their defaults. time_limit, num_threads and
+    verbose left at None take cptp-solve's defaults (cptp-solve --help lists every
+    option with its default).
 
     Args:
         num_nodes: Number of nodes in the graph.

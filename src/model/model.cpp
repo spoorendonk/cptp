@@ -285,8 +285,10 @@ SolveResult Model::solve(const SolverOptions& options) {
     bool join_by_load = true;
     bool labeling_2cycle = false;
     // The labeling behind the root's bounds (#251): `walk` (labeling_from) or
-    // `ng` (ng_root_bounds, ng-paths under row 0). Not timed yet, so off.
+    // `ng` (ng_root_bounds, ng-paths). Not timed yet, so off.
     bool root_ng = false;
+    // The rows the ng-paths carry (#253). Not timed yet, so row 0.
+    auto root_rows = preprocess::NgRows::kFirst;
 
     // --- Cut families ---
     CutFamilyFlags cut_flags;
@@ -460,6 +462,10 @@ SolveResult Model::solve(const SolverOptions& options) {
         }
         if (key == "labeling_root") {
             root_ng = preprocess::parse_ng_option(key, value);
+            continue;
+        }
+        if (key == "labeling_root_rows") {
+            root_rows = preprocess::parse_ng_rows(value);
             continue;
         }
         // --- Cut families ---
@@ -653,6 +659,9 @@ SolveResult Model::solve(const SolverOptions& options) {
     }
     if (root_ng) {
         nondefault_settings.emplace_back("labeling_root=ng");
+    }
+    if (root_rows != preprocess::NgRows::kFirst) {
+        nondefault_settings.push_back("labeling_root_rows=" + preprocess::ng_rows_name(root_rows));
     }
     if (all_pairs_bounds) {
         nondefault_settings.emplace_back("all_pairs_bounds=on");
@@ -870,7 +879,7 @@ SolveResult Model::solve(const SolverOptions& options) {
             preprocess::LabelFronts bwd_fronts;
             if (root_ng) {
                 auto ng = preprocess::ng_root_bounds(problem_, labeling_max_queue_pops,
-                                                     preprocess_labeling_deadline);
+                                                     preprocess_labeling_deadline, root_rows);
                 fwd_stats.timed_out = ng.timed_out;
                 fwd_bounds = std::move(ng.f);
                 bwd_bounds = std::move(ng.b);
