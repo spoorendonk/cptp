@@ -697,7 +697,7 @@ NgBounds NgLabelingPool::bounds(std::span<const double> edge_costs, std::span<co
         }
     }
     if (!labeling) {
-        labeling = std::make_unique<NgLabeling>(prob_);
+        labeling = std::make_unique<NgLabeling>(prob_, NgCosts::kAny, NgRows::kFirst);
     }
     auto out = labeling->bounds(edge_costs, profits, max_queue_pops, deadline);
     const std::scoped_lock lock(mutex_);

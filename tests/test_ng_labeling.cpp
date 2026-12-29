@@ -14,11 +14,14 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <iostream>
 #include <iterator>
 #include <latch>
 #include <limits>
 #include <random>
+#include <sstream>
 #include <stdexcept>
+#include <streambuf>
 #include <string>
 #include <thread>
 #include <utility>
@@ -501,6 +504,58 @@ void require_carried(const cptp::Problem& prob, pre::NgRows rows,
     REQUIRE(carried.edge == edge);
 }
 
+// `prob` with one edge row more, of the same amount on every edge.
+cptp::Problem with_flat_edge_row(const cptp::Problem& prob, double amount, double limit) {
+    std::vector<cptp::Edge> edges;
+    for (const auto e : prob.graph().edges()) {
+        edges.push_back({prob.graph().edge_source(e), prob.graph().edge_target(e)});
+    }
+    auto rows = prob.edge_rows();
+    rows.push_back({.edge_amounts = std::vector<double>(edges.size(), amount),
+                    .node_amounts = {},
+                    .limit = limit});
+    cptp::Problem out;
+    out.build(prob.num_nodes(), edges, prob.edge_costs(), prob.profits(), prob.demand_rows(),
+              prob.capacities(), prob.source(), prob.target(), rows);
+    return out;
+}
+
+// A solve on one thread, and what its log says of the settings and of the
+// root's bounds: the settings line, and the lines with the bound at the target
+// and the edges eliminated, each up to its time.
+struct LoggedSolve {
+    cptp::SolveResult result;
+    std::string settings;
+    std::vector<std::string> root;
+};
+
+LoggedSolve logged_solve(const cptp::Problem& prob, const cptp::SolverOptions& more) {
+    cptp::SolverOptions opts = {
+        {"time_limit", "30"}, {"output_flag", "true"}, {"threads", "1"}, {"parallel", "off"}};
+    opts.insert(opts.end(), more.begin(), more.end());
+    LoggedSolve out;
+    std::ostringstream log;
+    {
+        // The Model's logger writes to std::cout.
+        struct CoutRedirect {
+            std::streambuf* old;
+            ~CoutRedirect() { std::cout.rdbuf(old); }
+        } redirect{std::cout.rdbuf(log.rdbuf())};
+        cptp::Model model;
+        model.set_problem(prob);
+        out.result = model.solve(opts);
+    }
+    std::istringstream lines(log.str());
+    for (std::string line; std::getline(lines, line);) {
+        if (line.contains("Settings  :")) {
+            out.settings = line;
+        } else if (line.contains("fwd[target]=") || line.contains("eliminated=")) {
+            out.root.push_back(line.substr(0, line.find("time=")));
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 TEST_CASE("Ng labeling: bounds hold for every route of small graphs (#251)", "[labeling][ng]") {
@@ -614,7 +669,7 @@ TEST_CASE("Ng labeling: no weaker than the walk labeling (#251)", "[labeling][ng
                              "benchmarks/instances/spprclib/B-n45-k6-54.sppcc"}) {
         INFO(path);
         const auto prob = cptp::io::load(path);
-        const auto ng = pre::ng_root_bounds(prob);
+        const auto ng = root_bounds(prob, pre::NgRows::kFirst);
         REQUIRE_FALSE(ng.empty());
         pre::LabelFronts ff;
         pre::LabelFronts fb;
@@ -1037,7 +1092,7 @@ TEST_CASE("Ng labeling rows: valid under any costs, and a stop leaves no bounds 
     }
 }
 
-TEST_CASE("Ng labeling rows: the default is capacity row 0 alone, to the last bit (#253)",
+TEST_CASE("Ng labeling rows: first is capacity row 0 alone, to the last bit (#253)",
           "[labeling][ng][edge_rows]") {
     std::mt19937 rng(2533);
     for (int trial = 0; trial < 20; ++trial) {
@@ -1055,8 +1110,7 @@ TEST_CASE("Ng labeling rows: the default is capacity row 0 alone, to the last bi
             }
             alone.build(prob.num_nodes(), edges, prob.edge_costs(), prob.profits(), prob.demands(),
                         prob.capacity(), prob.source(), prob.target());
-            const auto want = pre::ng_root_bounds(alone);
-            REQUIRE(same_bounds(pre::ng_root_bounds(prob), want));
+            const auto want = root_bounds(alone, pre::NgRows::kFirst);
             REQUIRE(same_bounds(root_bounds(prob, pre::NgRows::kFirst), want));
             // A choice without its row carries the same.
             REQUIRE(same_bounds(root_bounds(alone, pre::NgRows::kEdge), want));
@@ -1064,6 +1118,122 @@ TEST_CASE("Ng labeling rows: the default is capacity row 0 alone, to the last bi
             REQUIRE(same_bounds(root_bounds(alone, pre::NgRows::kSurrogate), want));
         }
     }
+}
+
+TEST_CASE("Ng labeling rows: without edge rows the default is first (#253)",
+          "[labeling][model][ng][edge_rows]") {
+    std::mt19937 rng(2535);
+    for (const bool tour : {true, false}) {
+        for (const int32_t rows : {1, 3}) {
+            int others = 0;         // where another capacity row gives other bounds
+            int others_solved = 0;  // and the solver's log shows it
+            for (int trial = 0; trial < 12; ++trial) {
+                INFO("tour " << tour << " rows " << rows << " trial " << trial);
+                const auto prob =
+                    random_problem(rng, {.rows = rows, .tour = tour, .capacity = 9.0});
+                const auto first = root_bounds(prob, pre::NgRows::kFirst);
+                REQUIRE_FALSE(first.empty());
+                REQUIRE(same_bounds(pre::ng_root_bounds(prob), first));
+                others += same_bounds(root_bounds(prob, pre::NgRows::kCapacity), first) ? 0 : 1;
+
+                // The solver's own default.
+                const auto by_default = logged_solve(prob, {{"labeling_root", "ng"}});
+                const auto by_first =
+                    logged_solve(prob, {{"labeling_root", "ng"}, {"labeling_root_rows", "first"}});
+                const auto by_capacity = logged_solve(
+                    prob, {{"labeling_root", "ng"}, {"labeling_root_rows", "capacity"}});
+                REQUIRE_FALSE(by_first.root.empty());
+                REQUIRE(by_default.root == by_first.root);
+                others_solved += by_capacity.root == by_first.root ? 0 : 1;
+            }
+            // With several rows the cases tell row 0 from the tightest one.
+            REQUIRE((others > 0) == (rows > 1));
+            REQUIRE((others_solved > 0) == (rows > 1));
+        }
+    }
+}
+
+TEST_CASE("Ng labeling rows: with an edge row the default is edge (#253)",
+          "[labeling][model][ng][edge_rows]") {
+    std::mt19937 rng(2536);
+    for (const bool tour : {true, false}) {
+        for (const int32_t rows : {1, 3}) {
+            INFO("tour " << tour << " rows " << rows);
+            // At most three edges, where capacity row 0 has room for more.
+            const auto prob = with_flat_edge_row(
+                random_problem(rng, {.rows = rows, .tour = tour, .capacity = 20.0}), 1.0, 3.0);
+            const auto edge = root_bounds(prob, pre::NgRows::kEdge);
+            REQUIRE_FALSE(edge.empty());
+            REQUIRE(same_bounds(pre::ng_root_bounds(prob), edge));
+            REQUIRE(edge.edge_lb != root_bounds(prob, pre::NgRows::kFirst).edge_lb);
+
+            // The solver's own default, and which choice its settings line names.
+            const auto by_default = logged_solve(prob, {{"labeling_root", "ng"}});
+            const auto by_edge =
+                logged_solve(prob, {{"labeling_root", "ng"}, {"labeling_root_rows", "edge"}});
+            const auto by_first =
+                logged_solve(prob, {{"labeling_root", "ng"}, {"labeling_root_rows", "first"}});
+            REQUIRE_FALSE(by_edge.root.empty());
+            REQUIRE(by_default.root == by_edge.root);
+            REQUIRE(by_default.root != by_first.root);
+            REQUIRE(by_default.settings.contains("labeling_root=ng"));
+            REQUIRE_FALSE(by_default.settings.contains("labeling_root_rows"));
+            REQUIRE_FALSE(by_edge.settings.contains("labeling_root_rows"));
+            REQUIRE(by_first.settings.contains("labeling_root_rows=first"));
+        }
+    }
+}
+
+TEST_CASE(
+    "Ng labeling rows: the default solve and reduced-cost fixing do not depend on them (#253)",
+    "[labeling][model][ng][rc_fixing][edge_rows]") {
+    std::mt19937 rng(2537);
+    int64_t to_zero = 0;
+    for (int trial = 0; trial < 6; ++trial) {
+        for (const bool tour : {true, false}) {
+            INFO("trial " << trial << " tour " << tour);
+            const auto prob =
+                with_flat_edge_row(branching_problem(rng, 1 + (trial % 2), tour), 1.0, 6.0);
+
+            // The rounds in the tree carry capacity row 0, not the edge row.
+            const auto costs = random_costs(rng, prob);
+            pre::NgLabelingPool pool(prob);
+            const auto round = pool.bounds(costs.edges, costs.profits);
+            REQUIRE_FALSE(round.empty());
+            const auto carrying = [&](pre::NgRows rows) {
+                return pre::NgLabeling(prob, pre::NgCosts::kAny, rows)
+                    .bounds(costs.edges, costs.profits);
+            };
+            REQUIRE(same_bounds(round, carrying(pre::NgRows::kFirst)));
+            REQUIRE(round.edge_lb != carrying(pre::NgRows::kEdge).edge_lb);
+
+            // The same solve whatever the option says, labeling_root being walk.
+            cptp::SolverOptions fixing = {{"rc_fixing", "periodic"},
+                                          {"rc_fixing_interval", "1"},
+                                          {"rc_fixing_labeling", "ng"}};
+            fixing.insert(fixing.end(), kBranch.begin(), kBranch.end());
+            for (const auto& base : {cptp::SolverOptions{}, fixing}) {
+                const auto want = logged_solve(prob, base);
+                REQUIRE(want.result.is_optimal());
+                REQUIRE_THAT(want.result.objective, WithinAbs(best_cost(prob), 1e-6));
+                REQUIRE_FALSE(want.root.empty());
+                to_zero += base.empty() ? 0 : want.result.rc_fix0_count;
+                for (const char* rows : kRowNames) {
+                    INFO("rows " << rows << " fixing " << !base.empty());
+                    auto opts = base;
+                    opts.emplace_back("labeling_root_rows", rows);
+                    const auto got = logged_solve(prob, opts);
+                    REQUIRE(got.root == want.root);
+                    REQUIRE(got.result.objective == want.result.objective);
+                    REQUIRE(got.result.nodes == want.result.nodes);
+                    REQUIRE(got.result.simplex_iterations == want.result.simplex_iterations);
+                    REQUIRE(got.result.rc_fix0_count == want.result.rc_fix0_count);
+                    REQUIRE(got.result.rc_fix1_count == want.result.rc_fix1_count);
+                }
+            }
+        }
+    }
+    REQUIRE(to_zero > 0);
 }
 
 TEST_CASE("Ng labeling rows: which rows a choice carries (#253)", "[labeling][ng][edge_rows]") {

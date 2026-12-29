@@ -51,10 +51,11 @@ Bounds & Preprocessing:
                                            one the options above set; ng: ng-paths,
                                            which rows, join and 2cycle above leave as it is)
   --labeling_root_rows first|capacity|edge|both|surrogate
-                                           Rows those ng-paths carry (default first: capacity
-                                           row 0; capacity, edge: the tightest capacity or edge
-                                           row; both: one of each; surrogate: all rows, each
-                                           times 1/limit; row 0 where there is no such row)
+                                           Rows those ng-paths carry (default edge: the
+                                           tightest edge row; first: capacity row 0; capacity:
+                                           the tightest capacity row; both: the tightest of each;
+                                           surrogate: all rows, each times 1/limit; capacity
+                                           row 0 where there is no such row)
   --all_pairs_bounds true/false            All-pairs bounds for propagation + SPI
                                            (default false)
   --edge_elimination true/false            Edge elimination (default true, needs bounds)

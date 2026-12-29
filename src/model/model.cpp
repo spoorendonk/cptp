@@ -287,8 +287,11 @@ SolveResult Model::solve(const SolverOptions& options) {
     // The labeling behind the root's bounds (#251): `walk` (labeling_from) or
     // `ng` (ng_root_bounds, ng-paths). Not timed yet, so off.
     bool root_ng = false;
-    // The rows the ng-paths carry (#253). Not timed yet, so row 0.
-    auto root_rows = preprocess::NgRows::kFirst;
+    // The rows the ng-paths carry: the tightest edge row, else capacity row 0.
+    // By measurement (#253: 12 survey instances, 50 to 200 nodes, one seed,
+    // 50 s): `edge` solved the most, 9, and took about half the time of `first`
+    // where all choices solved; `both` ran into half the time limit on 6.
+    auto root_rows = preprocess::kDefaultRootRows;
 
     // --- Cut families ---
     CutFamilyFlags cut_flags;
@@ -660,7 +663,7 @@ SolveResult Model::solve(const SolverOptions& options) {
     if (root_ng) {
         nondefault_settings.emplace_back("labeling_root=ng");
     }
-    if (root_rows != preprocess::NgRows::kFirst) {
+    if (root_rows != preprocess::kDefaultRootRows) {
         nondefault_settings.push_back("labeling_root_rows=" + preprocess::ng_rows_name(root_rows));
     }
     if (all_pairs_bounds) {

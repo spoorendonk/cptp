@@ -32,6 +32,11 @@ enum class NgRows {
     kSurrogate,  ///< "surrogate": the sum of all rows, each times 1 / limit
 };
 
+/// The default of `labeling_root_rows`: the tightest edge row, or capacity
+/// row 0 when there is none. For the root alone: reduced-cost fixing
+/// (NgLabelingPool) stays on capacity row 0.
+inline constexpr NgRows kDefaultRootRows = NgRows::kEdge;
+
 /// Throws std::invalid_argument for any other value.
 NgRows parse_ng_rows(std::string_view value);
 
@@ -160,6 +165,6 @@ private:
 /// problem's own costs, carrying `rows` (#253).
 NgBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops = 0,
                         LabelingDeadline deadline = kNoLabelingDeadline,
-                        NgRows rows = NgRows::kFirst);
+                        NgRows rows = kDefaultRootRows);
 
 }  // namespace cptp::preprocess
