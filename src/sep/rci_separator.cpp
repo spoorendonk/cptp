@@ -146,7 +146,7 @@ double add_drop_search(RCICandidate& c, const Problem& prob, std::span<const dou
 
         // --- Drop phase ---
         bool drop_improved = true;
-        while (drop_improved) {
+        while (drop_improved && !ctx.past_deadline()) {
             drop_improved = false;
             int32_t best_drop = -1;
             double best_drop_viol = best_viol;
@@ -175,7 +175,7 @@ double add_drop_search(RCICandidate& c, const Problem& prob, std::span<const dou
 
         // --- Add phase ---
         bool add_improved = true;
-        while (add_improved) {
+        while (add_improved && !ctx.past_deadline()) {
             add_improved = false;
             int32_t best_add = -1;
             double best_add_viol = best_viol;
@@ -368,6 +368,9 @@ std::vector<Cut> RCISeparator::separate(const SeparationContext& ctx) {
             auto& out = per_candidate[static_cast<size_t>(idx)];
 
             for (const auto& row : rows) {
+                if (ctx.past_deadline()) {
+                    break;
+                }
                 const double Q = row.capacity;
                 const std::span<const double> d = row.demand;
 

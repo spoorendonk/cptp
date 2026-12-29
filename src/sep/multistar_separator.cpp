@@ -158,6 +158,9 @@ std::vector<Cut> MultistarSeparator::separate(const SeparationContext& ctx) {
         largest_side_ && ctx.support_graph != nullptr && ctx.support_capacity != nullptr;
 
     for (int32_t target = 0; target < n; ++target) {
+        if (ctx.past_deadline()) {
+            break;
+        }
         if (target == depot || (!is_tour && target == path_target) || ctx.y_values[target] <= tol) {
             continue;
         }

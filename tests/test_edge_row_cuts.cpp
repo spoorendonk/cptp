@@ -17,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -464,6 +465,29 @@ TEST_CASE("Edge row cuts: a path inequality cuts off a fractional point", "[edge
     cptp::sep::PathInequalitySeparator sep(prob);
     const auto cuts = sep.separate(context(prob, kFracX, kFracY, 0.1));
     REQUIRE(has_cut(cuts, {{1, 1.0}, {2, 1.0}, {6 + 2, -1.0}, {3, -1.0}}, 0.0, 0.5));
+}
+
+// Both separators start no path once the solve's time limit has passed
+// (#268), at the points of the two tests above; a far deadline changes nothing.
+TEST_CASE("Edge row cuts: the separators stop at their deadline",
+          "[edge_row_cuts][sep][deadline]") {
+    const auto now = std::chrono::steady_clock::now();
+    const auto cover_prob = frac_problem({1, 1, 1, 10, 1, 1}, {0, 0, 0, 0, 0}, 10.0);
+    const auto path_prob = frac_problem({1, 1, 1, 1, 8, 1}, {0, 0, 0, 0, 0}, 10.0);
+    cptp::sep::CycleCoverSeparator cover(cover_prob);
+    cptp::sep::PathInequalitySeparator path(path_prob);
+    const auto check = [&](cptp::sep::Separator& sep, const cptp::Problem& prob) {
+        CAPTURE(sep.name());
+        auto ctx = context(prob, kFracX, kFracY, 0.1);
+        const auto cuts = sep.separate(ctx);
+        REQUIRE_FALSE(cuts.empty());
+        ctx.deadline = now + std::chrono::hours(1);
+        REQUIRE(sep.separate(ctx).size() == cuts.size());
+        ctx.deadline = now - std::chrono::hours(1);
+        REQUIRE(sep.separate(ctx).empty());
+    };
+    check(cover, cover_prob);
+    check(path, path_prob);
 }
 
 // With both families on, or with the capacity cuts on the node rows (RGLM

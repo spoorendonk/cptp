@@ -28,7 +28,10 @@ General:
   --time_limit <sec>                       Wall-clock limit, preprocessing included, but HiGHS
                                            gets at least 0.1 s; 0 or none: no limit (default none)
                                            (the labelings before HiGHS stop at half of it,
-                                           the local search at half of what is left)
+                                           the local search at half of what is left).
+                                           HiGHS checks it only between its own steps, so a
+                                           large instance can end late: by up to about 10 s at
+                                           1000 nodes and 500000 edges, in its root rounding
   --threads N                              Threads for HiGHS and cptp's own parallel work
                                            (default: half the hardware threads, rounded up)
   --random_seed N                          Random seed for HiGHS and heuristics (default 0)

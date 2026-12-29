@@ -5,8 +5,12 @@
 #include "model/highs_bridge.h"
 #include "model/model.h"
 #include "model/options.h"
+#include "sep/multistar_separator.h"
+#include "sep/rci_separator.h"
+#include "sep/sec_separator.h"
 #include "util/logger.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -15,6 +19,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <regex>
 #include <sstream>
@@ -1407,6 +1412,133 @@ TEST_CASE("HiGHSBridge: a warm start outside HiGHS's column bounds is not report
         REQUIRE(r.has_solution());
         REQUIRE_THAT(r.objective, WithinAbs(-11.0, 1e-6));
         REQUIRE(r.tour.size() == 4);
+    }
+}
+
+// Past the solve's time limit the callbacks start no work (#268), except the
+// subtour cuts at integer points, without which HiGHS could take a wrong tour.
+// HiGHS itself gets no limit here, so with a deadline long past it solves on
+// without the rest and must still prove the optimum, found here by a dynamic
+// program over the node sets. The nodes lie in three clusters far from the
+// depot, so subtours are cheap and only the cuts keep them out, and the
+// capacity holds about half of them.
+TEST_CASE("HiGHSBridge: past its deadline only integer points are separated", "[model][deadline]") {
+    const bool past = GENERATE(false, true);
+    CAPTURE(past);
+
+    constexpr int32_t kNodes = 11;
+    const std::vector<double> xs = {0, 50, 54, 51, 55, -25, -28, -22, -25, -29, -21};
+    const std::vector<double> ys = {0, 0, 3, 6, -2, 43, 47, 48, -43, -46, -47};
+    const std::vector<double> profits = {0, 35, 48, 41, 44, 39, 31, 52, 43, 36, 47};
+    const std::vector<double> demands = {0, 4, 7, 5, 6, 5, 3, 8, 6, 4, 7};
+    const double capacity = 30.0;
+    auto dist = [&](int32_t i, int32_t j) {
+        const auto a = static_cast<size_t>(i);
+        const auto b = static_cast<size_t>(j);
+        return std::round(std::hypot(xs[a] - xs[b], ys[a] - ys[b]));
+    };
+    std::vector<cptp::Edge> edges;
+    std::vector<double> costs;
+    for (int32_t i = 0; i < kNodes; ++i) {
+        for (int32_t j = i + 1; j < kNodes; ++j) {
+            edges.push_back({i, j});
+            costs.push_back(dist(i, j));
+        }
+    }
+    cptp::Problem prob;
+    prob.build(kNodes, edges, costs, profits, demands, capacity, 0, 0);
+
+    // best[set][v]: the cheapest path from the depot through `set`, ending at
+    // v; node v + 1 is bit v.
+    constexpr int32_t kCustomers = kNodes - 1;
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+    double optimum = 0.0;
+    std::vector<std::vector<double>> best(size_t{1} << kCustomers,
+                                          std::vector<double>(kCustomers, kInf));
+    for (uint32_t set = 1; set < best.size(); ++set) {
+        double load = 0.0;
+        double profit = 0.0;
+        for (int32_t v = 0; v < kCustomers; ++v) {
+            if (((set >> v) & 1U) != 0) {
+                load += demands[static_cast<size_t>(v) + 1];
+                profit += profits[static_cast<size_t>(v) + 1];
+            }
+        }
+        const bool single = (set & (set - 1)) == 0;
+        for (int32_t v = 0; v < kCustomers; ++v) {
+            if (((set >> v) & 1U) == 0) {
+                continue;
+            }
+            double& cost = best[set][static_cast<size_t>(v)];
+            const auto& before = best[set & ~(1U << v)];
+            if (single) {
+                cost = dist(0, v + 1);
+            }
+            for (int32_t u = 0; u < kCustomers; ++u) {
+                cost = std::min(cost, before[static_cast<size_t>(u)] + dist(u + 1, v + 1));
+            }
+            if (!single && load <= capacity) {
+                optimum = std::min(optimum, cost + dist(v + 1, 0) - profit);
+            }
+        }
+    }
+    REQUIRE(optimum < 0.0);
+
+    Highs::resetThreadScheduler(true);
+    Highs highs;
+    highs.setOptionValue("output_flag", false);
+    highs.setOptionValue("presolve", "off");
+    highs.setOptionValue("threads", 1);
+    highs.setOptionValue("mip_rel_gap", 0.0);
+    cptp::Logger logger;
+    logger.set_enabled(false);
+    cptp::HiGHSBridge bridge(prob, highs, logger);
+    if (past) {
+        const auto deadline = std::chrono::steady_clock::now() - std::chrono::hours(1);
+        bridge.set_labeling_deadline(deadline);
+        bridge.set_heuristic_deadline(deadline);
+    }
+    bridge.add_separator(std::make_unique<cptp::sep::SECSeparator>());
+    bridge.add_separator(std::make_unique<cptp::sep::RCISeparator>());
+    bridge.add_separator(std::make_unique<cptp::sep::MultistarSeparator>());
+    // One round of root cuts and no HiGHS heuristics leave a tree to search,
+    // the only place propagation runs.
+    bridge.set_root_separation_limits(1, -1);
+    highs.setOptionValue("mip_heuristic_effort", 0.0);
+    bridge.build_formulation();
+    bridge.install_separators();
+    bridge.install_propagator();
+    bridge.set_heuristic_node_interval(1);
+    bridge.install_heuristic_callback();
+    // A poor tour, 0-1-2-0, to start from: propagation needs an upper bound.
+    std::vector<double> start(static_cast<size_t>(highs.getNumCol()), 0.0);
+    for (const int32_t e : {prob.find_edge(0, 1), prob.find_edge(0, 2), prob.find_edge(1, 2)}) {
+        start[static_cast<size_t>(e)] = 1.0;
+    }
+    for (const size_t i : {0, 1, 2}) {
+        start[edges.size() + i] = 1.0;
+    }
+    bridge.complete_solution(start);
+    bridge.set_warm_start_solution(start);
+    highs.run();
+    const auto r = bridge.extract_result();
+
+    REQUIRE(r.is_optimal());
+    REQUIRE_THAT(r.objective, WithinAbs(optimum, 1e-6));
+    REQUIRE_THAT(r.bound, WithinAbs(optimum, 1e-6));
+    REQUIRE(r.nodes > 1);
+    REQUIRE(r.separator_stats.at("SEC").cuts_added > 0);
+    const auto capacity_cuts =
+        r.separator_stats.at("RCI").cuts_added + r.separator_stats.at("Multistar").cuts_added;
+    // The phase times count the calls' own spans: exactly 0 without a call.
+    if (past) {
+        REQUIRE(capacity_cuts == 0);
+        REQUIRE(r.propagator_time_seconds == 0.0);
+        REQUIRE(r.heuristic_time_seconds == 0.0);
+    } else {
+        REQUIRE(capacity_cuts > 0);
+        REQUIRE(r.propagator_time_seconds > 0.0);
+        REQUIRE(r.heuristic_time_seconds > 0.0);
     }
 }
 

@@ -53,6 +53,9 @@ std::vector<Cut> RGLMSeparator::separate(const SeparationContext& ctx) {
     std::vector<Cut> all_cuts;
 
     for (int32_t target = 0; target < n; ++target) {
+        if (ctx.past_deadline()) {
+            break;
+        }
         if (target == depot || (!is_tour && target == path_target) || ctx.y_values[target] <= tol) {
             continue;
         }

@@ -3,6 +3,7 @@
 #include "core/digraph.h"
 #include "core/dinitz.h"
 
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -13,13 +14,21 @@ namespace cptp {
 /// Computes all pairwise min-cuts with n-1 max-flow calls.
 class gomory_hu_tree {
 public:
-    gomory_hu_tree(const digraph& g, const std::vector<double>& cap, int32_t root)
+    /// Stops before the next max-flow once `deadline` has passed; the tree is
+    /// then not complete() and must not be queried.
+    gomory_hu_tree(const digraph& g, const std::vector<double>& cap, int32_t root,
+                   std::chrono::steady_clock::time_point deadline =
+                       std::chrono::steady_clock::time_point::max())
         : root_(root), n_(g.num_nodes()), parent_(n_, root), weight_(n_, 0.0), cut_side_(n_) {
+        const bool has_deadline = deadline != std::chrono::steady_clock::time_point::max();
         // Gusfield's algorithm: for each node i != root, compute
         // max-flow(i, parent[i]) and update tree edges.
         for (int32_t i = 0; i < n_; ++i) {
             if (i == root) {
                 continue;
+            }
+            if (has_deadline && std::chrono::steady_clock::now() >= deadline) {
+                return;
             }
 
             dinitz alg(g, cap, i, parent_[i]);
@@ -47,7 +56,11 @@ public:
             // cut puts i on source side, swap. (Gusfield's full update)
             // Already handled by the j > i reparenting above.
         }
+        complete_ = true;
     }
+
+    /// False when the deadline stopped the construction.
+    [[nodiscard]] bool complete() const { return complete_; }
 
     struct CutInfo {
         double value;
@@ -119,6 +132,7 @@ private:
     std::vector<int32_t> parent_;
     std::vector<double> weight_;
     std::vector<std::vector<bool>> cut_side_;
+    bool complete_ = false;
 };
 
 }  // namespace cptp

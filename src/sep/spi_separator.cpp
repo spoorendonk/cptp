@@ -327,6 +327,9 @@ std::vector<Cut> SPISeparator::separate(const SeparationContext& ctx) {
             if (violation <= tol) {
                 continue;
             }
+            if (ctx.past_deadline()) {
+                return cuts;
+            }
 
             double lb = compute_set_lb(prob, ctx.all_pairs, {i, j}, max_dp_size_);
             if (lb > ub + 1e-6) {
@@ -379,6 +382,9 @@ std::vector<Cut> SPISeparator::separate(const SeparationContext& ctx) {
 
     size_t num_seeds = std::min(seeds.size(), static_cast<size_t>(max_seeds_));
     for (size_t si = 0; si < num_seeds; ++si) {
+        if (ctx.past_deadline()) {
+            break;
+        }
         auto [pi, pj, _] = seeds[si];
 
         std::vector<int32_t> set = {pi, pj};

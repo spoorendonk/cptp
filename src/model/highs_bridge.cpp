@@ -73,6 +73,12 @@ int32_t callback_threads(const HighsMipSolver& mipsolver, int32_t threads,
                : threads_beside_root_tasks(threads, pending_root_tasks);
 }
 
+/// True once `deadline` has passed (#268); reads no clock without one.
+bool past(std::chrono::steady_clock::time_point deadline) {
+    return deadline != std::chrono::steady_clock::time_point::max() &&
+           std::chrono::steady_clock::now() >= deadline;
+}
+
 }  // namespace
 
 HiGHSBridge::HiGHSBridge(const Problem& prob, Highs& highs, Logger& logger, double frac_tol)
@@ -368,6 +374,16 @@ void HiGHSBridge::install_separators() {
             }
         }
 
+        // Past the solve's time limit no round starts, and one that runs
+        // across it stops (#268): cuts at a fractional point only tighten the
+        // LP. An integer point is the exception: HiGHS may take it for a tour,
+        // so the subtour cuts that refuse it are always separated, in full.
+        const bool integral = lpRelaxation.getFractionalIntegers().empty();
+        if (!integral && past(labeling_deadline_)) {
+            return;
+        }
+        const auto sec_deadline = integral ? preprocess::kNoLabelingDeadline : labeling_deadline_;
+
         // Amortized separation: skip rounds to reduce overhead
         // (not applied for sub-MIPs — they are short-lived)
         if (!mipsolver.submip) {
@@ -438,7 +454,10 @@ void HiGHSBridge::install_separators() {
         auto [support_graph, capacity] = builder.build();
 
         // Build Gomory-Hu tree: n-1 max-flows instead of 3*n
-        gomory_hu_tree flow_tree(support_graph, capacity, prob_.source());
+        gomory_hu_tree flow_tree(support_graph, capacity, prob_.source(), sec_deadline);
+        if (!flow_tree.complete()) {
+            return;
+        }
 
         // Thread budget (#159): the separators run on `sep_threads` of it,
         // and the rest, plus the thread it runs on, goes to RCI's candidate
@@ -461,7 +480,10 @@ void HiGHSBridge::install_separators() {
             .upper_bound = mipsolver.mipdata_->upper_limit,
             .all_pairs = std::span<const double>(*all_pairs_),
             .threads = budget - sep_threads + 1,
+            .deadline = labeling_deadline_,
         };
+        sep::SeparationContext sec_ctx = ctx;
+        sec_ctx.deadline = sec_deadline;
 
         // Bounds for moving a dropped near-zero coefficient to the rhs
         // (#191): the model the MIP solver started from (for a sub-MIP, its
@@ -482,7 +504,7 @@ void HiGHSBridge::install_separators() {
             // Other separators (RCI, Multistar, etc.) add tightening cuts
             // but aren't needed for feasibility in short-lived sub-MIPs.
             sep::SECSeparator sec;
-            auto cuts = sec.separate(ctx);
+            auto cuts = sec.separate(sec_ctx);
             const auto it_cap = per_separator_max_cuts_.find(sec.name());
             const int32_t max_cuts =
                 (it_cap != per_separator_max_cuts_.end()) ? it_cap->second : max_cuts_per_sep_;
@@ -541,7 +563,8 @@ void HiGHSBridge::install_separators() {
                 [&](int i) {
                     const auto idx = static_cast<size_t>(i);
                     auto t0 = clock::now();
-                    results[idx] = separators_[idx]->separate(ctx);
+                    const bool is_sec = separators_[idx]->name() == "SEC";
+                    results[idx] = separators_[idx]->separate(is_sec ? sec_ctx : ctx);
                     elapsed[idx] = std::chrono::duration<double>(clock::now() - t0).count();
                 },
                 sep_threads);
@@ -733,6 +756,11 @@ void HiGHSBridge::install_propagator() {
         if (mipsolver.submip) {
             return;
         }
+        // Fixings only shrink the tree, so none are looked for past the
+        // solve's time limit (#268).
+        if (past(labeling_deadline)) {
+            return;
+        }
 
         const auto& f = prop_fwd;
         const auto& b = prop_bwd;
@@ -858,6 +886,9 @@ void HiGHSBridge::install_propagator() {
                 }
                 if (domain.col_lower_[e] < 0.5) {
                     continue;  // not fixed to 1
+                }
+                if (past(labeling_deadline)) {
+                    break;
                 }
                 proc[e] = true;
 
@@ -1103,6 +1134,9 @@ void HiGHSBridge::install_propagator() {
                                 parallel::parallel_for(
                                     0, static_cast<int>(candidates.size()),
                                     [&](int idx) {
+                                        if (past(labeling_deadline)) {
+                                            return;  // z_LR_minus stays infinite: no bound
+                                        }
                                         int32_t node_i = candidates[idx];
                                         // Copy profits and set forbidden node to -1e30
                                         std::vector<double> mod_profits = rc_profits;
@@ -1272,6 +1306,11 @@ void HiGHSBridge::install_heuristic_callback() {
                     data_in->user_has_solution = true;
                     data_in->user_solution = warm_start_solution_;
                 }
+                return;
+            }
+
+            // No heuristic starts past the solve's time limit (#268).
+            if (past(deadline)) {
                 return;
             }
 

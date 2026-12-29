@@ -182,7 +182,9 @@ public:
     void set_rc_fixing(RCFixingSettings settings) { rc_settings_ = settings; }
     void set_labeling_max_queue_pops(int64_t limit) { labeling_max_queue_pops_ = limit; }
     void set_label_rows(preprocess::LabelRows rows) { label_rows_ = rows; }
-    /// When the in-tree vector labeling stops: the solve's time limit (#115).
+    /// When the in-tree labeling stops: the solve's time limit (#115).
+    /// Separation and propagation stop then too (#268), except the subtour
+    /// cuts at an integer point, which a wrong tour would pass without.
     void set_labeling_deadline(preprocess::LabelingDeadline deadline) {
         labeling_deadline_ = deadline;
     }

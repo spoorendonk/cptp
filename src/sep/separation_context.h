@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <span>
@@ -51,6 +52,17 @@ struct SeparationContext {
     /// already use the budget. Every separator sees the same value, so the
     /// budget holds only while a single separator (RCI) reads it (#159).
     int32_t threads = 1;
+
+    /// When the separators stop, with the cuts found so far: the solve's time
+    /// limit (#268). None by default. The caller leaves it out where a cut is
+    /// needed to refuse an integer point.
+    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max();
+
+    /// True once `deadline` has passed; reads no clock without one.
+    [[nodiscard]] bool past_deadline() const {
+        return deadline != std::chrono::steady_clock::time_point::max() &&
+               std::chrono::steady_clock::now() >= deadline;
+    }
 };
 
 }  // namespace cptp::sep

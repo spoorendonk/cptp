@@ -222,6 +222,9 @@ std::vector<Cut> CombSeparator::separate(const SeparationContext& ctx) {
             if (comp[start] != 0) {
                 continue;
             }
+            if (ctx.past_deadline()) {
+                return cuts;
+            }
             const double yval = ctx.y_values[start];
 
             // Step 2: component of `start` over edges with 0 < x_e < yval.

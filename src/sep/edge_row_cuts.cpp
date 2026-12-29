@@ -108,6 +108,9 @@ void greedy_paths(const SeparationContext& ctx, Visit&& visit) {
         if (is_terminal(prob, start) || ctx.y_values[start] <= ctx.tol) {
             continue;
         }
+        if (ctx.past_deadline()) {
+            return;
+        }
         nodes.assign(1, start);
         edges.clear();
         on_path[start] = 1;

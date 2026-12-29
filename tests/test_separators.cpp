@@ -145,6 +145,92 @@ TEST_CASE("SEC separator finds violated cuts on fractional solution", "[sec]") {
     REQUIRE(!cuts.empty());
 }
 
+// The solve's time limit stops a separation round (#268): the flow tree says
+// that it is not complete, and a separator starts no work. A deadline that is
+// far off changes nothing. The deadlines are long past or an hour away, so
+// neither depends on how fast the machine is.
+TEST_CASE("Separation stops at its deadline", "[sep][deadline]") {
+    using Clock = std::chrono::steady_clock;
+    const auto past = Clock::now() - std::chrono::hours(1);
+    const auto later = Clock::now() + std::chrono::hours(1);
+
+    // Every separator that can cut gives the same cuts with a far deadline,
+    // and none with a past one.
+    const auto check = [&](cptp::sep::Separator& sep, cptp::sep::SeparationContext ctx) {
+        CAPTURE(sep.name());
+        const auto cuts = sep.separate(ctx);
+        REQUIRE_FALSE(cuts.empty());
+
+        ctx.deadline = later;
+        const auto same = sep.separate(ctx);
+        REQUIRE(same.size() == cuts.size());
+        for (size_t c = 0; c < cuts.size(); ++c) {
+            REQUIRE(same[c].indices == cuts[c].indices);
+            REQUIRE(same[c].values == cuts[c].values);
+            REQUIRE(same[c].rhs == cuts[c].rhs);
+        }
+
+        ctx.deadline = past;
+        REQUIRE(sep.separate(ctx).empty());
+    };
+
+    SECTION("flow tree, SEC, RCI, multistar and RGLM") {
+        // The cycle 1-2-3, cut off from the depot, with demand 9 over Q = 7.
+        const auto prob = make_small_problem();
+        const std::vector<double> x = {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
+        const std::vector<double> y(4, 1.0);
+        const auto support = build_support(prob, x);
+        REQUIRE(support.tree->complete());
+        REQUIRE(
+            cptp::gomory_hu_tree(support.graph, support.capacity, prob.source(), later).complete());
+        REQUIRE_FALSE(
+            cptp::gomory_hu_tree(support.graph, support.capacity, prob.source(), past).complete());
+
+        const cptp::sep::SeparationContext ctx{
+            .problem = prob,
+            .x_values = x,
+            .y_values = y,
+            .x_offset = 0,
+            .y_offset = prob.num_edges(),
+            .flow_tree = support.tree.get(),
+        };
+        cptp::sep::SECSeparator sec;
+        cptp::sep::RCISeparator rci;
+        cptp::sep::MultistarSeparator multistar;
+        cptp::sep::RGLMSeparator rglm;
+        check(sec, ctx);
+        check(rci, ctx);
+        check(multistar, ctx);
+        check(rglm, ctx);
+    }
+
+    SECTION("comb and SPI") {
+        // Handle {1,2,3} at x = 1/2 with teeth 1-0, 2-4 and 3-5 at x = 1:
+        // 1.5 + 3 - 3 > 1. Every pair of nodes is far apart for SPI.
+        const std::vector<cptp::Edge> edges = {{1, 2}, {2, 3}, {1, 3}, {0, 1}, {2, 4},
+                                               {3, 5}, {0, 4}, {4, 5}, {0, 5}};
+        const std::vector<double> x = {0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5};
+        const std::vector<double> y(6, 1.0);
+        cptp::Problem prob;
+        prob.build(6, edges, std::vector<double>(9, 1.0), std::vector<double>(6, 0.0),
+                   std::vector<double>(6, 1.0), 10.0, 0, 0);
+        const std::vector<double> all_pairs(36, 50.0);
+        const cptp::sep::SeparationContext ctx{
+            .problem = prob,
+            .x_values = x,
+            .y_values = y,
+            .x_offset = 0,
+            .y_offset = prob.num_edges(),
+            .upper_bound = 90.0,
+            .all_pairs = all_pairs,
+        };
+        cptp::sep::CombSeparator comb;
+        cptp::sep::SPISeparator spi;
+        check(comb, ctx);
+        check(spi, ctx);
+    }
+}
+
 TEST_CASE("SEC separator finds no cuts on integer feasible solution", "[sec]") {
     auto prob = make_small_problem();
     int32_t m = prob.num_edges();

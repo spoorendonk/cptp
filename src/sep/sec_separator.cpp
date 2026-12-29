@@ -17,6 +17,9 @@ std::vector<Cut> SECSeparator::separate(const SeparationContext& ctx) {
     std::vector<Cut> all_cuts;
 
     for (int32_t target = 0; target < n; ++target) {
+        if (ctx.past_deadline()) {
+            break;
+        }
         if (target == source || ctx.y_values[target] <= tol) {
             continue;
         }
