@@ -305,7 +305,8 @@ SolveResult Model::solve(const SolverOptions& options) {
     int32_t spi_max_grow_candidates = 40;
 
     // --- RC fixing ---
-    // rc_fixing_labeling=ng (#252) is not timed yet, so walk by default.
+    // rc_fixing_labeling is walk by measurement (#252: 108 solves with each,
+    // ng-paths at the root): both solved 86, ng about 5% slower in the mean.
     RCFixingSettings rc_settings;
 
     // --- Labeling work limit ---

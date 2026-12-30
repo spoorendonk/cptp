@@ -439,7 +439,11 @@ Fixing to 1: `rc_fixing_to_one` (false).
 `rc_fixing_labeling ng` takes $\bar{lb}_e$ and $L_i$ from the
 [ng-path labeling of the root](#ng-path-bounds-at-the-root) under the reduced
 costs instead; $L_i$ is then the least $\bar{lb}_e$ with $i$'s profit at
-$-10^{30}$. The default stays `walk`: `ng` has not been timed yet.
+$-10^{30}$. The default is `walk`: in a timed run without edge rows (#252: 60
+instances, two seeds, 108 solves with each, one thread, 30 s), with ng-paths at
+the root, both solved 86, but `ng` took about 5 % longer in the mean. Its rounds
+took 60 s in all against 10 s and left the number of nodes the same on 82 of the
+86, as ng-paths at the root leave little to fix.
 
 - **Rows**: capacity row 1 only, whatever `labeling_rows` and `labeling_root_rows` say.
 - **Rounds**: one graph serves every round, and only its arc costs change. Each round labels anew, over all loads and both directions; no label, bound, elimination or fixing of an earlier round's costs is used.
