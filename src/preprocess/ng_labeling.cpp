@@ -11,6 +11,7 @@
 #include <exception>
 #include <iterator>
 #include <limits>
+#include <new>
 #include <numeric>
 #include <stdexcept>
 #include <string>
@@ -765,8 +766,19 @@ size_t NgLabelingPool::idle() const {
 
 NgBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops, LabelingDeadline deadline,
                         NgRows rows) {
-    return NgLabeling(prob, NgCosts::kProblem, rows)
-        .bounds(prob.edge_costs(), prob.profits(), max_queue_pops, deadline);
+    NgBounds none;
+    if (past(deadline)) {  // before the object, whose making nothing stops
+        none.timed_out = true;
+        return none;
+    }
+    try {
+        return NgLabeling(prob, NgCosts::kProblem, rows)
+            .bounds(prob.edge_costs(), prob.profits(), max_queue_pops, deadline);
+    } catch (const std::invalid_argument&) {  // the library refuses the grid of the load window
+        return none;
+    } catch (const std::bad_alloc&) {
+        return none;
+    }
 }
 
 }  // namespace cptp::preprocess

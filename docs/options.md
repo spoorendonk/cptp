@@ -50,9 +50,10 @@ Bounds & Preprocessing:
                                            their cheapest labels (min) or by row-0 load (default load)
   --labeling_2cycle true/false             2-cycle elimination in the preprocessing single-row
                                            labelings (default false; not the vector or in-tree RC ones)
-  --labeling_root walk|ng                  Labeling behind the root's bounds (default walk: the
-                                           one the options above set; ng: ng-paths,
-                                           which rows, join and 2cycle above leave as it is)
+  --labeling_root walk|ng                  Labeling behind the root's bounds (default ng: ng-paths,
+                                           after the walk labeling, whose bounds stay where
+                                           ng-paths give none; walk: that labeling alone, the
+                                           one rows, join and 2cycle above are for)
   --labeling_root_rows first|capacity|edge|both|surrogate
                                            Rows those ng-paths carry (default edge: the
                                            tightest edge row; first: capacity row 0; capacity:

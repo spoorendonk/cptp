@@ -94,7 +94,9 @@ TEST_CASE("prove-only matches normal solve: tiny4", "[prove]") {
 
 // ── RC fixing tests ──
 
-/// Solve with RC fixing enabled in prove-only mode.
+/// Solve with RC fixing enabled in prove-only mode, with the walk labeling at
+/// the root: its bounds leave the rounds edges to fix that ng-paths there
+/// eliminate before the tree (#251).
 static cptp::SolveResult prove_rc_fixing(const char* path, double cutoff,
                                          const char* strategy = "root_only",
                                          bool fix_to_one = false, int time_limit = 30) {
@@ -106,6 +108,7 @@ static cptp::SolveResult prove_rc_fixing(const char* path, double cutoff,
     opts.emplace_back("threads", cptp::test::kTestThreads);
     opts.emplace_back("cutoff", std::to_string(cutoff));
     opts.emplace_back("heu_ws", "false");
+    opts.emplace_back("labeling_root", "walk");
     opts.emplace_back("rc_fixing", strategy);
     if (fix_to_one) {
         opts.emplace_back("rc_fixing_to_one", "true");
@@ -154,6 +157,7 @@ TEST_CASE("rc_fixing periodic: tiny4 tour optimal", "[prove][rc_fixing]") {
     opts.emplace_back("time_limit", "30");
     opts.emplace_back("cutoff", "-11.0");
     opts.emplace_back("heu_ws", "false");
+    opts.emplace_back("labeling_root", "walk");  // as prove_rc_fixing
     opts.emplace_back("rc_fixing", "periodic");
     opts.emplace_back("rc_fixing_interval", "10");
     auto r = model.solve(opts);
@@ -217,6 +221,7 @@ TEST_CASE("rc_fixing periodic: tiny4 path optimal", "[prove][rc_fixing]") {
     opts.emplace_back("time_limit", "30");
     opts.emplace_back("cutoff", "-13.0");
     opts.emplace_back("heu_ws", "false");
+    opts.emplace_back("labeling_root", "walk");  // as prove_rc_fixing
     opts.emplace_back("rc_fixing", "periodic");
     opts.emplace_back("rc_fixing_interval", "10");
     auto r = model.solve(opts);
@@ -232,6 +237,7 @@ TEST_CASE("rc_fixing periodic + fix_to_one: tiny4 tour", "[prove][rc_fixing]") {
     opts.emplace_back("time_limit", "30");
     opts.emplace_back("cutoff", "-11.0");
     opts.emplace_back("heu_ws", "false");
+    opts.emplace_back("labeling_root", "walk");  // as prove_rc_fixing
     opts.emplace_back("rc_fixing", "periodic");
     opts.emplace_back("rc_fixing_interval", "10");
     opts.emplace_back("rc_fixing_to_one", "true");
@@ -274,6 +280,7 @@ TEST_CASE("rc_fixing keeps the optimum: P-n70-k10-12 with 5 rows (#114)", "[rc_f
         auto opts = kQuiet;
         opts.emplace_back("time_limit", "120");
         opts.emplace_back("threads", "1");
+        opts.emplace_back("labeling_root", "walk");  // leaves the rounds more to fix, as then
         opts.emplace_back("rc_fixing", rc);
         const auto r = model.solve(opts);
         INFO("rc_fixing = " << rc);
@@ -294,6 +301,7 @@ TEST_CASE("rc_fixing keeps the optimum: P-n55-k7-116 with 10 rows, surrogate lab
     auto opts = kQuiet;
     opts.emplace_back("time_limit", "120");
     opts.emplace_back("threads", "1");
+    opts.emplace_back("labeling_root", "walk");  // the labeling labeling_rows is for
     opts.emplace_back("labeling_rows", "surrogate");
     const auto r = model.solve(opts);
     INFO("status " << static_cast<int>(r.status) << ", objective " << r.objective << ", time "

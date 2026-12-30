@@ -565,6 +565,7 @@ struct LoggedSolve {
     cptp::SolveResult result;
     std::string settings;
     std::vector<std::string> root;
+    std::string log;  // all of it
 };
 
 LoggedSolve logged_solve(const cptp::Problem& prob, const cptp::SolverOptions& more) {
@@ -583,7 +584,8 @@ LoggedSolve logged_solve(const cptp::Problem& prob, const cptp::SolverOptions& m
         model.set_problem(prob);
         out.result = model.solve(opts);
     }
-    std::istringstream lines(log.str());
+    out.log = log.str();
+    std::istringstream lines(out.log);
     for (std::string line; std::getline(lines, line);) {
         if (line.contains("Settings  :")) {
             out.settings = line;
@@ -591,6 +593,36 @@ LoggedSolve logged_solve(const cptp::Problem& prob, const cptp::SolverOptions& m
             out.root.push_back(line.substr(0, line.find("time=")));
         }
     }
+    return out;
+}
+
+// branching_problem with two customers more, joined to each other and to
+// customers 1 to 3, between which going back and forth pays. At `demand` 0
+// that never ends by load, so the walk labeling gives no bounds.
+cptp::Problem with_pair(const cptp::Problem& prob, double demand) {
+    const int32_t a = prob.num_nodes();
+    const int32_t b = a + 1;
+    std::vector<cptp::Edge> edges;
+    for (const auto e : prob.graph().edges()) {
+        edges.push_back({prob.graph().edge_source(e), prob.graph().edge_target(e)});
+    }
+    std::vector<double> costs = prob.edge_costs();
+    for (int32_t v = 1; v <= 3; ++v) {
+        edges.push_back({v, a});
+        edges.push_back({v, b});
+        costs.insert(costs.end(), {4.0, 5.0});
+    }
+    edges.push_back({a, b});
+    costs.push_back(1.0);
+    std::vector<double> profits = prob.profits();
+    profits.insert(profits.end(), {3.0, 3.0});
+    auto demands = prob.demand_rows();
+    for (auto& row : demands) {
+        row.insert(row.end(), {demand, demand});
+    }
+    cptp::Problem out;
+    out.build(b + 1, edges, costs, profits, demands, prob.capacities(), prob.source(),
+              prob.target());
     return out;
 }
 
@@ -761,6 +793,153 @@ TEST_CASE("Ng labeling: labeling_root keeps the optimum (#251)", "[model][ng]") 
     auto opts = kQuiet;
     opts.emplace_back("labeling_root", "paths");
     REQUIRE_THROWS_AS(model.solve(opts), std::invalid_argument);
+}
+
+TEST_CASE("Ng labeling: a solve takes the root's bounds from ng-paths by default (#251)",
+          "[labeling][model][ng]") {
+    std::mt19937 rng(2514);
+    for (const bool tour : {true, false}) {
+        int others = 0;  // without an edge row, where the walk labeling's bounds are others
+        for (int trial = 0; trial < 12; ++trial) {
+            INFO("tour " << tour << " trial " << trial);
+            const auto plain = random_problem(rng, {.tour = tour, .capacity = 9.0});
+            // At most three edges, where the capacity row has room for more.
+            const auto tight =
+                with_flat_edge_row(random_problem(rng, {.tour = tour, .capacity = 20.0}), 1.0, 3.0);
+            for (const auto* prob : {&plain, &tight}) {
+                const auto by_default = logged_solve(*prob, {});
+                const auto by_ng = logged_solve(*prob, {{"labeling_root", "ng"}});
+                const auto by_walk = logged_solve(*prob, {{"labeling_root", "walk"}});
+                REQUIRE_FALSE(by_ng.root.empty());
+                REQUIRE(by_default.root == by_ng.root);
+                REQUIRE_FALSE(by_default.settings.contains("labeling_root="));
+                REQUIRE_FALSE(by_ng.settings.contains("labeling_root="));
+                REQUIRE(by_walk.settings.contains("labeling_root=walk"));
+                if (prob == &tight) {
+                    REQUIRE(by_default.root != by_walk.root);
+                } else {
+                    others += by_default.root == by_walk.root ? 0 : 1;
+                }
+            }
+        }
+        REQUIRE(others > 0);
+    }
+}
+
+TEST_CASE("Ng labeling: the default solve is right where ng-paths give no bounds (#251)",
+          "[labeling][model][ng]") {
+    // Too many customers that consume nothing on the edge row the ng-paths
+    // carry; the walk labeling is on the capacity row, and its bounds stay.
+    const auto idle = idle_line(80, 3.0);
+    REQUIRE(pre::ng_root_bounds(idle).empty());
+    const auto kept = logged_solve(idle, {});
+    INFO(kept.log);
+    REQUIRE(kept.result.is_optimal());
+    REQUIRE_THAT(kept.result.objective, WithinAbs(best_cost(idle), 1e-6));
+    REQUIRE_FALSE(kept.root.empty());
+    REQUIRE(kept.root == logged_solve(idle, {{"labeling_root", "walk"}}).root);
+
+    // Neither labeling gives any.
+    const auto line = weightless_line(80);
+    REQUIRE(pre::ng_root_bounds(line).empty());
+    const auto none = logged_solve(line, {});
+    REQUIRE(none.result.is_optimal());
+    REQUIRE_THAT(none.result.objective, WithinAbs(best_cost(line), 1e-6));
+    REQUIRE(none.root.empty());
+
+    // Loads whose sum is no number, under no limit: the library refuses them.
+    const auto endless = flat_problem({{.node = 1e308, .limit = kInf}}, {});
+    REQUIRE(pre::ng_root_bounds(endless).empty());
+    const auto refused = logged_solve(endless, {});
+    REQUIRE(refused.result.is_optimal());
+    REQUIRE_THAT(refused.result.objective, WithinAbs(best_cost(endless), 1e-6));
+}
+
+TEST_CASE("Ng labeling: out of work, a solve has the walk labeling's bounds (#251)",
+          "[labeling][model][ng]") {
+    std::mt19937 rng(2515);
+    for (const bool tour : {true, false}) {
+        INFO("tour " << tour);
+        // Little room in the capacity row, so the walk labeling is short, and
+        // much in the edge row, which the ng-paths carry.
+        const auto prob = random_problem(
+            rng, {.nodes = 9, .tour = tour, .capacity = 6.0, .edge_rows = 1, .limit = 60.0});
+        const auto walk_ends = [&](int64_t pops) {
+            return !pre::labeling_from(prob, prob.source(), pops).empty() &&
+                   !pre::labeling_from(prob, prob.target(), pops).empty();
+        };
+        int64_t pops = 1;
+        while (!walk_ends(pops)) {
+            ++pops;
+        }
+        const auto spent = pre::ng_root_bounds(prob, pops);
+        REQUIRE(spent.empty());
+        REQUIRE_FALSE(spent.timed_out);
+
+        const std::string budget = std::to_string(pops);
+        const auto by_default = logged_solve(prob, {{"labeling_max_queue_pops", budget}});
+        const auto by_walk =
+            logged_solve(prob, {{"labeling_max_queue_pops", budget}, {"labeling_root", "walk"}});
+        INFO(by_default.log);
+        REQUIRE_FALSE(by_walk.root.empty());
+        REQUIRE(by_default.root == by_walk.root);
+        REQUIRE(by_default.result.is_optimal());
+        REQUIRE_THAT(by_default.result.objective, WithinAbs(best_cost(prob), 1e-6));
+    }
+}
+
+TEST_CASE("Ng labeling: ng-paths run last, in the time the walk labelings leave (#251)",
+          "[labeling][model][ng]") {
+    // All share one deadline, so the order is what keeps ng-paths from using
+    // up the time of the others. The log has a line from each.
+    const auto solve = logged_solve(idle_line(80, 3.0),
+                                    {{"labeling_rows", "vector"}, {"all_pairs_bounds", "true"}});
+    INFO(solve.log);
+    const auto walk = solve.log.find("vector labels:");
+    const auto all_pairs = solve.log.find("all_pairs_reachable=");
+    const auto ng = solve.log.find("ng-path labeling gave no bounds");
+    REQUIRE(ng != std::string::npos);
+    REQUIRE(walk < all_pairs);
+    REQUIRE(all_pairs < ng);
+}
+
+TEST_CASE("Ng labeling: no reduced-cost fixing on bounds from ng-paths alone (#251)",
+          "[labeling][model][ng][rc_fixing]") {
+    std::mt19937 rng(2516);
+    // The default strategy, and one that would run at every call.
+    const cptp::SolverOptions often = {{"rc_fixing", "periodic"}, {"rc_fixing_interval", "1"}};
+    for (const auto& strategy : {cptp::SolverOptions{}, often}) {
+        // Without the warm start, so that the incumbent improves in the tree,
+        // which the default strategy waits for.
+        cptp::SolverOptions opts = {{"heu_ws", "false"}};
+        opts.insert(opts.end(), strategy.begin(), strategy.end());
+        opts.insert(opts.end(), kBranch.begin(), kBranch.end());
+        int with_rounds = 0;
+        for (int trial = 0; trial < 6; ++trial) {
+            for (const bool tour : {true, false}) {
+                INFO("trial " << trial << " tour " << tour << " often " << !strategy.empty());
+                const auto base = branching_problem(rng, 1, tour);
+
+                // The walk labeling fails, the ng-paths do not.
+                const auto prob = with_pair(base, 0.0);
+                REQUIRE(pre::labeling_from(prob, prob.source()).empty());
+                const auto solve = logged_solve(prob, opts);
+                INFO(solve.log);
+                REQUIRE_FALSE(solve.root.empty());
+                REQUIRE(solve.log.contains("bounds from ng-paths alone"));
+                REQUIRE(solve.result.is_optimal());
+                REQUIRE_THAT(solve.result.objective, WithinAbs(best_cost(prob), 1e-6));
+                // The time of the rounds is 0 only when none ran.
+                REQUIRE(solve.result.rc_time_seconds == 0.0);
+
+                // Where the pair takes up load, both end, and rounds run.
+                const auto heavy = logged_solve(with_pair(base, 1.0), opts);
+                REQUIRE_FALSE(heavy.log.contains("bounds from ng-paths alone"));
+                with_rounds += heavy.result.rc_time_seconds > 0.0 ? 1 : 0;
+            }
+        }
+        REQUIRE(with_rounds > 0);
+    }
 }
 
 TEST_CASE("Ng labeling: a reused object's rounds are valid and a new one's (#252)",
@@ -1168,8 +1347,11 @@ TEST_CASE("Reduced-cost fixing with ng-paths in a parallel tree search: B-n45-k6
           "[model][ng][rc_fixing][parallel][slow][procs4]") {
     cptp::Model model;
     model.set_problem(cptp::io::load("benchmarks/instances/spprclib/B-n45-k6-54.sppcc"));
+    // The walk labeling at the root leaves edges for the rounds to fix, which
+    // ng-paths there eliminate before the tree.
     const auto result = model.solve({{"output_flag", "false"},
                                      {"time_limit", "120"},
+                                     {"labeling_root", "walk"},
                                      {"parallel", "on"},
                                      {"threads", "4"},
                                      {"rc_fixing", "periodic"},
@@ -1350,7 +1532,7 @@ TEST_CASE("Ng labeling rows: with an edge row the default is edge (#253)",
             REQUIRE_FALSE(by_edge.root.empty());
             REQUIRE(by_default.root == by_edge.root);
             REQUIRE(by_default.root != by_first.root);
-            REQUIRE(by_default.settings.contains("labeling_root=ng"));
+            REQUIRE_FALSE(by_default.settings.contains("labeling_root="));  // ng is the default
             REQUIRE_FALSE(by_default.settings.contains("labeling_root_rows"));
             REQUIRE_FALSE(by_edge.settings.contains("labeling_root_rows"));
             REQUIRE(by_first.settings.contains("labeling_root_rows=first"));
@@ -1358,9 +1540,8 @@ TEST_CASE("Ng labeling rows: with an edge row the default is edge (#253)",
     }
 }
 
-TEST_CASE(
-    "Ng labeling rows: the default solve and reduced-cost fixing do not depend on them (#253)",
-    "[labeling][model][ng][rc_fixing][edge_rows]") {
+TEST_CASE("Ng labeling rows: a walk root and reduced-cost fixing do not depend on them (#253)",
+          "[labeling][model][ng][rc_fixing][edge_rows]") {
     std::mt19937 rng(2537);
     int64_t to_zero = 0;
     for (int trial = 0; trial < 6; ++trial) {
@@ -1382,18 +1563,21 @@ TEST_CASE(
             REQUIRE(round.edge_lb != carrying(pre::NgRows::kEdge).edge_lb);
 
             // The same solve whatever the option says, labeling_root being walk.
-            cptp::SolverOptions fixing = {{"rc_fixing", "periodic"},
+            const cptp::SolverOptions walk = {{"labeling_root", "walk"}};
+            cptp::SolverOptions fixing = {{"labeling_root", "walk"},
+                                          {"rc_fixing", "periodic"},
                                           {"rc_fixing_interval", "1"},
                                           {"rc_fixing_labeling", "ng"}};
             fixing.insert(fixing.end(), kBranch.begin(), kBranch.end());
-            for (const auto& base : {cptp::SolverOptions{}, fixing}) {
+            for (const auto& base : {walk, fixing}) {
+                const bool fixes = base.size() > walk.size();
                 const auto want = logged_solve(prob, base);
                 REQUIRE(want.result.is_optimal());
                 REQUIRE_THAT(want.result.objective, WithinAbs(best_cost(prob), 1e-6));
                 REQUIRE_FALSE(want.root.empty());
-                to_zero += base.empty() ? 0 : want.result.rc_fix0_count;
+                to_zero += fixes ? want.result.rc_fix0_count : 0;
                 for (const char* rows : kRowNames) {
-                    INFO("rows " << rows << " fixing " << !base.empty());
+                    INFO("rows " << rows << " fixing " << fixes);
                     auto opts = base;
                     opts.emplace_back("labeling_root_rows", rows);
                     const auto got = logged_solve(prob, opts);

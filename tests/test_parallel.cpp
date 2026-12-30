@@ -93,9 +93,11 @@ TEST_CASE("Model: a solve's parallel_for spawns at most threads - 1 threads",
     INFO("threads = " << threads << ", parallel = " << parallel);
     cptp::Model model;
     model.set_problem(cptp::io::load("benchmarks/instances/spprclib/B-n45-k6-54.sppcc"));
+    // labeling_root=walk leaves reduced-cost fixing more open edges and nodes.
     const cptp::SolverOptions opts = {
         {"output_flag", "false"}, {"time_limit", "60"},      {"threads", std::to_string(threads)},
-        {"parallel", parallel},   {"rc_fixing", "adaptive"}, {"rc_fixing_to_one", "true"}};
+        {"parallel", parallel},   {"rc_fixing", "adaptive"}, {"rc_fixing_to_one", "true"},
+        {"labeling_root", "walk"}};
     cptp::parallel::reset_peak_spawned_threads();
     const auto r = model.solve(opts);
     REQUIRE(r.is_optimal());

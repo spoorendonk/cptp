@@ -2412,6 +2412,7 @@ TEST_CASE("Multicap: labeling_rows = all keeps every row's optimum", "[multicap]
             fill_model(model, c.rows);
             model.set_depot(0);
             auto opts = kQuiet;
+            opts.emplace_back("labeling_root", "walk");  // ng-paths would replace its bounds
             opts.emplace_back("labeling_rows", rows);
             const auto result = model.solve(opts);
             REQUIRE(result.is_optimal());
@@ -2650,6 +2651,7 @@ TEST_CASE("Multicap: labeling_join = load and labeling_2cycle keep the optimum (
                 fill_model(model, c.rows);
                 model.set_depot(0);
                 auto opts = kQuiet;
+                opts.emplace_back("labeling_root", "walk");  // the labeling both options are for
                 opts.emplace_back("labeling_join", join);
                 opts.emplace_back("labeling_2cycle", two_cycle);
                 const auto result = model.solve(opts);
@@ -2710,6 +2712,7 @@ TEST_CASE("Labeling join: s-t path solves agree across labeling_join and 2cycle 
             cptp::Model model;
             model.set_problem(prob);
             auto opts = kQuiet;
+            opts.emplace_back("labeling_root", "walk");  // the labeling both options are for
             opts.emplace_back("labeling_join", join);
             opts.emplace_back("labeling_2cycle", two_cycle);
             const auto result = model.solve(opts);
@@ -2741,6 +2744,7 @@ TEST_CASE("Multistar: a zero GLM coefficient leaves the solve within its time li
         cptp::Model model;
         model.set_problem(prob);
         auto opts = kQuiet;
+        opts.emplace_back("labeling_root", "walk");  // the labeling both options are for
         opts.emplace_back("labeling_join", join);
         opts.emplace_back("labeling_2cycle", "false");
         const auto result = model.solve(opts);

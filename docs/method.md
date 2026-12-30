@@ -21,7 +21,7 @@ bookkeeping, which are in the source.
 | [Labeling bounds](#labeling-bounds) | `labeling_elim_bounds` | `true` | bool |
 | [All-pairs bounds](#labeling-bounds) | `all_pairs_bounds` | `false` | bool |
 | [2-cycle elimination](#labeling-bounds) | `labeling_2cycle` | `false` | bool |
-| [Root labeling](#ng-path-bounds-at-the-root) | `labeling_root` | `walk` | `walk`, `ng` |
+| [Root labeling](#ng-path-bounds-at-the-root) | `labeling_root` | `ng` | `walk`, `ng` |
 | [Rows of root ng-paths](#rows-the-ng-paths-carry) | `labeling_root_rows` | `edge` | `first`, `capacity`, `edge`, `both`, `surrogate` |
 | [Edge elimination](#elimination) | `edge_elimination` | `true` | bool |
 | [Node elimination](#elimination) | `edge_elimination_nodes` | `true` | bool |
@@ -284,25 +284,34 @@ $$ f(v) = \min \{ c(P) - p(P) : P \text{ a walk from } s \text{ to } v,\ d(P) \l
 - Walks may repeat nodes; `labeling_2cycle` forbids $u \to v \to u$ (not in the `vector` labeling).
 - $b$ is the same from $t$.
 - If row 1's run passes `labeling_max_queue_pops` (10⁶) or half the time limit, or
-  finds a negative-cost cycle of zero demand, there is no bound and everything
-  that needs one is off; a later row whose run fails is left out.
+  finds a negative-cost cycle of zero demand, this labeling gives no bound. Then
+  all-pairs bounds and reduced-cost fixing, which would run it again, are off,
+  and so is everything else that needs a bound unless the
+  [ng-paths](#ng-path-bounds-at-the-root) give one. A later row whose run fails
+  is left out.
 - `all_pairs_bounds` runs it from every node, giving $\ell(u, v)$; if any run fails, there is no $\ell$.
 
 ### Ng-path bounds at the root
 
-`labeling_root ng` takes $f$, $b$ and $lb_e$ at the root from the ng-path
-labeling of [bucket-graph-spprc](https://github.com/spoorendonk/bucket-graph-spprc)
-(Baldacci et al. ng-paths, Sadykov et al. bucket graph) instead. An ng-path
+`labeling_root ng`, the default, takes $f$, $b$ and $lb_e$ at the root from the
+ng-path labeling of [bucket-graph-spprc](https://github.com/spoorendonk/bucket-graph-spprc)
+(Baldacci et al. ng-paths, Sadykov et al. bucket graph) instead of the walk
+labeling above, whose bounds stay where the ng-paths give none. An ng-path
 returns to a node $v$ only after passing a node whose ng-set does not hold $v$.
+In a timed run without edge rows (#251: 60 instances, one seed, one thread,
+30 s), with the ng-path labeling run alone, `ng` solved 49 and `walk` 47, in
+about half the mean time.
 
 - **Graph**: two arcs per edge, $u \to v$ with cost $c_e - p_v$ and, on row 1, load $d_v$; the depot split into a source and a sink, so no path passes through a terminal. The source's profit and load are on the arcs out of it.
 - **Rows**: the tightest edge resource row, or capacity row 1 when there is none, a valid relaxation, whatever `labeling_rows` says; `labeling_root_rows` [chooses others](#rows-the-ng-paths-carry).
 - **Ng-sets**: the 8 nearest customers by edge cost.
 - $lb_e$ is the least cost of an ng-path within the limits of the rows carried through $e$, over both its arcs, so an edge goes only when both do.
-- **Strength**: on an edge row, either labeling's bounds can be the stronger. On row 1, never below the default labeling's; `labeling_2cycle` can still be the stronger where $u \to v \to u$ is an ng-path, $u$ being no near neighbour of $v$.
-- **Zero-demand customers with a negative cycle**, on which the default labeling gives no bound: each customer's ng-set then also holds all those it reaches through zero-demand customers, so no walk repeats one without taking up load. With more than 32 such customers together there is no bound either.
-- **Limits**: half the time limit, and `labeling_max_queue_pops` as that many labels' extensions per direction, counted at the graph's mean degree. Past either there is no bound, as above.
-- All-pairs bounds keep the default labeling; reduced-cost fixing has [its own option](#ng-path-bounds-in-the-tree).
+- **Strength**: on an edge row, either labeling's bounds can be the stronger. On row 1, never below the walk labeling's by default; `labeling_2cycle` can still be the stronger where $u \to v \to u$ is an ng-path, $u$ being no near neighbour of $v$.
+- **Zero-demand customers with a negative cycle**, on which the walk labeling gives no bound: each customer's ng-set then also holds all those it reaches through zero-demand customers, so no walk repeats one without taking up load. With more than 32 such customers together there is no bound either.
+- **Limits**: the time below, and `labeling_max_queue_pops` as that many labels' extensions per direction, counted at the graph's mean degree. Past either the ng-paths give no bound, nor do they when memory runs out or the row carried has no finite load window.
+- **Time**: the labelings before the tree share half the time limit, one after the other: the walk labeling, the all-pairs bounds if on, then the ng-paths in what is left. So the walk labelings have the time they have under `walk`, and whenever they end in it their bounds are there, also when the ng-paths run out of time or work. Where they use up the half, the ng-paths do not start. The price is the walk labeling's time on top of the ng-paths'.
+- **When only the ng-paths give bounds**, elimination and propagation use them, but all-pairs bounds and reduced-cost fixing stay off, as under `walk`: either would start the walk labeling that failed again, reduced-cost fixing with no limit but the solve's.
+- All-pairs bounds keep the walk labeling; reduced-cost fixing has [its own option](#ng-path-bounds-in-the-tree).
 
 ### Rows the ng-paths carry
 
@@ -350,7 +359,7 @@ $$ r_k(v) = \mathrm{dist}_k(s, v) + \mathrm{dist}_k(t, v) - d^k_v $$
 Edge elimination: `edge_elimination` (true); node elimination: `edge_elimination_nodes` (true).
 
 - With `labeling_join load`, $lb_e$ is raised to the join of the labels at $u$ and $v$ whose loads together fit $Q$ ($+\,d_0$ for a tour).
-- With `labeling_root ng`, $lb_e$ is the [ng-path bound](#ng-path-bounds-at-the-root).
+- With `labeling_root ng` (the default), $lb_e$ is the [ng-path bound](#ng-path-bounds-at-the-root) where there is one.
 - $\mathrm{dist}_k(s, v)$ is the least row-$k$ demand of a path from $s$ to $v$, not counting $d^k_s$ (Dijkstra); $t = s$ on a tour; that reachability test is always on.
 - The best seed's UB only prunes the warm start's own local-search graph.
 
@@ -441,7 +450,7 @@ $-10^{30}$. The default stays `walk`: `ng` has not been timed yet.
   - one pass over the graph's buckets in one direction, about 0.34 s;
   - reading the bounds off the labels once all are found and joined; such a round still fixes.
 - **Parallel tree search**: rounds that run at once have a graph each, kept for later rounds, so memory grows with the number that ever ran at once.
-- Independent of `labeling_root`, but there is no reduced-cost fixing when the root's labeling gave no bound.
+- Independent of `labeling_root`, but there is no reduced-cost fixing, with either labeling, when the root's walk labeling gave no bound.
 
 ## Warm-start heuristic
 
@@ -528,7 +537,7 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 | Heuristics' feasibility | every row |
 | Formulation, reachability test | every bounded row |
 | Rounded capacity, multistar, rounded GLM | every bounded row with $Q_k > 0$; `most_violated`: per set the most violated row's cut; `first`: row 1. `capacity_cut_surrogate` adds the surrogate row $\sum_k d^k / Q_k$ over those rows, when two or more, to RCI and RGLM; `capacity_cut_edge_rows` adds each [edge row's node row](#edge-rows-as-capacity-rows) to all three |
-| Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row. With `labeling_root ng`, the root's bounds are on the rows of [`labeling_root_rows`](#rows-the-ng-paths-carry) instead |
+| Labeling: elimination, propagation, RC fixing, SPI | row 1; `all`: the maximum over row 1 and each bounded row; `surrogate`: row 1 and the surrogate row; `vector`: the maximum of row 1 and one labeling with a load per bounded row. With `labeling_root ng` (the default), the root's bounds are on the rows of [`labeling_root_rows`](#rows-the-ng-paths-carry) instead, where the ng-paths give any |
 | Join of labeling halves, LP-guided tie-break, cluster seeds | row 1 |
 | Demand and cluster hyperplanes | row 1 and each bounded row with $Q_k > 0$, each only when its demands off $s$ are integer |
 | Subtour elimination, comb, cycle cover, path inequalities | none |
@@ -538,7 +547,7 @@ Rows are numbered $k = 1, \dots, m$ as in the model; the code, its log and
 $$ \sum_{e \in E} l^r_e x_e + \sum_{i \in V} a^r_i y_i \le L_r, \qquad r = 1, \dots, R $$
 
 - **Formulation:** one row each with $L_r < 10^{17}$ and an amount above 0. A tour's depot edge, $x_e = 2$, counts twice; $y_0 = 1$, so $a^r_0$ always counts.
-- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid. The exceptions are the optional [cycle cover](#cycle-cover) and [path inequalities](#path-inequalities), which cut on each row with $L_r < 10^{17}$, the capacity cuts on each row's node row, below, and the root's optional ng-path bounds, which [carry an edge row](#rows-the-ng-paths-carry) by default.
+- **The cuts and bounds ignore them:** the cuts, labeling bounds, elimination, propagation and fixing work on the relaxation without them, which stays valid. The exceptions are the optional [cycle cover](#cycle-cover) and [path inequalities](#path-inequalities), which cut on each row with $L_r < 10^{17}$, the capacity cuts on each row's node row, below, and the root's ng-path bounds, which [carry an edge row](#rows-the-ng-paths-carry) by default.
 - **Heuristics:** every move of the warm-start and LP-guided heuristics keeps every row. A move that leaves the objective as it is, as every reordering at zero travel cost, is taken when it frees room under the rows (the tightest row's slack relative to its limit, then their sum); insertion breaks cost ties by the smaller share of the remaining limits, and the local search adds the customer with the largest gain per share.
 - **R = 0** (the default) gives the model without them.
 

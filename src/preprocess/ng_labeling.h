@@ -176,7 +176,10 @@ private:
 };
 
 /// The bounds at the root (#251): one round of an NgLabeling with the
-/// problem's own costs, carrying `rows` (#253).
+/// problem's own costs, carrying `rows` (#253). None (empty) also when the
+/// deadline is already past, before any work, and when memory runs out or the
+/// library refuses the load window, one that is not finite: this is the
+/// default at the root, so it never fails a solve.
 NgBounds ng_root_bounds(const Problem& prob, int64_t max_queue_pops = 0,
                         LabelingDeadline deadline = kNoLabelingDeadline,
                         NgRows rows = kDefaultRootRows);

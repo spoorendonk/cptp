@@ -439,8 +439,10 @@ TEST_CASE("RC-fixing with integer obj tightening preserves optimal on path",
 
 TEST_CASE("RC-fixing with integer obj on B-n45-k6-54",
           "[propagator][obj_integrality][slow][procs4]") {
-    auto r = solve_instance("benchmarks/instances/spprclib/B-n45-k6-54.sppcc",
-                            {{"time_limit", "60"}, {"rc_fixing", "adaptive"}});
+    // ng-paths at the root leave nothing for the rounds to fix here.
+    auto r = solve_instance(
+        "benchmarks/instances/spprclib/B-n45-k6-54.sppcc",
+        {{"time_limit", "60"}, {"labeling_root", "walk"}, {"rc_fixing", "adaptive"}});
     REQUIRE(r.is_optimal());
     REQUIRE_THAT(r.objective, WithinAbs(-74278.0, 1.0));
 }
