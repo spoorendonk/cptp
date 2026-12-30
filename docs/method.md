@@ -435,7 +435,11 @@ $-10^{30}$. The default stays `walk`: `ng` has not been timed yet.
 - **Rows**: capacity row 1 only, whatever `labeling_rows` and `labeling_root_rows` say.
 - **Rounds**: one graph serves every round, and only its arc costs change. Each round labels anew, over all loads and both directions; no label, bound, elimination or fixing of an earlier round's costs is used.
 - **Ng-sets**: the 8 nearest customers by the problem's edge costs, not the round's, and every customer reached through zero-demand ones, whether or not the problem's costs give them a negative cycle, as later ones may. Where that is more than 32 customers together, a round whose reduced costs do give one fixes nothing.
-- **Limits**: `labeling_max_queue_pops`, counted as at the root, and the solve's time limit. A round stopped by either fixes nothing. The graph's setup, in the first round, and the completion bounds before the labels are not stopped, so a round may overrun by them.
+- **Limits**: `labeling_max_queue_pops`, counted as at the root, and the solve's time limit. A round stopped by either fixes nothing, and one that starts past the time limit does no work.
+- **Overrun**: the time limit also stops the setup of the graph's buckets, in a graph's first round, and the completion bounds before the labels, but only between their steps. So a round may overrun by the one of these it is in when the time is up (sizes on a complete graph of 1001 nodes):
+  - making a new graph's arcs, loads and ng-sets, about 0.04 s;
+  - one pass over the graph's buckets in one direction, about 0.34 s;
+  - reading the bounds off the labels once all are found and joined; such a round still fixes.
 - **Parallel tree search**: rounds that run at once have a graph each, kept for later rounds, so memory grows with the number that ever ran at once.
 - Independent of `labeling_root`, but there is no reduced-cost fixing when the root's labeling gave no bound.
 

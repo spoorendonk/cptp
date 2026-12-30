@@ -23,7 +23,7 @@ namespace {
 constexpr double kInf = std::numeric_limits<double>::infinity();
 
 /// Bucket arcs the grid may lay per direction: fewer buckets on a large
-/// graph keep its setup, which no deadline stops, short.
+/// graph keep its setup short.
 constexpr double kMaxBucketArcs = 1e7;
 constexpr double kMaxBuckets = 100.0;
 
@@ -31,15 +31,21 @@ constexpr double kMaxBuckets = 100.0;
 constexpr std::array<std::string_view, 5> kNgRowsNames = {"first", "capacity", "edge", "both",
                                                           "surrogate"};
 
-/// Thrown out of the labeling to stop it: the library has no deadline, but
-/// lets a resource's exception through.
+/// Thrown out of the library to stop it: it has no deadline, but lets an
+/// exception of a resource or of its executor through.
 struct LabelingStopped : std::exception {};
+
+bool past(LabelingDeadline deadline) {
+    return deadline != kNoLabelingDeadline && std::chrono::steady_clock::now() >= deadline;
+}
 
 /// The labeling's work so far, against its budget and its deadline.
 class WorkLimit {
 public:
-    WorkLimit(double max_extensions, LabelingDeadline deadline)
-        : max_extensions_(max_extensions), deadline_(deadline) {}
+    /// `last_check`: the clock check taken as past the deadline whatever the
+    /// time, 0 for none (NgLabeling::expire_at_check).
+    WorkLimit(double max_extensions, LabelingDeadline deadline, int64_t last_check = 0)
+        : max_extensions_(max_extensions), deadline_(deadline), last_check_(last_check) {}
 
     void count_extension() {
         ++extensions_;
@@ -57,7 +63,7 @@ public:
     }
 
     void check_clock() {
-        if (deadline_ != kNoLabelingDeadline && std::chrono::steady_clock::now() >= deadline_) {
+        if (++checks_ == last_check_ || past(deadline_)) {
             timed_out_ = true;
             throw LabelingStopped();
         }
@@ -69,6 +75,8 @@ private:
     static constexpr int64_t kClockSteps = 64;
     double max_extensions_;
     LabelingDeadline deadline_;
+    int64_t last_check_;
+    int64_t checks_ = 0;
     int64_t extensions_ = 0;
     int64_t steps_ = 0;
     bool timed_out_ = false;
@@ -102,6 +110,39 @@ public:
         limit_->count_step();
         return 0.0;
     }
+
+private:
+    WorkLimit* limit_;  // not owned
+};
+
+/// Runs the library's loops in order on the calling thread, as its
+/// SequentialExecutor does, and reads the clock in them: the grid's setup and
+/// the completion bounds extend no label, so no resource sees them.
+class StoppableExecutor {
+public:
+    explicit StoppableExecutor(WorkLimit& limit) : limit_(&limit) {}
+
+    void parallel_for(int begin, int end, auto&& f) const {
+        limit_->check_clock();
+        for (int i = begin; i < end; ++i) {
+            limit_->count_step();
+            f(i);
+        }
+    }
+
+    void parallel_for_chunked(int begin, int end, auto&& f) const {
+        limit_->check_clock();
+        if (begin < end) {
+            f(begin, end, 0);
+        }
+    }
+
+    void parallel_invoke(auto&& f, auto&& g) const {
+        f();
+        g();
+    }
+
+    [[nodiscard]] int n_threads() const { return 1; }
 
 private:
     WorkLimit* limit_;  // not owned
@@ -574,7 +615,7 @@ NgCarriedRows ng_carried_rows(const Problem& prob, NgRows rows) {
 /// The solver points into the members before it, so an Impl stays where it is.
 struct NgLabeling::Impl {
     using Pack = bgspprc::ResourcePack<WorkGuard, bgspprc::NgPathResource>;
-    using Solver = bgspprc::Solver<Pack>;
+    using Solver = bgspprc::Solver<Pack, StoppableExecutor>;
 
     const Problem& prob;
     ArcGraph g;
@@ -590,8 +631,9 @@ struct NgLabeling::Impl {
     std::vector<const double*> vertex_lb;
     std::vector<const double*> vertex_ub;
     bgspprc::ProblemView view;
+    int64_t last_check = 0;                      // expire_at_check
     WorkLimit limit{kInf, kNoLabelingDeadline};  // the round's
-    std::unique_ptr<Solver> solver;              // from the first round that gets to it
+    std::unique_ptr<Solver> solver;              // from the first round that sets it up whole
 
     Impl(const Problem& p, NgCosts costs, NgRows choice, const NgCarriedRows& carried)
         : prob(p),
@@ -641,11 +683,13 @@ struct NgLabeling::Impl {
             options.bucket_steps.at(r) = rows[r].end > 0.0 ? rows[r].end / per_row : 1.0;
         }
         options.max_scc_labels = std::numeric_limits<int>::max();  // `limit` decides
+        // Else the library takes any executor but its own for a parallel one.
+        options.parallel_bidir = false;
         auto made = std::make_unique<Solver>(
             view,
             Pack(WorkGuard(limit), bgspprc::NgPathResource(g.num_vertices, num_arcs(),
                                                            g.from.data(), g.to.data(), sets.of)),
-            options);
+            options, StoppableExecutor(limit));
         made->build();
         return made;
     }
@@ -656,6 +700,10 @@ NgLabeling::NgLabeling(const Problem& prob, NgCosts costs, NgRows rows)
 
 NgLabeling::~NgLabeling() = default;
 
+void NgLabeling::expire_at_check(int64_t check) {
+    impl_->last_check = check;
+}
+
 NgBounds NgLabeling::bounds(std::span<const double> edge_costs, std::span<const double> profits,
                             int64_t max_queue_pops, LabelingDeadline deadline) {
     Impl& im = *impl_;
@@ -663,7 +711,7 @@ NgBounds NgLabeling::bounds(std::span<const double> edge_costs, std::span<const 
     if (has_negative_cycle(im.prob, im.sets.uncovered, edge_costs, profits)) {
         return out;
     }
-    im.limit = WorkLimit(im.max_extensions(max_queue_pops), deadline);
+    im.limit = WorkLimit(im.max_extensions(max_queue_pops), deadline, im.last_check);
     try {
         im.limit.check_clock();
         if (!im.solver) {
@@ -688,6 +736,11 @@ NgBounds NgLabeling::bounds(std::span<const double> edge_costs, std::span<const 
 
 NgBounds NgLabelingPool::bounds(std::span<const double> edge_costs, std::span<const double> profits,
                                 int64_t max_queue_pops, LabelingDeadline deadline) {
+    if (past(deadline)) {  // before a new object, whose making nothing stops
+        NgBounds out;
+        out.timed_out = true;
+        return out;
+    }
     std::unique_ptr<NgLabeling> labeling;
     {
         const std::scoped_lock lock(mutex_);

@@ -115,7 +115,9 @@ enum class NgCosts {
 /// that was stopped included. Not thread-safe: NgLabelingPool.
 class NgLabeling {
 public:
-    /// `prob` must outlive the object.
+    /// `prob` must outlive the object. No deadline stops the making of the
+    /// arcs, their loads and the ng-sets here: about 0.04 s on a complete
+    /// graph of 1001 nodes.
     explicit NgLabeling(const Problem& prob, NgCosts costs = NgCosts::kAny,
                         NgRows rows = NgRows::kFirst);
     ~NgLabeling();
@@ -130,10 +132,19 @@ public:
     ///
     /// Without bounds (empty) also when the work passes that of max_queue_pops
     /// label pops per direction (0 = no limit), counted as the arcs out of an
-    /// average node each, or when `deadline` passes (timed_out set). Neither
-    /// stops the graph's setup, nor the completion bounds before the labels.
+    /// average node each, or when `deadline` passes (timed_out set). The
+    /// deadline also stops the graph's setup, which the next round then starts
+    /// anew, and the completion bounds before the labels, both between their
+    /// steps. So a round may overrun by the step it is in, the longest being
+    /// one direction's pass over the grid (about 0.34 s on a complete graph of
+    /// 1001 nodes), or, once every label is found and joined, by reading the
+    /// bounds off them, which are then returned.
     NgBounds bounds(std::span<const double> edge_costs, std::span<const double> profits,
                     int64_t max_queue_pops = 0, LabelingDeadline deadline = kNoLabelingDeadline);
+
+    /// For tests: every later round takes its `check`-th look at the clock,
+    /// from 1, as past the deadline, whatever the time; 0 for none.
+    void expire_at_check(int64_t check);
 
 private:
     struct Impl;
@@ -149,6 +160,9 @@ public:
     /// `prob` must outlive the pool.
     explicit NgLabelingPool(const Problem& prob) : prob_(prob) {}
 
+    /// NgLabeling::bounds. A call whose deadline is already past makes no
+    /// object and has no bounds (timed_out set); one whose deadline passes
+    /// while it makes an object may overrun by that too (the constructor).
     NgBounds bounds(std::span<const double> edge_costs, std::span<const double> profits,
                     int64_t max_queue_pops = 0, LabelingDeadline deadline = kNoLabelingDeadline);
 

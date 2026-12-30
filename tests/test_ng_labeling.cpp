@@ -18,6 +18,7 @@
 #include <iterator>
 #include <latch>
 #include <limits>
+#include <memory>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -837,6 +838,90 @@ TEST_CASE("Ng labeling: a stopped round has no bounds and leaves no trace (#252)
     }
     REQUIRE(stopped >= 12);
     REQUIRE(completed >= 12);
+}
+
+TEST_CASE("Ng labeling: the deadline stops the setup and the completion bounds (#269)",
+          "[labeling][ng][rc_fixing]") {
+    std::mt19937 rng(269);
+    for (const bool tour : {true, false}) {
+        INFO("tour " << tour);
+        const auto prob = random_problem(rng, {.tour = tour});
+        const auto cut = random_costs(rng, prob);
+        const auto next = random_costs(rng, prob);
+        const auto want = pre::NgLabeling(prob).bounds(next.edges, next.profits);
+        REQUIRE_FALSE(want.empty());
+
+        // The looks at the clock in a round of `labeling` that its budget
+        // stops at the first labels, found by letting each in turn be past
+        // the deadline.
+        const auto checks_before_labels = [&](auto&& labeling_for_round) {
+            for (int64_t check = 1; check < 100000; ++check) {
+                INFO("check " << check);
+                pre::NgLabeling& labeling = labeling_for_round();
+                labeling.expire_at_check(check);
+                const auto out = labeling.bounds(cut.edges, cut.profits, 1);
+                REQUIRE(out.empty());
+                REQUIRE(out.edge_lb.empty());
+                labeling.expire_at_check(0);
+                if (!out.timed_out) {
+                    return check - 1;
+                }
+                // Nothing of the stopped round is used.
+                REQUIRE(same_bounds(labeling.bounds(next.edges, next.profits), want));
+            }
+            return int64_t{-1};
+        };
+        std::unique_ptr<pre::NgLabeling> fresh;
+        const auto first = checks_before_labels([&]() -> pre::NgLabeling& {
+            fresh = std::make_unique<pre::NgLabeling>(prob);
+            return *fresh;
+        });
+        pre::NgLabeling reused(prob);
+        REQUIRE(same_bounds(reused.bounds(next.edges, next.profits), want));
+        const auto later = checks_before_labels([&]() -> pre::NgLabeling& { return reused; });
+
+        // Three are there in any round: at its start, after the new costs and
+        // at the first label. A later one has the completion bounds besides,
+        // one pass a direction, and a first one the setup too: each
+        // direction's arcs, counted and then laid.
+        REQUIRE(later >= 3 + 2);
+        REQUIRE(first >= later + 4);
+    }
+}
+
+TEST_CASE("Ng labeling: a round past its deadline makes no object (#269)",
+          "[labeling][ng][rc_fixing]") {
+    std::mt19937 rng(2690);
+    const auto past = std::chrono::steady_clock::now() - std::chrono::seconds(1);
+    for (const bool tour : {true, false}) {
+        INFO("tour " << tour);
+        const auto prob = random_problem(rng, {.tour = tour});
+        const auto costs = random_costs(rng, prob);
+        const auto require_stopped = [&](pre::NgLabelingPool& pool) {
+            const auto late = pool.bounds(costs.edges, costs.profits, 0, past);
+            REQUIRE(late.empty());
+            REQUIRE(late.edge_lb.empty());
+            REQUIRE(late.timed_out);
+        };
+
+        // The pool keeps every object it makes, so between calls idle()
+        // counts them.
+        pre::NgLabelingPool pool(prob);
+        for (int round = 0; round < 3; ++round) {
+            require_stopped(pool);
+            REQUIRE(pool.idle() == 0);
+        }
+
+        // With time left it makes one, which a late round leaves as it is.
+        const auto want = pre::NgLabeling(prob).bounds(costs.edges, costs.profits);
+        REQUIRE_FALSE(want.empty());
+        for (int round = 0; round < 2; ++round) {
+            REQUIRE(same_bounds(pool.bounds(costs.edges, costs.profits), want));
+            REQUIRE(pool.idle() == 1);
+            require_stopped(pool);
+            REQUIRE(pool.idle() == 1);
+        }
+    }
 }
 
 TEST_CASE("Ng labeling: a node priced out leaves the best route without it (#252)",
