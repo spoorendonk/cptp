@@ -56,7 +56,7 @@ wheel.packages = ["python/cptp"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py310"
 output-format = "concise"
 # nanobind's stubgen writes it (python/CMakeLists.txt); mypy still checks it.
 extend-exclude = ["python/cptp/_cptp.pyi"]
@@ -80,7 +80,7 @@ max-complexity = 10
 
 [tool.mypy]
 strict = true
-python_version = "3.12"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 pretty = false
