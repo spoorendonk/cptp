@@ -445,6 +445,43 @@ double best_cost(const cptp::Problem& prob) {
     return best;
 }
 
+// Two groups of customers, 1..4 at the source and 6..9 at the target, that
+// only the hub, node 5, joins cheaply: from one group straight to the other
+// costs 40. The numbers are fixed, not drawn, as the standard's distributions
+// may differ between libraries.
+constexpr int32_t kHub = 5;
+
+cptp::Problem hub_problem() {
+    constexpr int32_t kTarget = 10;
+    std::vector<cptp::Edge> edges;
+    std::vector<double> costs;
+    for (int32_t u = 0; u < kTarget; ++u) {
+        for (int32_t v = u + 1; v <= kTarget; ++v) {
+            const bool at_source = u == 0 && v < kHub;
+            const bool at_target = v == kTarget && u > kHub;
+            const bool inside = u > 0 && v < kTarget && (v <= kHub || u >= kHub);
+            const bool across = u > 0 && v < kTarget && u < kHub && v > kHub;
+            if (at_source || at_target || inside) {
+                edges.push_back({u, v});
+                costs.push_back(1.0 + (((3 * u) + (5 * v)) % 7));
+            } else if (across) {
+                edges.push_back({u, v});
+                costs.push_back(40.0);
+            }
+        }
+    }
+    // Profits near the demands of the first row, and rows that disagree.
+    const std::vector<std::vector<double>> demands = {
+        {0, 23, 17, 29, 14, 0, 26, 19, 11, 28, 0},
+        {0, 12, 27, 15, 25, 0, 11, 24, 29, 16, 0},
+        {0, 28, 13, 11, 22, 0, 17, 29, 24, 12, 0},
+    };
+    const std::vector<double> profits = {0, 29, 24, 34, 21, 0, 33, 24, 18, 33, 0};
+    cptp::Problem prob;
+    prob.build(kTarget + 1, edges, costs, profits, demands, {85.0, 85.0, 85.0}, 0, kTarget);
+    return prob;
+}
+
 // Customers 1..k in a line, each worth 10 and of demand 1 in a row with room
 // for `room` of them. In the edge row only the two edges at the depot consume,
 // so its load does not grow between customers, at no cost.
@@ -952,8 +989,8 @@ TEST_CASE("Reduced-cost fixing with ng-paths keeps the optimum (#252)", "[model]
             }
         }
     }
-    // No node is fixed to 1 on these graphs, so that is not required; the bound
-    // for it is tested by itself above, on a node priced out.
+    // No node is fixed to 1 on these graphs, so that is not required; the next
+    // test has a graph where one is.
     REQUIRE(to_zero > 0);
 
     cptp::Model model;
@@ -961,6 +998,58 @@ TEST_CASE("Reduced-cost fixing with ng-paths keeps the optimum (#252)", "[model]
     auto opts = kQuiet;
     opts.emplace_back("rc_fixing_labeling", "paths");
     REQUIRE_THROWS_AS(model.solve(opts), std::invalid_argument);
+}
+
+TEST_CASE("Reduced-cost fixing to 1 fixes a node and keeps the optimum (#269)",
+          "[model][ng][rc_fixing]") {
+    // A round fixes an open node to 1 when the bound on the routes without it
+    // is above the upper limit, the incumbent's or the cutoff. So it takes a
+    // limit near the optimum, and a gap that the root leaves to the tree, where
+    // the rounds run: the demand rows and kBranch. It takes a node dearer to
+    // avoid than that gap, the hub. And that node must still be open: were one
+    // of its edges in every cheap route, HiGHS could fix that edge by its
+    // reduced cost and then the node by the rows.
+    const auto prob = hub_problem();
+    double best = kInf;
+    double best_without = kInf;
+    for (const Route& r : all_routes(prob)) {
+        best = std::min(best, r.cost);
+        if (std::ranges::find(r.nodes, kHub) == r.nodes.end()) {
+            best_without = std::min(best_without, r.cost);
+        }
+    }
+    // There are routes without the hub, all of them much worse.
+    REQUIRE(best_without < kInf);
+    REQUIRE(best_without > best + 20.0);
+
+    for (const char* labeling : {"walk", "ng"}) {
+        INFO("labeling " << labeling);
+        cptp::Model model;
+        model.set_problem(prob);
+        auto opts = kQuiet;
+        // A cutoff above the optimum and no heuristics: the hub is fixed while
+        // the optimum is still to be found, so a wrong fixing could lose it.
+        const cptp::SolverOptions more = {{"threads", "1"},
+                                          {"parallel", "off"},
+                                          {"rc_fixing", "periodic"},
+                                          {"rc_fixing_interval", "1"},
+                                          {"rc_fixing_to_one", "true"},
+                                          {"rc_fixing_labeling", labeling},
+                                          {"cutoff", std::to_string(best + 6.0)},
+                                          {"heu_ws", "false"},
+                                          {"heu_lpg", "false"},
+                                          {"mip_heuristic_effort", "0"},
+                                          {"mip_heuristic_run_feasibility_jump", "false"},
+                                          {"mip_heuristic_run_rins", "false"},
+                                          {"mip_heuristic_run_rens", "false"},
+                                          {"mip_heuristic_run_root_reduced_cost", "false"}};
+        opts.insert(opts.end(), more.begin(), more.end());
+        opts.insert(opts.end(), kBranch.begin(), kBranch.end());
+        const auto result = model.solve(opts);
+        REQUIRE(result.is_optimal());
+        REQUIRE_THAT(result.objective, WithinAbs(best, 1e-6));
+        REQUIRE(result.rc_fix1_count > 0);
+    }
 }
 
 TEST_CASE("Reduced-cost fixing with ng-paths in a parallel tree search: small graphs (#252)",
